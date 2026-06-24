@@ -1,13 +1,13 @@
 // LoginForm.tsx
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { supabase } from '../../config/supabaseClient';
-import styles from './LoginForm.module.css';
-import logo from '../../assets/logo.svg'
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { supabase } from "../../config/supabaseClient";
+import styles from "./LoginForm.module.css";
+import logo from "../../assets/logo.svg";
 
 export default function LoginForm() {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -24,8 +24,8 @@ export default function LoginForm() {
     if (loginError) {
       setError(loginError.message);
     } else {
-      console.log('Connecté :', data.user);
-      navigate('/dashboard');
+      console.log("Connecté :", data.user);
+      navigate("/home");
     }
   };
 
@@ -49,7 +49,7 @@ export default function LoginForm() {
               type="email"
               placeholder="prenom@example.com"
               value={email}
-              onChange={e => setEmail(e.target.value)}
+              onChange={(e) => setEmail(e.target.value)}
               required
             />
           </div>
@@ -61,7 +61,7 @@ export default function LoginForm() {
               type="password"
               placeholder="••••••••"
               value={password}
-              onChange={e => setPassword(e.target.value)}
+              onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
@@ -69,7 +69,7 @@ export default function LoginForm() {
           {error && <p className={styles.error}>{error}</p>}
 
           <button type="submit" className={styles.submitBtn} disabled={loading}>
-            {loading ? 'Connexion…' : 'Se connecter'}
+            {loading ? "Connexion…" : "Se connecter"}
           </button>
         </form>
       </div>
