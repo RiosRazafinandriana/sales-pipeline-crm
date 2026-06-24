@@ -1,6 +1,6 @@
 import type React from "react";
 import { useEffect, useState } from "react";
-import { RolesService, type Role } from "../../services/rolesService";
+import { RolesService, type Role } from "../../routes/roles";
 
 export const RoleTable: React.FC = () => {
     const [roles, setRoles] = useState<Role[]>([]);

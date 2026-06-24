@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { LeadQualifierCvService, type LeadQualifierCv } from '../../services/LeadQualifierCvService';
+import { LeadQualifierCvService, type LeadQualifierCv } from '../../routes/LeadQualifierCv';
 import { useAuth } from '../../context/AuthContext';
 import styles from './leadQualifierCv.module.css'; // Importation du même fichier de styles
 

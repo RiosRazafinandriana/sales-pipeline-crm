@@ -1,6 +1,6 @@
 // leadBruteCv.tsx
 import React, { useEffect, useState } from 'react';
-import { LeadCvBruteService, type LeadCvBrute } from '../../services/LeadsBruteCvService';
+import { LeadCvBruteService, type LeadCvBrute } from '../../routes/LeadsBruteCv';
 import { useAuth } from '../../context/AuthContext';
 import styles from './leadBruteCv.module.css';
 
