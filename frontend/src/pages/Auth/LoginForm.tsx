@@ -6,8 +6,8 @@ import styles from "./LoginForm.module.css";
 import logo from "../../assets/logo.svg";
 
 export default function LoginForm() {
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [email, setEmail] = useState("test@exemple.com");
+  const [password, setPassword] = useState("mdp123");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ export default function LoginForm() {
       setError(loginError.message);
     } else {
       console.log("Connecté :", data.user);
-      navigate("/home");
+      navigate("/dashboard");
     }
   };
 
