@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { LeadQualifierCvService, type LeadQualifierCv } from '../../services/LeadQualifierCvService';
 import { useAuth } from '../../context/AuthContext';
+import styles from './leadQualifierCv.module.css'; // Importation du même fichier de styles
+
+const statusClass: Record<string, string> = {
+  nouveau: styles.statusNew,
+  qualifié: styles.statusQualified,
+  'en attente': styles.statusPending,
+};
 
 export const LeadTable: React.FC = () => {
   const [leads, setLeads] = useState<LeadQualifierCv[]>([]);
@@ -16,55 +23,74 @@ export const LeadTable: React.FC = () => {
       .finally(() => setLeadsLoading(false));
   }, []);
 
-  if (authLoading || leadsLoading) return <p>Chargement des leads...</p>;
+  if (authLoading || leadsLoading) {
+    return (
+      <div className={styles.page}>
+        <p className={styles.loading}>Chargement des leads...</p>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ overflowX: 'auto', padding: '20px' }}>
-      <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-        <thead>
-          <tr style={{ backgroundColor: '#f2f2f2', borderBottom: '2px solid #ddd' }}>
-            <th style={cellStyle}>ID</th>
-            <th style={cellStyle}>Date</th>
-            <th style={cellStyle}>Nom Complet</th>
-            <th style={cellStyle}>Email</th>
-            <th style={cellStyle}>Téléphone</th>
-            <th style={cellStyle}>Status</th>
-            <th style={cellStyle}>Nb Personnes</th>
-            <th style={cellStyle}>Durée</th>
-            <th style={cellStyle}>Quand ?</th>
-            <th style={cellStyle}>Devis Envoyé</th>
-            {/* Remplacement ici : On met null explicitement au lieu de court-circuiter avec && */}
-            {!isResp ? <th style={cellStyle}>Actions</th> : null}
-          </tr>
-        </thead>
-        <tbody>
-          {leads.map((lead) => (
-            <tr key={`${lead.id}-${lead.email}`} style={{ borderBottom: '1px solid #ddd' }}>
-              <td style={cellStyle}>{lead.id}</td>
-              <td style={cellStyle}>{new Date(lead.created_time).toLocaleDateString()}</td>
-              <td style={cellStyle}>{lead.full_name || '-'}</td>
-              <td style={cellStyle}>{lead.email}</td>
-              <td style={cellStyle}>{lead.phone || '-'}</td>
-              <td style={cellStyle}>{lead.lead_status}</td>
-              <td style={cellStyle}>{lead["pour_combien_de_personne_est_le_séjour_?"] || '-'}</td>
-              <td style={cellStyle}>{lead["quel_sera_la_durée_du_séjour_?"] || '-'}</td>
-              <td style={cellStyle}>{lead["dans_combien_de_temps_souhaitez_vous_partir_?"] || '-'}</td>
-              <td style={cellStyle}>{lead.Devis_envoyer ? 'Oui' : 'Non'}</td>
-              {/* Remplacement ici aussi pour le tbody */}
-              {!isResp ? (
-                <td style={cellStyle}>
-                  <button>Relancer maintenant</button>
-                </td>
-              ) : null}
+    <div className={styles.page}>
+      <div className={styles.pageHeader}>
+        <div>
+          <h3 className={styles.pageTitle}>Leads qualifiés</h3>
+          <p className={styles.pageSub}>Tous les leads qualifiés</p>
+        </div>
+        <span className={styles.countBadge}>{leads.length} leads</span>
+      </div>
+
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th>Nom Complet</th>
+              <th>Email</th>
+              <th>Téléphone</th>
+              <th>Status</th>
+              <th>Nb Personnes</th>
+              <th>Durée</th>
+              <th>Quand ?</th>
+              <th>Qualification</th>
+              <th>Plateforme</th>
+              <th>Devis Envoyé</th>
+              {!isResp && <th>Actions</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {leads.map((lead) => {
+              const statusKey = lead.lead_status?.toLowerCase() ?? '';
+              return (
+                <tr key={`${lead.id}-${lead.email}`}>
+                  <td>{lead.full_name || '-'}</td>
+                  <td className={styles.muted}>{lead.email}</td>
+                  <td className={styles.muted}>{lead.phone || '-'}</td>
+                  <td>
+                    <span className={`${styles.statusBadge} ${statusClass[statusKey] ?? ''}`}>
+                      {lead.lead_status}
+                    </span>
+                  </td>
+                  <td className={styles.muted}>{lead["pour_combien_de_personne_est_le_séjour_?"] || '-'}</td>
+                  <td className={styles.muted}>{lead["quel_sera_la_durée_du_séjour_?"] || '-'}</td>
+                  <td className={styles.muted}>{lead["dans_combien_de_temps_souhaitez_vous_partir_?"] || '-'}</td>
+                  <td className={styles.muted}>{lead.qualification_lead}</td>
+                  <td className={styles.muted}>{lead.platform}</td>
+                  <td>
+                    {/* Utilisation d'un badge ou style simple pour la cohérence textuelle */}
+                    {lead.Devis_envoyer ? 'Oui' : 'Non'}
+                  </td>
+                  {!isResp && (
+                    <td>
+                      <button className={styles.qualifyBtn}>Relancer maintenant</button>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
-};
-
-const cellStyle = {
-  padding: '12px',
-  border: '1px solid #ddd',
 };

@@ -1,0 +1,105 @@
+/* leadBruteCv.module.css */
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap');
+
+.page {
+  background: #0F111A;
+  padding: 28px 24px;
+  font-family: 'Lato', Helvetica, sans-serif;
+}
+
+.loading { color: #6C7289; font-size: 14px; }
+
+.pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.pageTitle { font-size: 18px; font-weight: 700; color: #FFFFFF; margin: 0; }
+.pageSub   { font-size: 13px; color: #6C7289; margin: 4px 0 0; }
+
+.countBadge {
+  background: #1A1D2C;
+  color: #6C7289;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 0.5px solid #2A2D3E;
+}
+
+.tableWrap {
+  background: #1A1D2C;
+  border-radius: 12px;
+  border: 0.5px solid #2A2D3E;
+  overflow-x: auto;
+}
+
+.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+.table thead tr {
+  background: #13162A;
+  border-bottom: 0.5px solid #2A2D3E;
+}
+
+.table th {
+  padding: 11px 14px;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6C7289;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.table tbody tr { border-bottom: 0.5px solid #1E2235; }
+.table tbody tr:last-child { border-bottom: none; }
+.table tbody tr:hover { background: #1E2235; }
+
+.table td {
+  padding: 11px 14px;
+  color: #FFFFFF;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.muted { color: #6C7289 !important; }
+
+.platformBadge {
+  display: inline-block;
+  background: #0F111A;
+  color: #6C7289;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 0.5px solid #2A2D3E;
+  letter-spacing: 0.04em;
+}
+
+.statusBadge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+}
+
+.statusNew      { background: rgba(55,138,221,0.12); color: #85B7EB; border: 0.5px solid rgba(55,138,221,0.25); }
+.statusQualified{ background: rgba(29,158,117,0.12); color: #5DCAA5; border: 0.5px solid rgba(29,158,117,0.25); }
+.statusPending  { background: rgba(239,159,39,0.12); color: #EF9F27; border: 0.5px solid rgba(239,159,39,0.25); }
+
+.qualifyBtn {
+  background: transparent;
+  border: 0.5px solid #2A2D3E;
+  color: #6C7289;
+  font-family: 'Lato', Helvetica, sans-serif;
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.qualifyBtn:hover { border-color: #5DCAA5; color: #5DCAA5; }
