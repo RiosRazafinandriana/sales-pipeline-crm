@@ -1,36 +1,40 @@
-import { supabase } from "../config/supabaseClient.js"
+import { supabase } from "../config/supabaseClient.js";
 
 export const getCaPotentielTotal = async () => {
-    const { data, error } = await supabase
-        .from('devis_envoyer_cv')
-        .select('montant_devis_ht')
-    
-        if (error) {
-            throw new Error(`[Repository Error] Impossible de calculer le CA potentiel : ${error.message}`)
-        }
+  const { data, error } = await supabase
+    .from("devis_envoyer_cv")
+    .select("montant_devis_ttc");
 
-        const totalCaPotentiel = data.reduce((acc, row) => {
-            return acc + Number(row.montant_devis_ht || 0)
-        }, 0)
+  if (error) {
+    throw new Error(
+      `[Repository Error] Impossible de calculer le CA potentiel : ${error.message}`,
+    );
+  }
 
-        return totalCaPotentiel
-}
+  const totalCaPotentiel = data.reduce((acc, row) => {
+    console.log(row);
+    return acc + Number(row.montant_devis_ttc || 0);
+  }, 0);
+
+  return totalCaPotentiel;
+};
 
 export const findAllDevis = async () => {
-    const { data, error } = await supabase
-        .from('devis_envoyer_cv')
-        .select('*')
-        .order('created_at', { ascending: false });
+  const { data, error } = await supabase
+    .from("devis_envoyer_cv")
+    .select("*")
+    .order("created_at", { ascending: false });
 
-    if (error) throw new Error(`[Repo] Erreur liste devis : ${error.message}`);
-    return data;
+  if (error) throw new Error(`[Repo] Erreur liste devis : ${error.message}`);
+  return data;
 };
 
 export const getDevisStatsRaw = async () => {
-    const { data, error } = await supabase
-        .from('devis_envoyer_cv')
-        .select('devis_status, montant_devis_ht');
+  const { data, error } = await supabase
+    .from("devis_envoyer_cv")
+    .select("devis_status, montant_devis_ttc");
 
-    if (error) throw new Error(`[Repo] Erreur calcul stats devis : ${error.message}`);
-    return data;
+  if (error)
+    throw new Error(`[Repo] Erreur calcul stats devis : ${error.message}`);
+  return data;
 };
