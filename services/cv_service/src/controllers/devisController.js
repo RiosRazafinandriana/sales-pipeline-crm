@@ -1,11 +1,11 @@
 import { Router } from "express";
-import * as caRepository from '../repositories/caRepository.js'
+import * as devisService from '../services/devisService.js'
 
 const router = Router()
 
 router.get('/', async (req,res) => {
     try {
-        const data = await caRepository.getCaPotentielTotal()
+        const data = await devisService.getDevisDashboard()
 
         return res.status(200).json({
             success: true,
