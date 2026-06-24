@@ -1,0 +1,106 @@
+/* LoginForm.module.css */
+@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap');
+
+.screen {
+  min-height: 100vh;
+  background: #0F111A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Lato', Helvetica, sans-serif;
+}
+
+.card {
+  background: #1A1D2C;
+  border: 0.5px solid #2A2D3E;
+  border-radius: 14px;
+  padding: 40px 36px;
+  width: 360px;
+}
+
+.logoWrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 28px;
+}
+
+.logoBox {
+  width: 44px;
+  height: 44px;
+  background: #0F111A;
+  border-radius: 10px;
+  border: 0.5px solid #2A2D3E;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.title {
+  font-size: 18px;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin: 0 0 4px;
+  text-align: center;
+}
+
+.sub {
+  font-size: 13px;
+  color: #6C7289;
+  text-align: center;
+  margin: 0 0 28px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.field label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #6C7289;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.field input {
+  background: #0F111A;
+  border: 0.5px solid #2A2D3E;
+  border-radius: 7px;
+  padding: 10px 14px;
+  font-size: 14px;
+  color: #FFFFFF;
+  font-family: 'Lato', Helvetica, sans-serif;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.field input:focus { border-color: #5DCAA5; }
+.field input::placeholder { color: #6C7289; }
+
+.error {
+  font-size: 13px;
+  color: #F09595;
+  margin: 0 0 12px;
+  text-align: center;
+}
+
+.submitBtn {
+  width: 100%;
+  background: #5DCAA5;
+  border: none;
+  border-radius: 7px;
+  padding: 11px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #04342C;
+  font-family: 'Lato', Helvetica, sans-serif;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: opacity 0.15s;
+}
+
+.submitBtn:hover { opacity: 0.88; }
+.submitBtn:disabled { opacity: 0.5; cursor: not-allowed; }
