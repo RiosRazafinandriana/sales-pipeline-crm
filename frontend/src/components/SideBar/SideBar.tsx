@@ -54,7 +54,7 @@ function getInitials(email: string): string {
 }
 
 const Sidebar: React.FC = () => {
-  const [active, setActive] = useState<string>("leads");
+  const [active, setActive] = useState<string>("");
   const [activeWorkspace, setActiveWorkspace] =
     useState<string>("celebrations");
   const { session } = useAuth();

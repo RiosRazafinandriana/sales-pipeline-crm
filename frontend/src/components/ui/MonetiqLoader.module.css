@@ -1,0 +1,100 @@
+.monetiq-loader {
+  height: 100vh;
+  width: 100%;
+  background: radial-gradient(circle at center, #102a43 0%, #06121f 70%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  font-family: "Inter", system-ui, sans-serif;
+  color: #ffffff;
+}
+
+.flow-ring {
+  width: 86px;
+  height: 86px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.12);
+  border-top-color: #22c55e;
+  border-right-color: #38bdf8;
+  animation: rotateFlow 1.2s linear infinite;
+  box-shadow:
+    0 0 18px rgba(34, 197, 94, 0.35),
+    inset 0 0 18px rgba(56, 189, 248, 0.12);
+}
+
+.flow-orbit {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  animation: orbit 2.4s linear infinite;
+}
+
+.flow-orbit span {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #22c55e, #38bdf8);
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.8);
+}
+
+.flow-orbit span:nth-child(1) {
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.flow-orbit span:nth-child(2) {
+  bottom: 18px;
+  left: 12px;
+}
+
+.flow-orbit span:nth-child(3) {
+  bottom: 18px;
+  right: 12px;
+}
+
+.monetiq-loader p {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(90deg, #ffffff, #38bdf8, #22c55e, #ffffff);
+  background-size: 220%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: shimmerText 2s ease-in-out infinite;
+}
+
+@keyframes rotateFlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmerText {
+  0% {
+    background-position: 0%;
+  }
+  50% {
+    background-position: 100%;
+  }
+  100% {
+    background-position: 0%;
+  }
+}
