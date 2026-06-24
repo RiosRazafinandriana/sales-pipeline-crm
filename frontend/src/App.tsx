@@ -12,6 +12,7 @@ import LoginForm from "./pages/Auth/LoginForm";
 
 import Sidebar from "./components/SideBar/SideBar";
 import { Home } from "./pages/Home";
+import "./index.css";
 
 function AuthLayout() {
   return <Outlet />;

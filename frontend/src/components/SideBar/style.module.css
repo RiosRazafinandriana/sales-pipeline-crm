@@ -1,23 +1,35 @@
 .sidebar {
-  width: 64px;
+  width: 260px;
   height: 100vh;
-  background: #051621;
+  background:
+    radial-gradient(circle at 18% 8%, rgba(31, 92, 255, 0.13), transparent 28%),
+    linear-gradient(180deg, #020b17 0%, #020713 50%, #020711 100%);
   display: flex;
   flex-direction: column;
+  padding: 20px 16px 18px;
+  color: #dce7ff;
+  border-right: 1px solid rgba(84, 117, 177, 0.18);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.brand {
+  display: flex;
   align-items: center;
-  padding: 16px 0;
+  gap: 12px;
+  margin-bottom: 28px;
 }
 
 .logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4px;
-  margin-bottom: 24px;
+  padding: 7px;
   flex-shrink: 0;
 }
 
@@ -27,45 +39,338 @@
   object-fit: contain;
 }
 
-.nav {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  flex: 1;
-  width: 100%;
-  padding: 0 8px;
+.brandName,
+.brandMeta,
+.sectionHeader,
+.navLabel,
+.workspaceName,
+.workspaceDetail,
+.profileText span,
+.profileText small {
+  margin: 0;
 }
 
-.bottom {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 0 8px 8px;
-  width: 100%;
+.brandName {
+  color: #f5f8ff;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
-.navItem {
-  width: 40px;
-  height: 40px;
+.brandMeta {
+  color: #8da1c2;
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+.section {
+  margin-bottom: 26px;
+}
+
+.sectionHeader,
+.navLabel {
+  color: #7f8faa;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.addButton {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  color: #a8b8d8;
+  background: transparent;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.addButton:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.workspaceList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.workspaceItem {
+  min-height: 54px;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 32px 1fr 14px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid rgba(98, 127, 177, 0.18);
   border-radius: 8px;
+  background: rgba(5, 16, 31, 0.78);
+  color: #c6d2e8;
+  cursor: pointer;
+  text-align: left;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.workspaceItem:hover {
+  border-color: rgba(59, 112, 255, 0.45);
+  background: rgba(8, 24, 48, 0.92);
+}
+
+.workspaceActive {
+  border-color: rgba(67, 126, 255, 0.78);
+  background: linear-gradient(135deg, #1764ff 0%, #1749e8 100%);  
+}
+
+.workspaceInitial {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #d9e5ff;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.workspaceText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.workspaceName {
+  color: #edf4ff;
+  font-size: 13px;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceDetail {
+  color: rgba(210, 221, 241, 0.66);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.workspaceActive .workspaceDetail {
+  color: rgba(239, 245, 255, 0.78);
+}
+
+.workspaceArrow {
+  color: #ffffff;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.navItem {
+  width: 100%;
+  height: 42px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   background: transparent;
   border: none;
   cursor: pointer;
-  color: rgba(255, 255, 255, 0.45);
-  transition: background 0.15s, color 0.15s;
+  color: #b6c3da;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 650;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .navItem:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
 }
 
 .navItem.active {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(42, 105, 255, 0.13);
   color: #ffffff;
+  box-shadow: inset 3px 0 0 #2e74ff;
+}
+
+.navIcon {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.navIcon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.navText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.upgradeCard {
+  border: 1px solid rgba(79, 115, 169, 0.24);
+  border-radius: 8px;
+  background:
+    radial-gradient(circle at 50% 8%, rgba(43, 98, 255, 0.26), transparent 42%),
+    rgba(6, 19, 35, 0.86);
+  padding: 18px 14px 14px;
+  text-align: center;
+  color: #dce7ff;
+  box-shadow: 0 18px 34px rgba(0, 0, 0, 0.24);
+}
+
+.rocket {
+  width: 44px;
+  height: 44px;
+  margin: 0 auto 9px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: linear-gradient(135deg, #2f7dff, #163bea);
+  box-shadow: 0 0 28px rgba(45, 111, 255, 0.55);
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.upgradeCard strong {
+  display: block;
+  color: #ffffff;
+  font-size: 14px;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.upgradeCard span {
+  display: block;
+  color: #8394af;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.upgradeCard button {
+  width: 100%;
+  height: 38px;
+  border: 0;
+  border-radius: 7px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #246fff 0%, #084bff 100%);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 12px 22px rgba(22, 84, 255, 0.28);
+}
+
+.profile {
+  display: grid;
+  grid-template-columns: 38px 1fr 18px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(84, 117, 177, 0.16);
+}
+
+.avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #10213f;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.92),
+      rgba(190, 215, 255, 0.92)
+    ),
+    #dce8ff;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.profileText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.profileText span {
+  color: #eef4ff;
+  font-size: 13px;
+  font-weight: 750;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profileText small {
+  color: #7588a7;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.profileChevron {
+  color: #8b9cb7;
+  font-size: 18px;
+  line-height: 1;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    width: 232px;
+    padding-inline: 12px;
+  }
+
+  .brandName {
+    font-size: 18px;
+  }
+
+  .upgradeCard {
+    display: none;
+  }
 }

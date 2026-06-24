@@ -1,7 +1,7 @@
 // src/context/AuthContext.tsx
-import { createContext, useContext, useEffect, useState } from 'react';
-import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../config/supabaseClient';
+import { createContext, useContext, useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { supabase } from "../config/supabaseClient";
 
 interface AuthContextType {
   session: Session | null;
@@ -9,7 +9,11 @@ interface AuthContextType {
   role: string | null; // 👈 ajout
 }
 
-const AuthContext = createContext<AuthContextType>({ session: null, loading: true, role: null });
+const AuthContext = createContext<AuthContextType>({
+  session: null,
+  loading: true,
+  role: null,
+});
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -18,34 +22,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // 👇 Fonction séparée pour charger le rôle depuis employees + roles
   const fetchRole = async (userId: string) => {
-    console.log('fetchRole appelé pour userId:', userId);
-    
-    const { data, error } = await supabase
-        .from('employees')
-        .select('roles(role_name)')
-        .eq('user_id', userId)
-        .single();
+    console.log("fetchRole appelé pour userId:", userId);
 
-    console.log('data brut:', JSON.stringify(data));
-    console.log('error:', error);
+    const { data, error } = await supabase
+      .from("employees")
+      .select("roles(role_name)")
+      .eq("user_id", userId)
+      .single();
+
+    console.log("data brut:", JSON.stringify(data));
+    console.log("error:", error);
 
     if (!error && data) {
-        const roleName = (data.roles as unknown as { role_name: string } | null)?.role_name ?? null;
-        console.log('roleName final:', roleName);
-        setRole(roleName);
+      const roleName =
+        (data.roles as unknown as { role_name: string } | null)?.role_name ??
+        null;
+      console.log("roleName final:", roleName);
+      setRole(roleName);
     } else {
-        setRole(null);
+      setRole(null);
     }
-    };
+  };
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      if (session) fetchRole(session.user.id); // 👈 charge le rôle dès le départ
+      if (session)
+        fetchRole(session.user.id); // 👈 charge le rôle dès le départ
       else setLoading(false);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       if (session) fetchRole(session.user.id);
       else setRole(null);
