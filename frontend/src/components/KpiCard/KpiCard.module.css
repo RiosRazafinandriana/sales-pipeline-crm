@@ -1,0 +1,82 @@
+/* Style global de la carte */
+.card {
+  background-color: #0d111c; /* Fond très sombre */
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+}
+
+/* En-tête (Icône + Titre) */
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  color: #9ca3af;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+/* Contenu (Chiffre + Tendance) */
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.value {
+  color: #ffffff;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.trendContainer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.trendLabel {
+  color: #6b7280;
+}
+
+/* --- THÈMES DYNAMIQUES (Couleurs de l'image) --- */
+
+/* Thème Violet (Chiffre d'affaires potentiel) */
+.themePurple {
+  border-color: rgba(147, 51, 234, 0.2);
+}
+.themePurple .iconWrapper {
+  background-color: rgba(147, 51, 234, 0.1);
+  color: #a855f7;
+  padding: 6px;
+  border-radius: 8px;
+  display: flex;
+}
+
+/* Thème Vert (Total devis / Devis acceptés) */
+.themeGreen {
+  border-color: rgba(16, 185, 129, 0.2);
+}
+.themeGreen .iconWrapper {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #10b981;
+  padding: 6px;
+  border-radius: 8px;
+  display: flex;
+}
+
+/* Tendance Positive / Négative */
+.trendPositive { color: #10b981; font-weight: 600; }
+.trendNegative { color: #ef4444; font-weight: 600; }
