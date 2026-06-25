@@ -11,7 +11,14 @@ export class LeadsCvQualifierRepository {
   async findLeadsCvQualifier() {
     const { data, error } = await this.supabase
       .from('Leads_qualifier_cv')
-      .select('*');
+      .select(`
+        *,
+        devis_envoyer_cv!fk_devis_to_lead (
+          devis_status,
+          montant_devis_ttc
+        )
+      `)
+      .not('devis_envoyer_cv.devis_status', 'in', '("KO")');
 
     if (error) {
       throw new Error(`[Repository Error] ${error.message}`);
