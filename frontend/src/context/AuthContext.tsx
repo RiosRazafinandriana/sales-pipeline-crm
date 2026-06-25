@@ -20,12 +20,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [role, setRole] = useState<string | null>(null); // 👈 ajout
 
-  // 👇 Fonction séparée pour charger le rôle depuis employees + roles
+  // 👇 Fonction séparée pour charger le rôle depuis utilisateurs + roles
   const fetchRole = async (userId: string) => {
     console.log("fetchRole appelé pour userId:", userId);
 
     const { data, error } = await supabase
-      .from("employees")
+      .from("utilisateurs")
       .select("roles(role_name)")
       .eq("user_id", userId)
       .single();
