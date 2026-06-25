@@ -23,6 +23,7 @@ export class LeadCvQualifierDto {
   Devis_envoyer: string;
   responsable_attribuer: string;
   montantDevisTtc: number | null;
+  devis_status: string;
 
   constructor(entity: any) {
     this.id = entity.id;
