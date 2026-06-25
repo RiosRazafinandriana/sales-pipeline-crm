@@ -4,7 +4,9 @@ import { LeadCvQualifierDto } from './dto/lead-cv-qualifier.dto';
 
 @Injectable()
 export class LeadsCvQualifierService {
-  constructor(private readonly leadsCvQualifierRepository: LeadsCvQualifierRepository) {}
+  constructor(
+    private readonly leadsCvQualifierRepository: LeadsCvQualifierRepository,
+  ) {}
 
   async getAllLeadsCvQualifier() {
     const leads = await this.leadsCvQualifierRepository.findLeadsCvQualifier();
@@ -12,8 +14,11 @@ export class LeadsCvQualifierService {
   }
 
   async getNewLeadsCount() {
-  const isoDate = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
-  const count = await this.leadsCvQualifierRepository.findNewLeadsCvQualifier(isoDate);
+    const isoDate = new Date(
+      Date.now() - 3 * 24 * 60 * 60 * 1000,
+    ).toISOString();
+    const count =
+      await this.leadsCvQualifierRepository.findNewLeadsCvQualifier(isoDate);
     return { total: count };
   }
 }

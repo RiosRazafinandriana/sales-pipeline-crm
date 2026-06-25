@@ -22,6 +22,7 @@ export class LeadCvQualifierDto {
   scoring: number;
   Devis_envoyer: string;
   responsable_attribuer: string;
+  montantDevisTtc: number | null;
 
   constructor(entity: any) {
     this.id = entity.id;
@@ -36,9 +37,12 @@ export class LeadCvQualifierDto {
     this.form_name = entity.form_name;
     this.is_organic = entity.is_organic;
     this.platform = entity.platform;
-    this.pour_combien_de_personne_est_le_séjour_ = entity['pour_combien_de_personne_est_le_séjour_?'];
-    this.quel_sera_la_durée_du_séjour_ = entity['quel_sera_la_durée_du_séjour_?'];
-    this.dans_combien_de_temps_souhaitez_vous_partir_ = entity['dans_combien_de_temps_souhaitez_vous_partir_?'];
+    this.pour_combien_de_personne_est_le_séjour_ =
+      entity['pour_combien_de_personne_est_le_séjour_?'];
+    this.quel_sera_la_durée_du_séjour_ =
+      entity['quel_sera_la_durée_du_séjour_?'];
+    this.dans_combien_de_temps_souhaitez_vous_partir_ =
+      entity['dans_combien_de_temps_souhaitez_vous_partir_?'];
     this.full_name = entity.full_name;
     this.phone = entity.phone;
     this.email = entity.email;
@@ -47,5 +51,6 @@ export class LeadCvQualifierDto {
     this.scoring = entity.scoring;
     this.Devis_envoyer = entity.Devis_envoyer;
     this.responsable_attribuer = entity.responsable_attribuer;
+    this.montantDevisTtc = entity.devis_envoyer_cv?.montant_devis_ttc ?? null;
   }
 }
