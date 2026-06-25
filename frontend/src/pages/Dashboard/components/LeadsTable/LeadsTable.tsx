@@ -1,92 +1,89 @@
+import { useState, useEffect } from "react";
+import { getLeadsCv } from "./leads.api";
+
+import type { LeadCv } from "../../../../types/LeadsCv";
+import { getStatusLead } from "../../../../types/LeadsCv";
 import LeadsPagination from "./LeadsPagination";
 import LeadsRow, { type Lead } from "./LeadsRow";
 import LeadsToolbar from "./LeadsToolbar";
 import styles from "./LeadsTable.module.css";
 
-const leads: Lead[] = [
-  {
-    name: "Sophie Martin",
-    email: "sophie.martin@email.com",
-    amount: "2 400 ",
-    score: 5,
-    status: "A relancer",
-    statusTone: "warning",
-    source: "Facebook Ads",
-    sourceTone: "facebook",
-    lastActivity: "Il y a 10 min",
-    avatar: "SM",
-  },
-  {
-    name: "Julien Dubois",
-    email: "julien.dubois@email.com",
-    amount: "1 850 ",
-    score: 4,
-    status: "En cours",
-    statusTone: "blue",
-    source: "Instagram Ads",
-    sourceTone: "instagram",
-    lastActivity: "Il y a 45 min",
-    avatar: "JD",
-  },
-  {
-    name: "Camille Bernard",
-    email: "camille.bernard@email.com",
-    amount: "3 200 ",
-    score: 4,
-    status: "Envoye",
-    statusTone: "purple",
-    source: "Google Ads",
-    sourceTone: "google",
-    lastActivity: "Il y a 2 h",
-    avatar: "CB",
-  },
-  {
-    name: "Lucas Morel",
-    email: "lucas.morel@email.com",
-    amount: "2 100 ",
-    score: 3,
-    status: "Chaud",
-    statusTone: "danger",
-    source: "Facebook Ads",
-    sourceTone: "facebook",
-    lastActivity: "Il y a 3 h",
-    avatar: "LM",
-  },
-  {
-    name: "Elodie Petit",
-    email: "elodie.petit@email.com",
-    amount: "1 200 ",
-    score: 2,
-    status: "Tiede",
-    statusTone: "warning",
-    source: "Instagram Ads",
-    sourceTone: "instagram",
-    lastActivity: "Il y a 5 h",
-    avatar: "EP",
-  },
-  {
-    name: "Anthony Girard",
-    email: "anthony.girard@email.com",
-    amount: "950 ",
-    score: 5,
-    status: "Froid",
-    statusTone: "blue",
-    source: "Google Ads",
-    sourceTone: "google",
-    lastActivity: "Hier a 18:20",
-    avatar: "AG",
-  },
-];
+function adaptLeadCvToLead(cv: LeadCv): Lead {
+  return {
+    name: cv.fullName,
+    email: cv.email,
+    amount: `${cv.amount?.toLocaleString() ?? "-"}`, 
+    score: cv.scoring,
+    qualification: cv.qualification, 
+    status: getStatusLead(cv),
+    statusTone: cv.Devis_envoyer ? "blue" : "warning", 
+    source: cv.platform === "fb" ? "Facebook Ads" : "Autre Source",
+    sourceTone: cv.platform === "fb" ? "facebook" : "google",
+    lastActivity: "Récemment", 
+    avatar: cv.fullName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2),
+  };
+}
 
 export default function LeadsTable() {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [totalItems, setTotalItems] = useState<number>(0);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [searchTerm, setSearchTerm] = useState<string>("");
+  const [qualificationFilter, setQualificationFilter] = useState<string>("Tous");
+
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(10);
+
+
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+
+        const { leads: rawLeads, total } = await getLeadsCv(currentPage, pageSize);
+        
+        const adaptedLeads = rawLeads.map(adaptLeadCvToLead);
+        setLeads(adaptedLeads);
+        setTotalItems(total); 
+      } catch (err) {
+        console.error(err);
+        setError("Impossible de charger les leads.");
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchData();
+  }, [currentPage, pageSize]);
+
+ 
+  const filteredLeads = leads.filter((lead) => {
+    const matchesStatus = qualificationFilter === "Tous" || lead.qualification?.toLowerCase() === qualificationFilter.toLowerCase();
+    const matchesSearch = 
+      lead.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      lead.email.toLowerCase().includes(searchTerm.toLowerCase());
+
+    return matchesStatus && matchesSearch;
+  });
+
+  if (loading) return <div className={styles.centered}>Chargement des leads...</div>;
+  if (error) return <div className={styles.error}>{error}</div>;
+
   return (
     <section className={styles.panel}>
       <div className={styles.header}>
         <div className={styles.titleGroup}>
           <h2>Leads</h2>
-          <span>248</span>
+          <span>{totalItems}</span> 
         </div>
-        <LeadsToolbar />
+     
+        <LeadsToolbar 
+          searchTerm={searchTerm}
+          onSearchChange={setSearchTerm}
+          qualificationFilter={qualificationFilter}
+          onStatusChange={setQualificationFilter}
+        />
       </div>
 
       <div className={styles.tableShell}>
@@ -95,21 +92,32 @@ export default function LeadsTable() {
             <tr>
               <th>Client / Prospect</th>
               <th>Montant potentiel</th>
-              <th>Score</th>
               <th>Statut</th>
+              <th>Score</th>
+              <th>Qualification</th>
               <th>Source</th>
               <th>Derniere activite</th>
             </tr>
           </thead>
           <tbody>
-            {leads.map((lead) => (
+         
+            {filteredLeads.map((lead) => (
               <LeadsRow key={lead.email} lead={lead} />
             ))}
           </tbody>
         </table>
       </div>
 
-      <LeadsPagination />
+      <LeadsPagination 
+        currentPage={currentPage}
+        pageSize={pageSize}
+        totalItems={totalItems}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={(size) => {
+          setPageSize(size);
+          setCurrentPage(1); 
+        }}
+      />
     </section>
   );
 }

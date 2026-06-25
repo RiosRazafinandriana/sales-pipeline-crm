@@ -16,8 +16,6 @@ type ApiStats = {
   devisAcceptes: number;
   totalCaPotentiel: number;
   tauxEngagement: string;
-  nouveauxLeads?: number;
-  agentsCommerciaux?: number;
 };
 
 type ApiStatsResponse = {
@@ -32,6 +30,11 @@ type ApiNewLeadsCountResponse = {
   data: {
     total: number;
   };
+};
+
+type ApiCommerciauxCountResponse = {
+  success: boolean;
+  data: number;
 };
 
 const DEFAULT_CHANGE = "+ 0 %";
@@ -63,10 +66,12 @@ function formatCurrency(value: number): string {
 function mapStatsToCards(
   stats: ApiStats,
   newLeadsCount: number,
+  commerciauxCount : number
+
 ): StatCardProps[] {
   return [
     {
-      title: "Chiffre d'affaires potentiel",
+      title: "C.A potentiel",
       value: formatCurrency(stats.totalCaPotentiel),
       change: DEFAULT_CHANGE,
       icon: Banknote,
@@ -115,7 +120,7 @@ function mapStatsToCards(
     },
     {
       title: "Agents commerciaux en place",
-      value: String(stats.agentsCommerciaux ?? 0),
+      value: String(commerciauxCount),
       change: DEFAULT_CHANGE,
       icon: Users,
       tone: "indigo",
@@ -127,10 +132,13 @@ function mapStatsToCards(
 export async function getStats(): Promise<StatCardProps[]> {
   const apiUrl = import.meta.env.VITE_API_URL;
 
-  const [devisResult, newLeadsResult] = await Promise.all([
+  const [devisResult, newLeadsResult,commerciauxCount] = await Promise.all([
     fetchJson<ApiStatsResponse>(`${apiUrl}/api/devis`),
     fetchJson<ApiNewLeadsCountResponse>(
       `${apiUrl}/api/leadscvqualifier/new/count`,
+    ),
+    fetchJson<ApiCommerciauxCountResponse>(
+      `${apiUrl}/api/utilisateurs/count`,
     ),
   ]);
 
@@ -141,5 +149,6 @@ export async function getStats(): Promise<StatCardProps[]> {
   return mapStatsToCards(
     devisResult.data.stats,
     newLeadsResult.data.total ?? 0,
+    commerciauxCount.data ?? 0
   );
 }
