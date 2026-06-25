@@ -22,6 +22,7 @@ export class LeadCvQualifierDto {
   scoring: number;
   Devis_envoyer: string;
   responsable_attribuer: string;
+  montantDevisTtc: number | null;
 
   constructor(entity: any) {
     this.id = entity.id;
@@ -47,5 +48,6 @@ export class LeadCvQualifierDto {
     this.scoring = entity.scoring;
     this.Devis_envoyer = entity.Devis_envoyer;
     this.responsable_attribuer = entity.responsable_attribuer;
+    this.montantDevisTtc = entity.devis_envoyer_cv?.montant_devis_ttc ?? null;
   }
 }
