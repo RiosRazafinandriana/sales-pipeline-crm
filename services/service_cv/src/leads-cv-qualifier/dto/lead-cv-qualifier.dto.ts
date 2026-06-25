@@ -52,7 +52,8 @@ export class LeadCvQualifierDto {
     this.scoring = entity.scoring;
     this.Devis_envoyer = entity.Devis_envoyer;
     this.responsable_attribuer = entity.responsable_attribuer;
-    this.montantDevisTtc = entity.devis_envoyer_cv?.montant_devis_ttc ?? null;
-    this.devis_status = entity.devis_envoyer_cv?.devis_status ?? null;
+    const devis = entity.devis_envoyer_cv?.[0];
+    this.montantDevisTtc = devis?.montant_devis_ttc ?? null;
+    this.devis_status = devis?.devis_status ?? null;
   }
 }

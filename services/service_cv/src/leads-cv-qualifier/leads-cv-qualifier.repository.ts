@@ -26,6 +26,7 @@ export class LeadsCvQualifierRepository {
       throw new Error(`[Repository Error] ${error.message}`);
     }
 
+    console.log(JSON.stringify(data, null, 2));
     return data;
   }
 
