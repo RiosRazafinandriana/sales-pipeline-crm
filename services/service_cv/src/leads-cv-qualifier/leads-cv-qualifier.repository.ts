@@ -1,0 +1,35 @@
+import { Injectable, Inject } from '@nestjs/common';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../config/supabase.providers';
+
+@Injectable()
+export class LeadsCvQualifierRepository {
+  constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+  ) {}
+
+  async findLeadsCvQualifier() {
+    const { data, error } = await this.supabase
+      .from('Leads_qualifier_cv')
+      .select('*');
+
+    if (error) {
+      throw new Error(`[Repository Error] ${error.message}`);
+    }
+
+    return data;
+  }
+
+  async findNewLeadsCvQualifier(isoDate: string) {
+    const { count, error } = await this.supabase
+      .from('leads_cv_brute')
+      .select('id', { count: 'exact', head: true })
+      .gte('created_time', isoDate);
+
+    if (error) {
+      throw new Error(`[Repository Error] ${error.message}`);
+    }
+
+    return count || 0;
+  }
+}
