@@ -41,8 +41,8 @@ export function mapToLeadData(raw: any): LeadCv {
     scoring: raw.scoring,
     isQuoteSent: raw.Devis_envoyer,
     assignedTo: raw.responsable_attribuer,
-    amount: raw.devis_envoyer_cv.montant,
-    devis_status : raw.devis_envoyer_cv.devis_status
+    amount: raw.montantDevisTtc,
+    devis_status : raw.devis_status
   };
 }
 
