@@ -3,14 +3,14 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../config/supabase.providers';
 
 @Injectable()
-export class EmployeeRepository {
+export class UtilisateursRepository {
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
 
   async getComCount() {
     const { data, error, count } = await this.supabase
-      .from('employees')
+      .from('utilisateurs')
       .select(
         `
           id,
