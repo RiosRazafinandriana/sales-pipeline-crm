@@ -1,9 +1,18 @@
 import type { LeadCv } from '../../../../types/LeadsCv';
 
 
-export async function getLeadsCv(): Promise<LeadCv[]> {
+
+interface GetLeadsResponse {
+  leads: LeadCv[];
+  total: number;
+  totalPages: number;
+}
+
+export async function getLeadsCv(page: number = 1, limit: number = 10): Promise<GetLeadsResponse> {
   const apiUrl = import.meta.env.VITE_API_URL;
-  const response = await fetch(`${apiUrl}/api/leadscvqualifier`);
+  
+ 
+  const response = await fetch(`${apiUrl}/api/leadscvqualifier?page=${page}&limit=${limit}`);
 
   if (!response.ok) {
     throw new Error(`Erreur HTTP ${response.status}`);
@@ -11,12 +20,15 @@ export async function getLeadsCv(): Promise<LeadCv[]> {
 
   const rawData = await response.json();
 
- return rawData.data.map((lead: any) => mapToLeadData(lead));
-  
-
+  return {
+    leads: rawData.data.data.map((lead: any) => mapToLeadData(lead)),
+    total: rawData.data.total,
+    totalPages: rawData.data.totalPages
+  };
 }
-
 export function mapToLeadData(raw: any): LeadCv {
+
+
   return {
     id: raw.id,
     createdAt: raw.created_time,

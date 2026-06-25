@@ -71,7 +71,7 @@ function mapStatsToCards(
 ): StatCardProps[] {
   return [
     {
-      title: "Chiffre d'affaires potentiel",
+      title: "C.A potentiel",
       value: formatCurrency(stats.totalCaPotentiel),
       change: DEFAULT_CHANGE,
       icon: Banknote,
