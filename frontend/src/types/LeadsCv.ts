@@ -1,19 +1,34 @@
-export interface LeadsCv {
-  id: string;
-  created_time: Date;
-  campaign_name: string; // exemple : Prospect Mada trek
-  platform: string; // fb , insta , google ads
-  pour_combien_de_personne_est_le_séjour: number; // exemple : 2
-  quel_sera_la_durée_du_séjour: string; // exemple : 1 semaine-2 semaines
-  dans_combien_de_temps_souhaitez_vous_partir: string; // exemple : des qu il fait chaud ou dans 1 an
-  full_name: string; // exemple :  Rindraniaina Razafindrakoto
-  phone: string; // exemple : 0343780217
-  email: string; // exemple : razafindrakoto153@gmail.com
-  lead_status: string; // exemple : created , qualified etc
-  status?: string; // exemple: a relancer ,
-  qualification_lead: string;
+export interface LeadCv {
+  id: number;
+  createdAt: string; // "2026-06-24T07:22:07+00:00"
+  adId: string;
+  adName: string;
+  adsetId: string;
+  adsetName: string;
+  campaignId: string;
+  campaignName: string;
+  formId: string;
+  formName: string;
+  isOrganic: boolean;
+  platform: string; // "fb"
+  
+
+  guestsCount: string; // "2"
+  duration: string; // "1_semaine_-_2_semaines"
+  timeToDeparture: string; // "Quand je le voudrais"
+  
+  // Infos du prospect
+  fullName: string;
+  phone: string;
+  email: string;
+  
+  // Suivi commercial
+  status: string; // "created"
+  qualification: 'chaud' | 'tiede' | 'froid'; // Union type pour plus de sécurité
   scoring: number;
-  devis_envoyer: boolean;
-  responsable_attribuer: string;
-  newsletter_status: "enabled" | "disabled";
+  isQuoteSent: boolean; // Devis_envoyer
+  assignedTo: string; // responsable_attribuer
+  amount?: number; // montant
 }
+
+

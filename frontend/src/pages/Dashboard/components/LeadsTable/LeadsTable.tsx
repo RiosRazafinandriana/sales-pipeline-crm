@@ -1,96 +1,64 @@
+import { useState, useEffect } from "react";
+import { getLeadsCv } from "./leads.api";
+import type { LeadCv } from "../../../../types/LeadsCv";
 import LeadsPagination from "./LeadsPagination";
 import LeadsRow, { type Lead } from "./LeadsRow";
 import LeadsToolbar from "./LeadsToolbar";
 import styles from "./LeadsTable.module.css";
 
-const leads: Lead[] = [
-  {
-    name: "Sophie Martin",
-    email: "sophie.martin@email.com",
-    amount: "2 400 ",
-    score: 5,
-    qualification: "A relancer",
-    status : "Nouveau lead",
-    statusTone: "warning",
-    source: "Facebook Ads",
-    sourceTone: "facebook",
-    lastActivity: "Il y a 10 min",
-    avatar: "SM",
-  },
-  {
-    name: "Julien Dubois",
-    email: "julien.dubois@email.com",
-    amount: "1 850 ",
-    score: 4,
-    qualification: "En cours",
-    status : "Devis envoyé",
-    statusTone: "blue",
-    source: "Instagram Ads",
-    sourceTone: "instagram",
-    lastActivity: "Il y a 45 min",
-    avatar: "JD",
-  },
-  {
-    name: "Camille Bernard",
-    email: "camille.bernard@email.com",
-    amount: "3 200 ",
-    score: 4,
-    qualification: "Envoye",
-    status : "Nouveau lead",
-    statusTone: "purple",
-    source: "Google Ads",
-    sourceTone: "google",
-    lastActivity: "Il y a 2 h",
-    avatar: "CB",
-  },
-  {
-    name: "Lucas Morel",
-    email: "lucas.morel@email.com",
-    amount: "2 100 ",
-    score: 3,
-    qualification: "Chaud",
-    status : "Nouveau lead",
-    statusTone: "danger",
-    source: "Facebook Ads",
-    sourceTone: "facebook",
-    lastActivity: "Il y a 3 h",
-    avatar: "LM",
-  },
-  {
-    name: "Elodie Petit",
-    email: "elodie.petit@email.com",
-    amount: "1 200 ",
-    score: 2,
-    qualification: "Tiede",
-    status : "Nouveau lead",
-    statusTone: "warning",
-    source: "Instagram Ads",
-    sourceTone: "instagram",
-    lastActivity: "Il y a 5 h",
-    avatar: "EP",
-  },
-  {
-    name: "Anthony Girard",
-    email: "anthony.girard@email.com",
-    amount: "950 ",
-    score: 5,
-    qualification: "Froid",
-    status : "Nouveau lead",
-    statusTone: "blue",
-    source: "Google Ads",
-    sourceTone: "google",
-    lastActivity: "Hier a 18:20",
-    avatar: "AG",
-  },
-];
+
+function adaptLeadCvToLead(cv: LeadCv): Lead {
+  return {
+    name: cv.fullName,
+    email: cv.email,
+    amount: `${cv.amount.toLocaleString()} `, 
+    score: cv.scoring,
+    qualification: cv.qualification,
+    status: cv.isQuoteSent ? "Devis envoyé" : "Nouveau lead",
+    statusTone: cv.isQuoteSent ? "blue" : "warning",
+    source: cv.platform === "fb" ? "Facebook Ads" : "Autre Source",
+    sourceTone: cv.platform === "fb" ? "facebook" : "google",
+    lastActivity: "Récemment", 
+    avatar: cv.fullName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2), // Génère les initiales (ex: RR)
+  };
+}
 
 export default function LeadsTable() {
+  
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+ 
+  useEffect(() => {
+    async function fetchData() {
+      try {
+        setLoading(true);
+        const rawLeads: LeadCv[] = await getLeadsCv();
+        
+        const adaptedLeads = rawLeads.map(adaptLeadCvToLead);
+        
+        setLeads(adaptedLeads);
+      } catch (err) {
+        console.error(err);
+        setError("Impossible de charger les leads.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, []); 
+
+  if (loading) return <div className={styles.centered}>Chargement des leads...</div>;
+  if (error) return <div className={styles.error}>{error}</div>;
+
   return (
     <section className={styles.panel}>
       <div className={styles.header}>
         <div className={styles.titleGroup}>
           <h2>Leads</h2>
-          <span>248</span>
+          <span>{leads.length}</span>
         </div>
         <LeadsToolbar />
       </div>
