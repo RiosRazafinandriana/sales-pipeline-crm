@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { LeadsCvQualifierRepository } from './leads-cv-qualifier.repository';
 import { LeadCvQualifierDto } from './dto/lead-cv-qualifier.dto';
+import { PaginatedResponseDto } from './dto/paginated-response.dto';
 
 @Injectable()
 export class LeadsCvQualifierService {
@@ -8,9 +9,20 @@ export class LeadsCvQualifierService {
     private readonly leadsCvQualifierRepository: LeadsCvQualifierRepository,
   ) {}
 
-  async getAllLeadsCvQualifier() {
-    const leads = await this.leadsCvQualifierRepository.findLeadsCvQualifier();
-    return leads.map((lead) => new LeadCvQualifierDto(lead));
+  async getAllLeadsCvQualifier(
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<PaginatedResponseDto> {
+    const offset = (page - 1) * limit;
+    const { data, total } =
+      await this.leadsCvQualifierRepository.findLeadsCvQualifier(
+        offset,
+        limit,
+      );
+
+    const mappedData = data.map((lead) => new LeadCvQualifierDto(lead));
+
+    return new PaginatedResponseDto(mappedData, total, page, limit);
   }
 
   async getNewLeadsCount() {

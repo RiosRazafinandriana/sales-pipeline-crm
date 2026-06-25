@@ -8,8 +8,8 @@ export class LeadsCvQualifierRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
 
-  async findLeadsCvQualifier() {
-    const { data, error } = await this.supabase
+  async findLeadsCvQualifier(offset: number, limit: number) {
+    const { data, error, count } = await this.supabase
       .from('Leads_qualifier_cv')
       .select(
         `
@@ -19,15 +19,16 @@ export class LeadsCvQualifierRepository {
           montant_devis_ttc
         )
       `,
+        { count: 'exact' },
       )
-      .not('devis_envoyer_cv.devis_status', 'in', '("KO")');
+      .not('devis_envoyer_cv.devis_status', 'in', '("KO")')
+      .range(offset, offset + limit - 1);
 
     if (error) {
       throw new Error(`[Repository Error] ${error.message}`);
     }
 
-    console.log(JSON.stringify(data, null, 2));
-    return data;
+    return { data, total: count || 0 };
   }
 
   async findNewLeadsCvQualifier(isoDate: string) {
