@@ -1,0 +1,32 @@
+import { Injectable, Inject } from '@nestjs/common';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../config/supabase.providers';
+
+@Injectable()
+export class EmployeeRepository {
+  constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+  ) {}
+
+  async getComCount() {
+    const { data, error, count } = await this.supabase
+      .from('employees')
+      .select(
+        `
+          id,
+          roles!inner (
+            role_name
+          )
+        `,
+        { count: 'exact', head: true },
+      )
+      .ilike('roles.role_name', '%commercial%');
+
+    if (error) {
+      console.error('Erreur lors du comptage :', error);
+      throw new Error(error.message);
+    }
+
+    return count;
+  }
+}
