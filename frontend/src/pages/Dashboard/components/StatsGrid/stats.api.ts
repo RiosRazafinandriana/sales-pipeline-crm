@@ -138,7 +138,7 @@ export async function getStats(): Promise<StatCardProps[]> {
       `${apiUrl}/api/leadscvqualifier/new/count`,
     ),
     fetchJson<ApiCommerciauxCountResponse>(
-      `${apiUrl}/api/employee/count`,
+      `${apiUrl}/api/utilisateurs/count`,
     ),
   ]);
 

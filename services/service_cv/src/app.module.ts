@@ -3,7 +3,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { LeadsCvQualifierModule } from './leads-cv-qualifier/leads-cv-qualifier.module';
 import { DevisModule } from './devis/devis.module';
-import { EmployeeModule } from './employee/employee.module';
+import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 import { SupabaseModule } from './config/supabase.module';
 import { ConfigModule } from 'node_modules/@nestjs/config';
 
@@ -12,7 +12,7 @@ import { ConfigModule } from 'node_modules/@nestjs/config';
     ConfigModule.forRoot({ isGlobal: true }),
     LeadsCvQualifierModule,
     DevisModule,
-    EmployeeModule,
+    UtilisateursModule,
     SupabaseModule
   ],
   controllers: [AppController],

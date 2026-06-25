@@ -1,14 +1,14 @@
 import { Controller, Get, HttpException, HttpStatus } from '@nestjs/common';
-import { EmployeeService } from './employee.service';
+import { UtilisateursService } from './utilisateurs.service';
 
-@Controller('api/employee')
-export class EmployeeController {
-  constructor(private readonly employeeService: EmployeeService) {}
+@Controller('api/utilisateurs')
+export class UtilisateursController {
+  constructor(private readonly utilisateursService: UtilisateursService) {}
 
   @Get('count')
   async getCommercialCount() {
     try {
-      const data = await this.employeeService.getComCount();
+      const data = await this.utilisateursService.getComCount();
       return { success: true, data };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
