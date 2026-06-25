@@ -25,7 +25,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     console.log("fetchRole appelé pour userId:", userId);
 
     const { data, error } = await supabase
-      .from("employees")
+      .from("utilisateurs")
       .select("roles(role_name)")
       .eq("user_id", userId)
       .single();
@@ -48,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       if (session)
-        fetchRole(session.user.id); // 👈 charge le rôle dès le départ
+        fetchRole(session.user.id); 
       else setLoading(false);
     });
 
@@ -63,7 +63,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  // loading reste true jusqu'à ce que session ET rôle soient prêts
+  
   useEffect(() => {
     if (session && role !== undefined) setLoading(false);
     if (!session) setLoading(false);

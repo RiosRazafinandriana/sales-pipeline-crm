@@ -11,7 +11,7 @@ function adaptLeadCvToLead(cv: LeadCv): Lead {
   return {
     name: cv.fullName,
     email: cv.email,
-    amount: `${cv.amount.toLocaleString()} `, 
+   amount: `${cv.amount?.toLocaleString() ?? "-"}`,
     score: cv.scoring,
     qualification: cv.qualification,
     status: cv.isQuoteSent ? "Devis envoyé" : "Nouveau lead",
@@ -84,7 +84,7 @@ export default function LeadsTable() {
         </table>
       </div>
 
-      <LeadsPagination />
+      {/* <LeadsPagination /> */}
     </section>
   );
 }

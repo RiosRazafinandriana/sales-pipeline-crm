@@ -39,7 +39,9 @@ export default function LeadsRow({ lead }: LeadsRowProps) {
           </span>
         </div>
       </td>
-      <td className={styles.amount}>{lead.amount} €</td>
+     <td className={styles.amount}>
+        {lead.amount} {lead.amount !== "-" ? "€" : ""}
+      </td>
        <td>
         <span className={`${styles.status} ${styles[lead.statusTone]}`}>
           {lead.status}

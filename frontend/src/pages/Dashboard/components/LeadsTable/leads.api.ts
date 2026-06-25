@@ -44,3 +44,5 @@ export function mapToLeadData(raw: any): LeadCv {
     amount: raw.montant,
   };
 }
+
+

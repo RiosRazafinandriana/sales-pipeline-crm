@@ -10,7 +10,7 @@ export class EmployeeRepository {
 
   async getComCount() {
     const { data, error, count } = await this.supabase
-      .from('employees')
+      .from('utilisateurs')
       .select(
         `
           id,
