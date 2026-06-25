@@ -9,7 +9,8 @@ const leads: Lead[] = [
     email: "sophie.martin@email.com",
     amount: "2 400 ",
     score: 5,
-    status: "A relancer",
+    qualification: "A relancer",
+    status : "Nouveau lead",
     statusTone: "warning",
     source: "Facebook Ads",
     sourceTone: "facebook",
@@ -21,7 +22,8 @@ const leads: Lead[] = [
     email: "julien.dubois@email.com",
     amount: "1 850 ",
     score: 4,
-    status: "En cours",
+    qualification: "En cours",
+    status : "Devis envoyé",
     statusTone: "blue",
     source: "Instagram Ads",
     sourceTone: "instagram",
@@ -33,7 +35,8 @@ const leads: Lead[] = [
     email: "camille.bernard@email.com",
     amount: "3 200 ",
     score: 4,
-    status: "Envoye",
+    qualification: "Envoye",
+    status : "Nouveau lead",
     statusTone: "purple",
     source: "Google Ads",
     sourceTone: "google",
@@ -45,7 +48,8 @@ const leads: Lead[] = [
     email: "lucas.morel@email.com",
     amount: "2 100 ",
     score: 3,
-    status: "Chaud",
+    qualification: "Chaud",
+    status : "Nouveau lead",
     statusTone: "danger",
     source: "Facebook Ads",
     sourceTone: "facebook",
@@ -57,7 +61,8 @@ const leads: Lead[] = [
     email: "elodie.petit@email.com",
     amount: "1 200 ",
     score: 2,
-    status: "Tiede",
+    qualification: "Tiede",
+    status : "Nouveau lead",
     statusTone: "warning",
     source: "Instagram Ads",
     sourceTone: "instagram",
@@ -69,7 +74,8 @@ const leads: Lead[] = [
     email: "anthony.girard@email.com",
     amount: "950 ",
     score: 5,
-    status: "Froid",
+    qualification: "Froid",
+    status : "Nouveau lead",
     statusTone: "blue",
     source: "Google Ads",
     sourceTone: "google",
@@ -95,8 +101,9 @@ export default function LeadsTable() {
             <tr>
               <th>Client / Prospect</th>
               <th>Montant potentiel</th>
-              <th>Score</th>
               <th>Statut</th>
+              <th>Score</th>
+              <th>Qualification</th>
               <th>Source</th>
               <th>Derniere activite</th>
             </tr>

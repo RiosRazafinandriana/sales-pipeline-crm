@@ -8,7 +8,8 @@ export interface Lead {
   email: string;
   amount: string;
   score: number;
-  status: string;
+  status : string;
+  qualification: string;
   statusTone: StatusTone;
   source: string;
   sourceTone: SourceTone;
@@ -39,6 +40,11 @@ export default function LeadsRow({ lead }: LeadsRowProps) {
         </div>
       </td>
       <td className={styles.amount}>{lead.amount} €</td>
+       <td>
+        <span className={`${styles.status} ${styles[lead.statusTone]}`}>
+          {lead.status}
+        </span>
+      </td>
       <td>
         <span className={`${styles.score} ${getScoreTone(lead.score)}`}>
           {lead.score}
@@ -46,7 +52,7 @@ export default function LeadsRow({ lead }: LeadsRowProps) {
       </td>
       <td>
         <span className={`${styles.status} ${styles[lead.statusTone]}`}>
-          {lead.status}
+          {lead.qualification}
         </span>
       </td>
       <td>
