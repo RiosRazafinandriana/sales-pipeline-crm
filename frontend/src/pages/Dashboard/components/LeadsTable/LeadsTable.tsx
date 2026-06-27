@@ -29,6 +29,10 @@ function adaptLeadCvToLead(cv: LeadCv): Lead {
   };
 }
 
+interface LeadsTableProps {
+  onLoadingChange?: (loading: boolean) => void;
+}
+
 function getSource(platform: string): string {
   const sourceMapping: Record<string, string> = {
     fb: "Facebook Ads",
