@@ -21,7 +21,12 @@ export class LeadsCvQualifierService {
         limit,
       );
 
-    const mappedData = data.map((lead) => new LeadCvQualifierDto(lead));
+    const mappedData = data
+    .filter(lead => {
+      const devis = lead.devis_envoyer_cv?.[0];
+      return !devis || devis.devis_status !== 'KO';
+    })
+  .map((lead) => new LeadCvQualifierDto(lead));
 
     return new PaginatedResponseDto(mappedData, total, page, limit);
   }

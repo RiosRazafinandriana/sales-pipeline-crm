@@ -21,7 +21,6 @@ export class LeadsCvQualifierRepository {
       `,
         { count: 'exact' },
       )
-      .not('devis_envoyer_cv.devis_status', 'in', '("KO")')
       .range(offset, offset + limit - 1);
 
     if (error) {
