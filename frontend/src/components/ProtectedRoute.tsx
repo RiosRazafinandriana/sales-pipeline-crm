@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { supabase } from "../config/supabaseClient";
-import MonetiqLoader from "./ui/MonetiqLoader";
+import { ScaleLoader } from "react-spinners";
 
 export default function ProtectedRoute({
   children,
@@ -19,7 +19,12 @@ export default function ProtectedRoute({
     });
   }, []);
 
-  if (loading) return <MonetiqLoader />;
+  if (loading)
+    return (
+      <div className="loaderOverlay">
+        <ScaleLoader color="#f5bc18" />
+      </div>
+    );
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
   return <>{children}</>;

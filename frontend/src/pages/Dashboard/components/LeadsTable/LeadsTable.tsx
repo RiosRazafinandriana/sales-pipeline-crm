@@ -24,7 +24,7 @@ function adaptLeadCvToLead(cv: LeadCv): Lead {
   };
 }
 
-export default function LeadsTable() {
+export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [totalItems, setTotalItems] = useState<number>(0);
   const [loading, setLoading] = useState<boolean>(true);
@@ -36,38 +36,43 @@ export default function LeadsTable() {
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
 
-
   useEffect(() => {
     async function fetchData() {
       try {
         setLoading(true);
+        onLoadingChange?.(true);
 
         const { leads: rawLeads, total } = await getLeadsCv(currentPage, pageSize);
-        
+
         const adaptedLeads = rawLeads.map(adaptLeadCvToLead);
         setLeads(adaptedLeads);
-        setTotalItems(total); 
+        setTotalItems(total);
       } catch (err) {
         console.error(err);
         setError("Impossible de charger les leads.");
       } finally {
         setLoading(false);
+        onLoadingChange?.(false);
       }
     }
-    fetchData();
-  }, [currentPage, pageSize]);
 
- 
+    fetchData();
+  }, [currentPage, pageSize, onLoadingChange]);
+
   const filteredLeads = leads.filter((lead) => {
-    const matchesStatus = qualificationFilter === "Tous" || lead.qualification?.toLowerCase() === qualificationFilter.toLowerCase();
-    const matchesSearch = 
+    const matchesStatus =
+      qualificationFilter === "Tous" ||
+      lead.qualification?.toLowerCase() === qualificationFilter.toLowerCase();
+
+    const matchesSearch =
       lead.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       lead.email.toLowerCase().includes(searchTerm.toLowerCase());
 
     return matchesStatus && matchesSearch;
   });
 
-  if (loading) return <div className={styles.centered}>Chargement des leads...</div>;
+  if (loading) return null;
+
   if (error) return <div className={styles.error}>{error}</div>;
 
   return (
@@ -75,10 +80,10 @@ export default function LeadsTable() {
       <div className={styles.header}>
         <div className={styles.titleGroup}>
           <h2>Leads</h2>
-          <span>{totalItems}</span> 
+          <span>{totalItems}</span>
         </div>
-     
-        <LeadsToolbar 
+
+        <LeadsToolbar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
           qualificationFilter={qualificationFilter}
@@ -99,8 +104,8 @@ export default function LeadsTable() {
               <th>Derniere activite</th>
             </tr>
           </thead>
+
           <tbody>
-         
             {filteredLeads.map((lead) => (
               <LeadsRow key={lead.email} lead={lead} />
             ))}
@@ -108,14 +113,14 @@ export default function LeadsTable() {
         </table>
       </div>
 
-      <LeadsPagination 
+      <LeadsPagination
         currentPage={currentPage}
         pageSize={pageSize}
         totalItems={totalItems}
         onPageChange={setCurrentPage}
         onPageSizeChange={(size) => {
           setPageSize(size);
-          setCurrentPage(1); 
+          setCurrentPage(1);
         }}
       />
     </section>
