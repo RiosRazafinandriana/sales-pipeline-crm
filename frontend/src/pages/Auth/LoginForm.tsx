@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../config/supabaseClient";
 import styles from "./LoginForm.module.css";
-import logo from "../../assets/logo.svg";
+import logo from "../../../public/monetiq_flow_logo.png";
 
 export default function LoginForm() {
   const [email, setEmail] = useState("test@exemple.com");

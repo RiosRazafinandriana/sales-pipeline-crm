@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { LeadsCvQualifierRepository } from './leads-cv-qualifier.repository';
 import { LeadCvQualifierDto } from './dto/lead-cv-qualifier.dto';
 import { PaginatedResponseDto } from './dto/paginated-response.dto';
+import { generateLast12MonthKeys, calculateChartAndEvolution } from 'src/common/utils/dashboard.helper';
+import { LeadsFilters } from './interfaces/leads-filter.interface';
 
 @Injectable()
 export class LeadsCvQualifierService {
@@ -12,12 +14,14 @@ export class LeadsCvQualifierService {
   async getAllLeadsCvQualifier(
     page: number = 1,
     limit: number = 10,
+    filters: LeadsFilters = {}
   ): Promise<PaginatedResponseDto> {
     const offset = (page - 1) * limit;
     const { data, total } =
       await this.leadsCvQualifierRepository.findLeadsCvQualifier(
         offset,
         limit,
+        filters
       );
 
     const mappedData = data.map((lead) => new LeadCvQualifierDto(lead));
@@ -29,8 +33,40 @@ export class LeadsCvQualifierService {
     const isoDate = new Date(
       Date.now() - 3 * 24 * 60 * 60 * 1000,
     ).toISOString();
-    const count =
-      await this.leadsCvQualifierRepository.findNewLeadsCvQualifier(isoDate);
-    return { total: count };
+
+    const [count, historiqueLeadsRaw] = await Promise.all([
+      this.leadsCvQualifierRepository.findNewLeadsCvQualifier(isoDate),
+      this.leadsCvQualifierRepository.getNewLeadsHistoryLast12Months(),
+    ]);
+
+    const clesMois = generateLast12MonthKeys();
+    const structureNouveauxLeads: { [key: string]: number } = {};
+
+    clesMois.forEach((cle) => {
+      structureNouveauxLeads[cle] = 0;
+    });
+
+    historiqueLeadsRaw.forEach((lead) => {
+      if (!lead.created_time) return;
+
+      const date = new Date(lead.created_time);
+      const cleMois = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+
+      if (structureNouveauxLeads[cleMois] !== undefined) {
+        structureNouveauxLeads[cleMois] += 1;
+      }
+    });
+
+    const { chartPoints, evolutionPercentage } = calculateChartAndEvolution(
+      structureNouveauxLeads,
+      clesMois,
+    );
+
+    return {
+      total: count,
+      currentValue: count,
+      evolutionPercentage,
+      chartPoints,
+    };
   }
 }

@@ -1,7 +1,7 @@
 // Sidebar.tsx
 import React, { useState } from "react";
 import styles from "./style.module.css";
-import logo from "../../assets/logo.svg";
+import logo from "../../../public/monetiq_flow_logo.png";
 import {
   BarChart3,
   Bot,
