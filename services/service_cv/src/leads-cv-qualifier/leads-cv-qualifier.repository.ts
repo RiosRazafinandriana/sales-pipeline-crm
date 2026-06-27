@@ -43,4 +43,23 @@ export class LeadsCvQualifierRepository {
 
     return count || 0;
   }
+
+  async getNewLeadsHistoryLast12Months() {
+    const dateLimit = new Date();
+    dateLimit.setMonth(dateLimit.getMonth() - 11);
+    dateLimit.setDate(1);
+    dateLimit.setHours(0, 0, 0, 0);
+
+    const { data, error } = await this.supabase
+      .from('leads_cv_brute')
+      .select('created_time')
+      .gte('created_time', dateLimit.toISOString())
+      .order('created_time', { ascending: true });
+
+    if (error) {
+      throw new Error(`[Repository Error] ${error.message}`);
+    }
+
+    return data || [];
+  }
 }
