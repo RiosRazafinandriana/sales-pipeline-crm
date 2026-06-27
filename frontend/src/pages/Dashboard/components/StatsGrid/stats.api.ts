@@ -101,8 +101,8 @@ function mapStatsToCards(
     },
     {
       title: "Nouveaux leads",
-      value: String(newLead.total),
-      change: "+" + String(newLead.evolutionPercentage) + " %",
+      value: String(newLead.data.total),
+      change: "+" + String(newLead.data.evolutionPercentage) + " %",
       icon: Magnet,
       tone: "blue",
       points: points.nouveauxLeads,
@@ -151,7 +151,7 @@ export async function getStats(): Promise<StatCardProps[]> {
 
   return mapStatsToCards(
     devisResult.data.stats,
-    newLeadsResult.data,
+    newLeadsResult,
     commerciauxCount.data ?? 0,
   );
 }
