@@ -11,7 +11,8 @@ export class DevisRepository {
   async getCaPotentielTotal() {
     const { data, error } = await this.supabase
       .from('devis_envoyer_cv')
-      .select('montant_devis_ttc');
+      .select('montant_devis_ttc')
+      .neq('devis_status', 'KO');
 
     if (error) {
       throw new Error(
@@ -44,5 +45,25 @@ export class DevisRepository {
     if (error)
       throw new Error(`[Repo] Erreur calcul stats devis : ${error.message}`);
     return data;
+  }
+
+  async getCaHistoryLast12Months() {
+    const dateLimit = new Date()
+    dateLimit.setMonth(dateLimit.getMonth() - 11)
+    dateLimit.setDate(1)
+    dateLimit.setHours(0,0,0,0)
+
+    const { data, error } = await this.supabase
+      .from('devis_envoyer_cv')
+      .select('created_at, montant_devis_ttc, devis_status')
+      .neq('devis_status','KO') 
+      .gte('created_at', dateLimit.toISOString())
+      .order('created_at', { ascending: true })
+
+    if (error) {
+      throw new Error(`[Repo] Erreur historique CA : ${error.message}`)
+    }
+
+    return data
   }
 }
