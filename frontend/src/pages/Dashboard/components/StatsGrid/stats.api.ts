@@ -35,6 +35,8 @@ type ApiNewLeadsCountResponse = {
   success: boolean;
   data: {
     total: number;
+    evolutionPercentage: number;
+    chartPoints: number[];
   };
 };
 
@@ -69,14 +71,14 @@ function formatCurrency(value: number): string {
 
 function mapStatsToCards(
   stats: ApiStats,
-  newLeadsCount: number,
+  newLead: ApiNewLeadsCountResponse,
   commerciauxCount: number,
 ): StatCardProps[] {
   return [
     {
       title: "C.A potentiel",
       value: formatCurrency(stats.chiffreAffaires.currentValue),
-      change: String(stats.chiffreAffaires.evolutionPercentage) + " %",
+      change: "+" + String(stats.chiffreAffaires.evolutionPercentage) + " %",
       icon: Banknote,
       tone: "violet",
       points: stats.chiffreAffaires.chartPoints,
@@ -84,7 +86,7 @@ function mapStatsToCards(
     {
       title: "Total devis",
       value: String(stats.totalDevis.currentValue),
-      change: String(stats.totalDevis.evolutionPercentage) + " %",
+      change: "+" + String(stats.totalDevis.evolutionPercentage) + " %",
       icon: FileText,
       tone: "green",
       points: stats.totalDevis.chartPoints,
@@ -92,15 +94,15 @@ function mapStatsToCards(
     {
       title: "Taux d'engagement",
       value: `${stats.tauxEngagement.currentValue} %`,
-      change: String(stats.tauxEngagement.evolutionPercentage) + " %",
+      change: "+" + String(stats.tauxEngagement.evolutionPercentage) + " %",
       icon: Percent,
       tone: "orange",
       points: stats.tauxEngagement.chartPoints,
     },
     {
       title: "Nouveaux leads",
-      value: String(newLeadsCount),
-      change: DEFAULT_CHANGE,
+      value: String(newLead.total),
+      change: "+" + String(newLead.evolutionPercentage) + " %",
       icon: Magnet,
       tone: "blue",
       points: points.nouveauxLeads,
@@ -108,7 +110,7 @@ function mapStatsToCards(
     {
       title: "Devis envoyés",
       value: String(stats.devisEnvoyes.currentValue),
-      change: String(stats.devisEnvoyes.evolutionPercentage) + " %",
+      change: "+" + String(stats.devisEnvoyes.evolutionPercentage) + " %",
       icon: Send,
       tone: "cyan",
       points: stats.devisEnvoyes.chartPoints,
@@ -116,7 +118,7 @@ function mapStatsToCards(
     {
       title: "Devis signés",
       value: String(stats.devisAcceptes.currentValue),
-      change: String(stats.devisAcceptes.evolutionPercentage) + " %",
+      change: "+" + String(stats.devisAcceptes.evolutionPercentage) + " %",
       icon: FileCheck,
       tone: "emerald",
       points: stats.devisAcceptes.chartPoints,
@@ -149,7 +151,7 @@ export async function getStats(): Promise<StatCardProps[]> {
 
   return mapStatsToCards(
     devisResult.data.stats,
-    newLeadsResult.data.total ?? 0,
+    newLeadsResult.data,
     commerciauxCount.data ?? 0,
   );
 }

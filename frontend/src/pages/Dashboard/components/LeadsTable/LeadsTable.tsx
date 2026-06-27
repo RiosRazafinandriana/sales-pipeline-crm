@@ -17,7 +17,7 @@ function adaptLeadCvToLead(cv: LeadCv): Lead {
     qualification: cv.qualification,
     status: getStatusLead(cv),
     statusTone: cv.isQuoteSent ? "blue" : "warning",
-    source: cv.platform === "fb" ? "Facebook Ads" : "Autre Source",
+    source: getSource(cv.platform),
     sourceTone: cv.platform === "fb" ? "facebook" : "google",
     lastActivity: "Récemment",
     avatar: cv.fullName
@@ -29,6 +29,13 @@ function adaptLeadCvToLead(cv: LeadCv): Lead {
   };
 }
 
+function getSource(platform: string): string {
+  const sourceMapping: Record<string, string> = {
+    fb: "Facebook Ads",
+    ig: "Instagram Ads",
+  };
+  return sourceMapping[platform] || "Autre source";
+}
 export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [totalItems, setTotalItems] = useState<number>(0);
