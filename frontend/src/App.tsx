@@ -6,12 +6,14 @@ import {
   Outlet,
 } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
-import Header from "./components/Header/Header";
+
 import ProtectedRoute from "./components/ProtectedRoute";
 import LoginForm from "./pages/Auth/LoginForm";
 
 import Sidebar from "./components/SideBar/SideBar";
-import { Home } from "./pages/Home";
+
+import "./index.css";
+import DashboardPage from "./pages/Dashboard/DashboardPage";
 
 function AuthLayout() {
   return <Outlet />;
@@ -30,7 +32,6 @@ function AppLayout() {
           overflow: "hidden",
         }}
       >
-        <Header />
         <main
           style={{
             flex: 1,
@@ -60,7 +61,7 @@ const router = createBrowserRouter([
         <AppLayout />
       </ProtectedRoute>
     ),
-    children: [{ path: "/home", element: <Home /> }],
+    children: [{ path: "/dashboard", element: <DashboardPage /> }],
   },
 ]);
 

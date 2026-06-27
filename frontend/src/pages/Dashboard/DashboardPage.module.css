@@ -1,0 +1,118 @@
+.page {
+  min-height: 100%;
+  padding: 20px;
+  color: #e8f0ff;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(22, 84, 255, 0.12), transparent 28%),
+    linear-gradient(180deg, #03101f 0%, #020812 100%);
+}
+
+.loaderOverlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: rgba(2, 8, 18, 0.35);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.blurredContent {
+  filter: blur(3px);
+  pointer-events: none;
+  user-select: none;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 18px;
+}
+
+.header h1 {
+  margin: 0;
+  color: #f7faff;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.header p {
+  margin: 8px 0 0;
+  color: #93a4bf;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.reportButton {
+  min-width: 196px;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid rgba(88, 121, 174, 0.32);
+  border-radius: 9px;
+  color: #d7e1f5;
+  background: linear-gradient(135deg, #1764ff 0%, #1749e8 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.calendarIcon {
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  position: relative;
+  opacity: 0.88;
+}
+
+.calendarIcon::before,
+.calendarIcon::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 5px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+.calendarIcon::before {
+  left: 3px;
+}
+
+.calendarIcon::after {
+  right: 3px;
+}
+
+.chevron {
+  color: #8191ad;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+@media (max-width: 860px) {
+  .page {
+    padding: 16px;
+  }
+
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .reportButton {
+    width: fit-content;
+  }
+}

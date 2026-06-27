@@ -1,0 +1,21 @@
+import { Controller, Get, HttpException, HttpStatus } from '@nestjs/common';
+import { DevisService } from './devis.service';
+
+@Controller('api/devis')
+export class DevisController {
+  constructor(private readonly devisService: DevisService) {}
+
+  @Get()
+  async getDashboard() {
+    try {
+      const data = await this.devisService.getDevisDashboard();
+      return { success: true, data };
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new HttpException(
+        { success: false, error: message },
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+}

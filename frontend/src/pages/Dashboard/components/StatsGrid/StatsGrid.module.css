@@ -1,0 +1,214 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(142px, 1fr));
+  gap: 10px;
+}
+
+.card {
+  min-height: 122px;
+  position: relative;
+  overflow: hidden;
+  padding: 13px 12px 10px;
+  border: 1px solid rgba(82, 116, 168, 0.24);
+  border-radius: 9px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(8, 22, 42, 0.94) 0%,
+      rgba(4, 13, 27, 0.98) 100%
+    ),
+    #061222;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 16px 32px rgba(0, 0, 0, 0.16);
+}
+
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 18% 14%,
+    var(--tone-aura),
+    transparent 35%
+  );
+  opacity: 0.72;
+}
+
+.cardHeader,
+.changeRow {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+}
+
+.cardHeader {
+  gap: 8px;
+  min-width: 0;
+  margin-bottom: 10px;
+}
+
+.icon {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 7px;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--tone-light), var(--tone));
+  /* box-shadow:
+    0 9px 18px var(--tone-shadow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28); */
+}
+
+.icon svg {
+  width: 15px;
+  height: 15px;
+  color: currentColor;
+  stroke: currentColor;
+}
+
+.title {
+  color: #aebbd1;
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  position: relative;
+  z-index: 1;
+  display: block;
+  color: #f3f7ff;
+  font-size: 23px;
+  font-weight: 850;
+  line-height: 1.05;
+  margin-bottom: 9px;
+}
+
+.changeRow {
+  gap: 4px;
+  color: #7f91ad;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.change {
+  color: #25e37b;
+  font-weight: 900;
+}
+
+.sparkline {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 28px;
+  margin-top: 8px;
+  overflow: visible;
+}
+
+.sparklineGlow,
+.sparklineLine {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparklineGlow {
+  stroke: var(--tone);
+  stroke-width: 5;
+  opacity: 0.12;
+}
+
+.sparklineLine {
+  stroke: var(--tone-line);
+  stroke-width: 2;
+}
+
+.sparklineDot {
+  fill: var(--tone-line);
+  filter: drop-shadow(0 0 4px var(--tone-line));
+}
+
+.violet {
+  --tone: #733cff;
+  --tone-light: #a035ff;
+  --tone-line: #a747ff;
+  --tone-shadow: rgba(127, 58, 255, 0.38);
+  --tone-aura: rgba(120, 62, 255, 0.22);
+}
+
+.green {
+  --tone: #17b956;
+  --tone-light: #34e27a;
+  --tone-line: #2fee77;
+  --tone-shadow: rgba(27, 203, 99, 0.34);
+  --tone-aura: rgba(25, 202, 96, 0.18);
+}
+
+.orange {
+  --tone: #ff7a18;
+  --tone-light: #ff9d29;
+  --tone-line: #ff9d24;
+  --tone-shadow: rgba(255, 126, 24, 0.34);
+  --tone-aura: rgba(255, 125, 24, 0.18);
+}
+
+.blue {
+  --tone: #1f62ff;
+  --tone-light: #3b82ff;
+  --tone-line: #2f78ff;
+  --tone-shadow: rgba(32, 99, 255, 0.38);
+  --tone-aura: rgba(32, 99, 255, 0.2);
+}
+
+.cyan {
+  --tone: #0caee8;
+  --tone-light: #2fd3ff;
+  --tone-line: #25cfff;
+  --tone-shadow: rgba(21, 187, 237, 0.32);
+  --tone-aura: rgba(21, 187, 237, 0.18);
+}
+
+.emerald {
+  --tone: #14b86b;
+  --tone-light: #25dc7c;
+  --tone-line: #38e881;
+  --tone-shadow: rgba(24, 202, 112, 0.34);
+  --tone-aura: rgba(24, 202, 112, 0.18);
+}
+
+.indigo {
+  --tone: #2457ff;
+  --tone-light: #426fff;
+  --tone-line: #316dff;
+  --tone-shadow: rgba(36, 87, 255, 0.36);
+  --tone-aura: rgba(36, 87, 255, 0.2);
+}
+
+@media (max-width: 1400px) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 980px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
