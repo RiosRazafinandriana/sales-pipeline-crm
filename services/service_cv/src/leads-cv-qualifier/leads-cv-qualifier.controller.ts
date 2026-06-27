@@ -1,20 +1,32 @@
 import { Controller, Get, Query, HttpException, HttpStatus } from '@nestjs/common';
 import { LeadsCvQualifierService } from './leads-cv-qualifier.service';
 import { PaginationQueryDto } from './dto/pagination-query.dto';
+import { GetLeadsQueryDto } from './dto/get-leads-query.dto';
+import { LeadsFilters } from './interfaces/leads-filter.interface';
 
 @Controller('api/leadscvqualifier')
 export class LeadsCvQualifierController {
   constructor(private readonly leadsCvQualifierService: LeadsCvQualifierService) {}
 
   @Get()
-  async findAll(@Query() query: PaginationQueryDto) {
+  async findAll(@Query() query: GetLeadsQueryDto) {
     try {
       const page = query.page || 1;
       const limit = query.limit || 10;
+      
+      const filters: LeadsFilters = {
+        search: query.search,
+        devisStatus: query.devisStatus,
+        minPrice: query.minPrice,
+        maxPrice: query.maxPrice
+      }
+      
       const data = await this.leadsCvQualifierService.getAllLeadsCvQualifier(
         page,
         limit,
+        filters
       );
+
       return { success: true, data };
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);

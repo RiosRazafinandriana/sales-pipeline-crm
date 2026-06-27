@@ -3,6 +3,7 @@ import { LeadsCvQualifierRepository } from './leads-cv-qualifier.repository';
 import { LeadCvQualifierDto } from './dto/lead-cv-qualifier.dto';
 import { PaginatedResponseDto } from './dto/paginated-response.dto';
 import { generateLast12MonthKeys, calculateChartAndEvolution } from 'src/common/utils/dashboard.helper';
+import { LeadsFilters } from './interfaces/leads-filter.interface';
 
 @Injectable()
 export class LeadsCvQualifierService {
@@ -13,20 +14,17 @@ export class LeadsCvQualifierService {
   async getAllLeadsCvQualifier(
     page: number = 1,
     limit: number = 10,
+    filters: LeadsFilters = {}
   ): Promise<PaginatedResponseDto> {
     const offset = (page - 1) * limit;
     const { data, total } =
       await this.leadsCvQualifierRepository.findLeadsCvQualifier(
         offset,
         limit,
+        filters
       );
 
-    const mappedData = data
-    .filter(lead => {
-      const devis = lead.devis_envoyer_cv?.[0];
-      return !devis || devis.devis_status !== 'KO';
-    })
-  .map((lead) => new LeadCvQualifierDto(lead));
+    const mappedData = data.map((lead) => new LeadCvQualifierDto(lead));
 
     return new PaginatedResponseDto(mappedData, total, page, limit);
   }
