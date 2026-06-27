@@ -12,15 +12,20 @@ function adaptLeadCvToLead(cv: LeadCv): Lead {
   return {
     name: cv.fullName,
     email: cv.email,
-    amount: `${cv.amount?.toLocaleString() ?? "-"}`, 
+    amount: `${cv.amount?.toLocaleString() ?? "-"}`,
     score: cv.scoring,
-    qualification: cv.qualification, 
+    qualification: cv.qualification,
     status: getStatusLead(cv),
-    statusTone: cv.Devis_envoyer ? "blue" : "warning", 
+    statusTone: cv.isQuoteSent ? "blue" : "warning",
     source: cv.platform === "fb" ? "Facebook Ads" : "Autre Source",
     sourceTone: cv.platform === "fb" ? "facebook" : "google",
-    lastActivity: "Récemment", 
-    avatar: cv.fullName.split(" ").map(n => n[0]).join("").toUpperCase().slice(0, 2),
+    lastActivity: "Récemment",
+    avatar: cv.fullName
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2),
   };
 }
 
@@ -31,7 +36,8 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
   const [error, setError] = useState<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [qualificationFilter, setQualificationFilter] = useState<string>("Tous");
+  const [qualificationFilter, setQualificationFilter] =
+    useState<string>("Tous");
 
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
@@ -42,7 +48,10 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
         setLoading(true);
         onLoadingChange?.(true);
 
-        const { leads: rawLeads, total } = await getLeadsCv(currentPage, pageSize);
+        const { leads: rawLeads, total } = await getLeadsCv(
+          currentPage,
+          pageSize,
+        );
 
         const adaptedLeads = rawLeads.map(adaptLeadCvToLead);
         setLeads(adaptedLeads);

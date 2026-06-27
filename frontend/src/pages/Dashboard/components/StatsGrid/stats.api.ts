@@ -10,12 +10,18 @@ import {
 
 import type { StatCardProps } from "./StatCard";
 
+type StatMetric = {
+  currentValue: number;
+  evolutionPercentage: number;
+  chartPoints: number[];
+};
+
 type ApiStats = {
-  devisTotal: number;
-  devisEnvoyes: number;
-  devisAcceptes: number;
-  totalCaPotentiel: number;
-  tauxEngagement: string;
+  chiffreAffaires: StatMetric;
+  totalDevis: StatMetric;
+  devisEnvoyes: StatMetric;
+  devisAcceptes: StatMetric;
+  tauxEngagement: StatMetric;
 };
 
 type ApiStatsResponse = {
@@ -40,8 +46,6 @@ type ApiCommerciauxCountResponse = {
 const DEFAULT_CHANGE = "+ 0 %";
 
 const points = {
-  caPotentiel: [24, 29, 22, 34, 26, 21, 28, 25, 31, 35, 27, 23, 29],
-  totalDevis: [18, 24, 22, 31, 25, 34, 29, 36, 33, 39, 35, 41, 37],
   engagement: [31, 25, 29, 20, 38, 28, 24, 37, 27, 34, 41, 35, 39],
   nouveauxLeads: [17, 21, 20, 28, 25, 31, 29, 36, 34, 39, 35, 43, 40],
   devisEnvoyes: [20, 25, 24, 31, 29, 35, 33, 38, 32, 41, 37, 43, 39],
@@ -66,33 +70,32 @@ function formatCurrency(value: number): string {
 function mapStatsToCards(
   stats: ApiStats,
   newLeadsCount: number,
-  commerciauxCount : number
-
+  commerciauxCount: number,
 ): StatCardProps[] {
   return [
     {
       title: "C.A potentiel",
-      value: formatCurrency(stats.totalCaPotentiel),
-      change: DEFAULT_CHANGE,
+      value: formatCurrency(stats.chiffreAffaires.currentValue),
+      change: String(stats.chiffreAffaires.evolutionPercentage) + " %",
       icon: Banknote,
       tone: "violet",
-      points: points.caPotentiel,
+      points: stats.chiffreAffaires.chartPoints,
     },
     {
       title: "Total devis",
-      value: String(stats.devisTotal),
-      change: DEFAULT_CHANGE,
+      value: String(stats.totalDevis.currentValue),
+      change: String(stats.totalDevis.evolutionPercentage) + " %",
       icon: FileText,
       tone: "green",
-      points: points.totalDevis,
+      points: stats.totalDevis.chartPoints,
     },
     {
       title: "Taux d'engagement",
-      value: `${stats.tauxEngagement} %`,
-      change: DEFAULT_CHANGE,
+      value: `${stats.tauxEngagement.currentValue} %`,
+      change: String(stats.tauxEngagement.evolutionPercentage) + " %",
       icon: Percent,
       tone: "orange",
-      points: points.engagement,
+      points: stats.tauxEngagement.chartPoints,
     },
     {
       title: "Nouveaux leads",
@@ -104,19 +107,19 @@ function mapStatsToCards(
     },
     {
       title: "Devis envoyés",
-      value: String(stats.devisEnvoyes),
-      change: DEFAULT_CHANGE,
+      value: String(stats.devisEnvoyes.currentValue),
+      change: String(stats.devisEnvoyes.evolutionPercentage) + " %",
       icon: Send,
       tone: "cyan",
-      points: points.devisEnvoyes,
+      points: stats.devisEnvoyes.chartPoints,
     },
     {
       title: "Devis signés",
-      value: String(stats.devisAcceptes),
-      change: DEFAULT_CHANGE,
+      value: String(stats.devisAcceptes.currentValue),
+      change: String(stats.devisAcceptes.evolutionPercentage) + " %",
       icon: FileCheck,
       tone: "emerald",
-      points: points.devisSignes,
+      points: stats.devisAcceptes.chartPoints,
     },
     {
       title: "Agents commerciaux en place",
@@ -132,14 +135,12 @@ function mapStatsToCards(
 export async function getStats(): Promise<StatCardProps[]> {
   const apiUrl = import.meta.env.VITE_API_URL;
 
-  const [devisResult, newLeadsResult,commerciauxCount] = await Promise.all([
+  const [devisResult, newLeadsResult, commerciauxCount] = await Promise.all([
     fetchJson<ApiStatsResponse>(`${apiUrl}/api/devis`),
     fetchJson<ApiNewLeadsCountResponse>(
       `${apiUrl}/api/leadscvqualifier/new/count`,
     ),
-    fetchJson<ApiCommerciauxCountResponse>(
-      `${apiUrl}/api/utilisateurs/count`,
-    ),
+    fetchJson<ApiCommerciauxCountResponse>(`${apiUrl}/api/utilisateurs/count`),
   ]);
 
   if (!devisResult.success || !newLeadsResult.success) {
@@ -149,6 +150,6 @@ export async function getStats(): Promise<StatCardProps[]> {
   return mapStatsToCards(
     devisResult.data.stats,
     newLeadsResult.data.total ?? 0,
-    commerciauxCount.data ?? 0
+    commerciauxCount.data ?? 0,
   );
 }
