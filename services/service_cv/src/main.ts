@@ -5,13 +5,26 @@ import { ValidationPipe } from 'node_modules/@nestjs/common';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  const allowedOrigins = [
+    'https://monetq-flow-crm.onrender.com',
+    'https://www.monetiq-flow.xr-technologie.com',
+    'https://monetiq-flow.xr-technologie.com',
+  ];
+
+  if (process.env.FRONTEND_URL_LOCAL) {
+    allowedOrigins.push(process.env.FRONTEND_URL_LOCAL)
+  }
+
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS'
+    origin: allowedOrigins,
+    methods: ['GET', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
   });
 
   app.useGlobalPipes(new ValidationPipe({ transform: true }));
 
   await app.listen(process.env.PORT ?? 3000);
 }
+
 bootstrap();
