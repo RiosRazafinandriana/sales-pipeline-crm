@@ -68,6 +68,13 @@
   font-weight: 700;
 }
 
+.analyticsGrid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.92fr) minmax(420px, 1.58fr) minmax(220px, 0.62fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .calendarIcon {
   width: 15px;
   height: 15px;
@@ -114,5 +121,11 @@
 
   .reportButton {
     width: fit-content;
+  }
+}
+
+@media (max-width: 1240px) {
+  .analyticsGrid {
+    grid-template-columns: 1fr;
   }
 }

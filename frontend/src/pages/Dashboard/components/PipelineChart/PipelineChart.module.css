@@ -1,0 +1,136 @@
+.panel {
+  min-height: 230px;
+  padding: 14px 16px;
+  border: 1px solid rgba(50, 106, 170, 0.48);
+  border-radius: 8px;
+  color: #dbe9ff;
+  background:
+    linear-gradient(180deg, rgba(11, 32, 55, 0.96), rgba(5, 18, 34, 0.98)),
+    #07182c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.panel h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 850;
+  line-height: 1.18;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(128px, 150px) 1fr;
+  align-items: center;
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.donut {
+  width: 146px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: conic-gradient(
+    #2f67ea 0deg 129deg,
+    #16b5c8 129deg 212deg,
+    #f7a20c 212deg 289deg,
+    #24c964 289deg 338deg,
+    #ff454d 338deg 360deg
+  );
+}
+
+.donutCenter {
+  width: 76px;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  border-radius: 50%;
+  background: #07182c;
+  box-shadow: 0 0 0 1px rgba(14, 38, 66, 0.8);
+}
+
+.donutCenter strong {
+  color: #ffffff;
+  font-size: 21px;
+  font-weight: 950;
+  line-height: 1;
+}
+
+.donutCenter span {
+  margin-top: 5px;
+  color: #a8ccff;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) 30px;
+  align-items: center;
+  gap: 10px;
+}
+
+.marker {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.label {
+  color: #a8ccff;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.legend strong {
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 950;
+  text-align: right;
+}
+
+.blue {
+  background: #2f67ea;
+}
+
+.cyan {
+  background: #16b5c8;
+}
+
+.orange {
+  background: #f7a20c;
+}
+
+.green {
+  background: #24c964;
+}
+
+.red {
+  background: #ff454d;
+}
+
+@media (max-width: 640px) {
+  .content {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    margin-top: 20px;
+  }
+
+  .legend {
+    width: 100%;
+  }
+}
