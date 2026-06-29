@@ -11,7 +11,7 @@ interface Props {
 export default function ProtectedRoute({ children, allowedRoles }: Props) {
   const { session, role, loading } = useAuth();
 
-  if (loading)
+  if (loading || (session && allowedRoles && role === null))
     return (
       <div className="loaderOverlay">
         <ScaleLoader color="#f5bc18" />

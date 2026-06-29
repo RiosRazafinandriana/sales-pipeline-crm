@@ -20,9 +20,9 @@
 
 .content {
   display: grid;
-  grid-template-columns: minmax(128px, 150px) 1fr;
+  grid-template-columns: minmax(126px, 148px) 1fr;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
   margin-top: 18px;
 }
 
@@ -33,11 +33,10 @@
   place-items: center;
   border-radius: 50%;
   background: conic-gradient(
-    #2f67ea 0deg 129deg,
-    #16b5c8 129deg 212deg,
-    #f7a20c 212deg 289deg,
-    #24c964 289deg 338deg,
-    #ff454d 338deg 360deg
+    #ff343f 0deg 129.4deg,
+    #ff9f0a 129.4deg 226.5deg,
+    #2f67ff 226.5deg 311.4deg,
+    #ffd21c 311.4deg 360deg
   );
 }
 
@@ -70,7 +69,7 @@
 .legend {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 14px;
   padding: 0;
   margin: 0;
   list-style: none;
@@ -78,9 +77,9 @@
 
 .legend li {
   display: grid;
-  grid-template-columns: 9px minmax(0, 1fr) 30px;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
 }
 
 .marker {
@@ -101,26 +100,28 @@
   font-size: 11px;
   font-weight: 950;
   text-align: right;
+  white-space: nowrap;
+}
+
+.legend strong span {
+  color: #9badc6;
+  font-weight: 750;
 }
 
 .blue {
-  background: #2f67ea;
-}
-
-.cyan {
-  background: #16b5c8;
+  background: #2f67ff;
 }
 
 .orange {
-  background: #f7a20c;
+  background: #ff9f0a;
 }
 
-.green {
-  background: #24c964;
+.yellow {
+  background: #ffd21c;
 }
 
 .red {
-  background: #ff454d;
+  background: #ff343f;
 }
 
 @media (max-width: 640px) {
