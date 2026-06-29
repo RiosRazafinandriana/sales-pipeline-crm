@@ -29,10 +29,6 @@ function adaptLeadCvToLead(cv: LeadCv): Lead {
   };
 }
 
-interface LeadsTableProps {
-  onLoadingChange?: (loading: boolean) => void;
-}
-
 function getSource(platform: string): string {
   const sourceMapping: Record<string, string> = {
     fb: "Facebook Ads",
@@ -40,6 +36,19 @@ function getSource(platform: string): string {
   };
   return sourceMapping[platform] || "Autre source";
 }
+
+interface LeadsTableProps {
+  onLoadingChange?: (loading: boolean) => void;
+}
+
+interface AppliedFilters {
+  search: string;
+  // qualificationFilter: string;
+  minPrice: number | "";
+  maxPrice: number | "";
+  devisStatus: string;
+}
+
 export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [totalItems, setTotalItems] = useState<number>(0);
@@ -47,13 +56,49 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
   const [error, setError] = useState<string | null>(null);
 
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [qualificationFilter, setQualificationFilter] =
-    useState<string>("Tous");
+  // const [qualificationFilter, setQualificationFilter] =
+  //   useState<string>("Tous");
+  const [minPrice, setMinPrice] = useState<number | "">("");
+  const [maxPrice, setMaxPrice] = useState<number | "">("");
+  const [devisStatus, setDevisStatus] = useState<string>("Tous");
+
+  const [applied, setApplied] = useState<AppliedFilters>({
+    search: "",
+    // qualificationFilter: "Tous",
+    minPrice: "",
+    maxPrice: "",
+    devisStatus: "Tous",
+  });
 
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
 
+  function applyFilters() {
+    setCurrentPage(1);
+    setApplied({
+      search: searchTerm,
+      // qualificationFilter,
+      minPrice,
+      maxPrice,
+      devisStatus,
+    });
+  }
+
+  function resetFilters() {
+    setMinPrice("");
+    setMaxPrice("");
+    setDevisStatus("Tous");
+    setApplied((prev) => ({
+      ...prev,
+      minPrice: "",
+      maxPrice: "",
+      devisStatus: "Tous",
+    }));
+  }
+
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchData() {
       try {
         setLoading(true);
@@ -62,37 +107,50 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
         const { leads: rawLeads, total } = await getLeadsCv(
           currentPage,
           pageSize,
+          {
+            search: applied.search || undefined,
+            minPrice: applied.minPrice,
+            maxPrice: applied.maxPrice,
+            devisStatus: applied.devisStatus,
+          },
         );
 
+        if (cancelled) return;
+
         const adaptedLeads = rawLeads.map(adaptLeadCvToLead);
+
+        // const filtered =
+        //   applied.qualificationFilter === "Tous"
+        //     ? adaptedLeads
+        //     : adaptedLeads.filter(
+        //         (lead) =>
+        //           lead.qualification?.toLowerCase() ===
+        //           applied.qualificationFilter.toLowerCase(),
+        //       );
+
         setLeads(adaptedLeads);
         setTotalItems(total);
       } catch (err) {
-        console.error(err);
-        setError("Impossible de charger les leads.");
+        if (!cancelled) {
+          console.error(err);
+          setError("Impossible de charger les leads.");
+        }
       } finally {
-        setLoading(false);
-        onLoadingChange?.(false);
+        if (!cancelled) {
+          setLoading(false);
+          onLoadingChange?.(false);
+        }
       }
     }
 
     fetchData();
-  }, [currentPage, pageSize, onLoadingChange]);
 
-  const filteredLeads = leads.filter((lead) => {
-    const matchesStatus =
-      qualificationFilter === "Tous" ||
-      lead.qualification?.toLowerCase() === qualificationFilter.toLowerCase();
-
-    const matchesSearch =
-      lead.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      lead.email.toLowerCase().includes(searchTerm.toLowerCase());
-
-    return matchesStatus && matchesSearch;
-  });
+    return () => {
+      cancelled = true;
+    };
+  }, [applied, currentPage, pageSize, onLoadingChange]);
 
   if (loading) return null;
-
   if (error) return <div className={styles.error}>{error}</div>;
 
   return (
@@ -106,8 +164,16 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
         <LeadsToolbar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
-          qualificationFilter={qualificationFilter}
-          onStatusChange={setQualificationFilter}
+          // qualificationFilter={qualificationFilter}
+          // onStatusChange={setQualificationFilter}
+          minPrice={minPrice}
+          maxPrice={maxPrice}
+          onMinPriceChange={setMinPrice}
+          onMaxPriceChange={setMaxPrice}
+          devisStatus={devisStatus}
+          onDevisStatusChange={setDevisStatus}
+          onApply={applyFilters}
+          onReset={resetFilters}
         />
       </div>
 
@@ -126,7 +192,7 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
           </thead>
 
           <tbody>
-            {filteredLeads.map((lead) => (
+            {leads.map((lead) => (
               <LeadsRow key={lead.email} lead={lead} />
             ))}
           </tbody>

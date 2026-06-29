@@ -18,9 +18,8 @@ const AuthContext = createContext<AuthContextType>({
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [role, setRole] = useState<string | null>(null); // 👈 ajout
+  const [role, setRole] = useState<string | null>(null);
 
-  // 👇 Fonction séparée pour charger le rôle depuis utilisateurs + roles
   const fetchRole = async (userId: string) => {
     console.log("fetchRole appelé pour userId:", userId);
 
@@ -47,8 +46,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      if (session)
-        fetchRole(session.user.id); 
+      if (session) fetchRole(session.user.id);
       else setLoading(false);
     });
 
@@ -63,7 +61,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  
   useEffect(() => {
     if (session && role !== undefined) setLoading(false);
     if (!session) setLoading(false);
