@@ -1,7 +1,11 @@
-import { Controller, Get, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
 import { DevisService } from './devis.service';
+import { Roles } from 'src/auth/roles.decorator';
+import { RolesGuard } from 'src/auth/roles.guard';
 
 @Controller('api/devis')
+@Roles('client')
+@UseGuards(RolesGuard)
 export class DevisController {
   constructor(private readonly devisService: DevisService) {}
 
