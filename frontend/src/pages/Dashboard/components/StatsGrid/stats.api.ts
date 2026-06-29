@@ -1,3 +1,4 @@
+// src/pages/Dashboard/components/StatsGrid/stats.api.ts
 import {
   Banknote,
   FileText,
@@ -9,6 +10,7 @@ import {
 } from "lucide-react";
 
 import type { StatCardProps } from "./StatCard";
+import apiClient from "../../../../config/apiClient"; // Ajuste le chemin si nécessaire
 
 type StatMetric = {
   currentValue: number;
@@ -54,16 +56,6 @@ const points = {
   devisSignes: [15, 18, 23, 21, 29, 27, 32, 30, 36, 34, 41, 39, 44],
   agents: [21, 24, 22, 27, 25, 29, 26, 32, 30, 36, 33, 38, 35],
 };
-
-async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
-
-  if (!response.ok) {
-    throw new Error(`Erreur HTTP ${response.status}`);
-  }
-
-  return response.json();
-}
 
 function formatCurrency(value: number): string {
   return `${value.toLocaleString("fr-FR")} €`;
@@ -135,15 +127,18 @@ function mapStatsToCards(
 }
 
 export async function getStats(): Promise<StatCardProps[]> {
-  const apiUrl = import.meta.env.VITE_API_URL;
-
-  const [devisResult, newLeadsResult, commerciauxCount] = await Promise.all([
-    fetchJson<ApiStatsResponse>(`${apiUrl}/api/devis`),
-    fetchJson<ApiNewLeadsCountResponse>(
-      `${apiUrl}/api/leadscvqualifier/new/count`,
-    ),
-    fetchJson<ApiCommerciauxCountResponse>(`${apiUrl}/api/utilisateurs/count`),
+  // On utilise Promise.all avec apiClient pour paralléliser les requêtes
+  // L'URL de base étant configurée dans apiClient, on utilise des routes relatives
+  const [devisRes, newLeadsRes, commerciauxRes] = await Promise.all([
+    apiClient.get<ApiStatsResponse>("/api/devis"),
+    apiClient.get<ApiNewLeadsCountResponse>("/api/leadscvqualifier/new/count"),
+    apiClient.get<ApiCommerciauxCountResponse>("/api/utilisateurs/count"),
   ]);
+
+  // Axios stocke le corps de la réponse dans la propriété .data
+  const devisResult = devisRes.data;
+  const newLeadsResult = newLeadsRes.data;
+  const commerciauxCount = commerciauxRes.data;
 
   if (!devisResult.success || !newLeadsResult.success) {
     throw new Error("La récupération des statistiques a échoué");
