@@ -1,5 +1,5 @@
 import type { LeadCv } from "../../../../types/LeadsCv";
-
+import apiClient from "../../../../config/apiClient";
 interface GetLeadsResponse {
   leads: LeadCv[];
   total: number;
@@ -18,30 +18,23 @@ export async function getLeadsCv(
   limit: number = 10,
   filters: LeadsFilters = {},
 ): Promise<GetLeadsResponse> {
-  const apiUrl = import.meta.env.VITE_API_URL;
 
-  const params = new URLSearchParams({
+  const params: Record<string, string> = {
     page: String(page),
     limit: String(limit),
-  });
+  };
 
-  if (filters.search) params.set("search", filters.search);
+  if (filters.search) params.search = filters.search;
   if (filters.minPrice !== "" && filters.minPrice != null)
-    params.set("minPrice", String(filters.minPrice));
+    params.minPrice = String(filters.minPrice);
   if (filters.maxPrice !== "" && filters.maxPrice != null)
-    params.set("maxPrice", String(filters.maxPrice));
+    params.maxPrice = String(filters.maxPrice);
   if (filters.devisStatus && filters.devisStatus !== "Tous")
-    params.set("devisStatus", filters.devisStatus);
+    params.devisStatus = filters.devisStatus;
 
-  const response = await fetch(
-    `${apiUrl}/api/leadscvqualifier?${params.toString()}`,
-  );
+  const response = await apiClient.get('/api/leadscvqualifier', { params });
 
-  if (!response.ok) {
-    throw new Error(`Erreur HTTP ${response.status}`);
-  }
-
-  const rawData = await response.json();
+  const rawData = response.data;
 
   return {
     leads: rawData.data.data.map((lead: any) => mapToLeadData(lead)),
@@ -49,6 +42,7 @@ export async function getLeadsCv(
     totalPages: rawData.data.totalPages,
   };
 }
+
 export function mapToLeadData(raw: any): LeadCv {
   return {
     id: raw.id,

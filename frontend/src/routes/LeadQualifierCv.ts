@@ -1,4 +1,4 @@
-import axios from 'axios';
+import apiClient from '../config/apiClient';
 
 export interface LeadQualifierCv {
   id: number; 
@@ -33,12 +33,10 @@ interface ApiResponse {
     data: LeadQualifierCv[];
 }
 
-const API_BASE_URL = 'http://127.0.0.1:3000/api';
-
 export const LeadQualifierCvService = {
   getLeads: async (): Promise<LeadQualifierCv[]> => {
     try {
-      const response = await axios.get<ApiResponse>(`${API_BASE_URL}/leadscvqualifier/`);
+      const response = await apiClient.get<ApiResponse>('/api/leadscvqualifier');
       
       return response.data.data; 
     
