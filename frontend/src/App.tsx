@@ -5,7 +5,6 @@ import {
   Navigate,
   Outlet,
 } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import LoginForm from "./pages/Auth/LoginForm";
@@ -14,10 +13,9 @@ import Sidebar from "./components/SideBar/SideBar";
 
 import "./index.css";
 import DashboardPage from "./pages/Dashboard/DashboardPage";
-
-function AuthLayout() {
-  return <Outlet />;
-}
+import UnauthorizedPage from "./pages/Auth/UnauthorizedPage";
+import AdminPage from "./pages/Administrator/AdminPage";
+import { AuthProvider } from "./context/AuthProvider";
 
 function AppLayout() {
   return (
@@ -48,16 +46,32 @@ function AppLayout() {
 }
 
 const router = createBrowserRouter([
+  { path: "/login", element: <LoginForm /> },
+  { path: "/unauthorized", element: <UnauthorizedPage /> },
+  { path: "/", element: <Navigate to="/login" replace /> },
+
+  // {
+  //   // Accessible à tous les utilisateurs connectés
+  //   element: (
+  //     <ProtectedRoute>
+  //       <AppLayout />
+  //     </ProtectedRoute>
+  //   ),
+  //   children: [{ path: "/dashboard", element: <DashboardPage /> }],
+  // },
   {
-    element: <AuthLayout />,
-    children: [
-      { path: "/login", element: <LoginForm /> },
-      { path: "/", element: <Navigate to="/login" replace /> },
-    ],
+    // Admin seulement
+    element: (
+      <ProtectedRoute allowedRoles={["admin"]}>
+        <AppLayout />
+      </ProtectedRoute>
+    ),
+    children: [{ path: "/admin", element: <AdminPage /> }],
   },
   {
+    // Client seulement
     element: (
-      <ProtectedRoute>
+      <ProtectedRoute allowedRoles={["client"]}>
         <AppLayout />
       </ProtectedRoute>
     ),
