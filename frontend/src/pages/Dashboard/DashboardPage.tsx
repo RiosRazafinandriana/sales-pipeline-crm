@@ -1,5 +1,8 @@
 import styles from "./DashboardPage.module.css";
+import ActivityChart from "./components/ActivityChart/ActivityChart";
 import LeadsTable from "./components/LeadsTable/LeadsTable";
+import PipelineChart from "./components/PipelineChart/PipelineChart";
+import SummaryPanel from "./components/SummaryPanel/SummaryPanel";
 import StatsGrid from "./components/StatsGrid/StatsGrid";
 import { ScaleLoader } from "react-spinners";
 import { useState } from "react";
@@ -32,6 +35,12 @@ export default function DashboardPage() {
 
         <StatsGrid onLoadingChange={setStatsLoading} />
         <LeadsTable onLoadingChange={setLeadsLoading} />
+
+        <div className={styles.analyticsGrid}>
+          <PipelineChart />
+          <ActivityChart />
+          <SummaryPanel />
+        </div>
       </div>
     </section>
   );

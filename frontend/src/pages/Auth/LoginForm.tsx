@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../config/supabaseClient";
 import styles from "./LoginForm.module.css";
-import logo from "../../../public/monetiq_flow_logo.png";
+import logo from "/monetiq_flow_logo.png";
 import { getUserRole } from "../../context/authRole";
 
 export default function LoginForm() {
