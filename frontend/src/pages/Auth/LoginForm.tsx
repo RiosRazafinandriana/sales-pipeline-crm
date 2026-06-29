@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { supabase } from "../../config/supabaseClient";
 import styles from "./LoginForm.module.css";
 import logo from "../../../public/monetiq_flow_logo.png";
+import { getUserRole } from "../../context/authRole";
 
 export default function LoginForm() {
   const [email, setEmail] = useState("test@exemple.com");
@@ -16,16 +17,36 @@ export default function LoginForm() {
     e.preventDefault();
     setLoading(true);
     setError(null);
+
     const { data, error: loginError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
     });
-    setLoading(false);
+
     if (loginError) {
       setError(loginError.message);
-    } else {
-      console.log("Connecté :", data.user);
+      setLoading(false);
+      return;
+    }
+
+    if (!data.user) {
+      setError("Impossible de recuperer l'utilisateur connecte.");
+      setLoading(false);
+      return;
+    }
+
+    const role = await getUserRole(data.user.id);
+    console.log("Connecte :", data.user);
+    console.log("Role :", role);
+
+    setLoading(false);
+
+    if (role === "admin") {
+      navigate("/admin");
+    } else if (role === "client") {
       navigate("/dashboard");
+    } else {
+      navigate("/unauthorized");
     }
   };
 

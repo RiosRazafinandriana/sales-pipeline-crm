@@ -12,9 +12,10 @@ import {
   ChevronDown,
   type LucideIcon,
 } from "lucide-react";
-import { useAuth } from "../../context/AuthContext";
+
 import { supabase } from "../../config/supabaseClient";
 import { useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/useAuth";
 interface NavItem {
   id: string;
   icon?: LucideIcon;

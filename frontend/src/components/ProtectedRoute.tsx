@@ -1,23 +1,15 @@
-// src/components/ProtectedRoute.tsx
-import { useEffect, useState } from "react";
+// components/ProtectedRoute.tsx
 import { Navigate } from "react-router-dom";
-import { supabase } from "../config/supabaseClient";
 import { ScaleLoader } from "react-spinners";
+import { useAuth } from "../context/useAuth";
 
-export default function ProtectedRoute({
-  children,
-}: {
+interface Props {
   children: React.ReactNode;
-}) {
-  const [loading, setLoading] = useState(true);
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  allowedRoles?: string[];
+}
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setIsAuthenticated(!!session);
-      setLoading(false);
-    });
-  }, []);
+export default function ProtectedRoute({ children, allowedRoles }: Props) {
+  const { session, role, loading } = useAuth();
 
   if (loading)
     return (
@@ -25,7 +17,11 @@ export default function ProtectedRoute({
         <ScaleLoader color="#f5bc18" />
       </div>
     );
-  if (!isAuthenticated) return <Navigate to="/login" replace />;
+
+  if (!session) return <Navigate to="/login" replace />;
+
+  if (allowedRoles && !allowedRoles.includes(role ?? ""))
+    return <Navigate to="/unauthorized" replace />;
 
   return <>{children}</>;
 }
