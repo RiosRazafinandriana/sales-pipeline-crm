@@ -1,10 +1,13 @@
-import { Controller, Get, Query, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Query, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
 import { LeadsCvQualifierService } from './leads-cv-qualifier.service';
-import { PaginationQueryDto } from './dto/pagination-query.dto';
 import { GetLeadsQueryDto } from './dto/get-leads-query.dto';
 import { LeadsFilters } from './interfaces/leads-filter.interface';
+import { RolesGuard } from 'src/auth/roles.guard';
+import { Roles } from 'src/auth/roles.decorator';
 
 @Controller('api/leadscvqualifier')
+@Roles('client')
+@UseGuards(RolesGuard)
 export class LeadsCvQualifierController {
   constructor(private readonly leadsCvQualifierService: LeadsCvQualifierService) {}
 
