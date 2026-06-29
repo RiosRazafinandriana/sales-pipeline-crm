@@ -6,6 +6,9 @@ import { DevisModule } from './devis/devis.module';
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 import { SupabaseModule } from './config/supabase.module';
 import { ConfigModule } from 'node_modules/@nestjs/config';
+import { AuthModule } from './auth/auth.module';
+import { APP_GUARD } from 'node_modules/@nestjs/core';
+import { AuthGuard } from './auth/auth.guard';
 
 @Module({
   imports: [
@@ -13,9 +16,16 @@ import { ConfigModule } from 'node_modules/@nestjs/config';
     LeadsCvQualifierModule,
     DevisModule,
     UtilisateursModule,
-    SupabaseModule
+    SupabaseModule,
+    AuthModule
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: AuthGuard
+    }
+  ],
 })
 export class AppModule {}
