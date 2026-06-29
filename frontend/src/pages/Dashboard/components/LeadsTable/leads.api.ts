@@ -1,6 +1,4 @@
-import type { LeadCv } from '../../../../types/LeadsCv';
-
-
+import type { LeadCv } from "../../../../types/LeadsCv";
 
 interface GetLeadsResponse {
   leads: LeadCv[];
@@ -8,11 +6,36 @@ interface GetLeadsResponse {
   totalPages: number;
 }
 
-export async function getLeadsCv(page: number = 1, limit: number = 10): Promise<GetLeadsResponse> {
+export interface LeadsFilters {
+  search?: string;
+  minPrice?: number | "";
+  maxPrice?: number | "";
+  devisStatus?: string;
+}
+
+export async function getLeadsCv(
+  page: number = 1,
+  limit: number = 10,
+  filters: LeadsFilters = {},
+): Promise<GetLeadsResponse> {
   const apiUrl = import.meta.env.VITE_API_URL;
-  
- 
-  const response = await fetch(`${apiUrl}/api/leadscvqualifier?page=${page}&limit=${limit}`);
+
+  const params = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+
+  if (filters.search) params.set("search", filters.search);
+  if (filters.minPrice !== "" && filters.minPrice != null)
+    params.set("minPrice", String(filters.minPrice));
+  if (filters.maxPrice !== "" && filters.maxPrice != null)
+    params.set("maxPrice", String(filters.maxPrice));
+  if (filters.devisStatus && filters.devisStatus !== "Tous")
+    params.set("devisStatus", filters.devisStatus);
+
+  const response = await fetch(
+    `${apiUrl}/api/leadscvqualifier?${params.toString()}`,
+  );
 
   if (!response.ok) {
     throw new Error(`Erreur HTTP ${response.status}`);
@@ -23,12 +46,10 @@ export async function getLeadsCv(page: number = 1, limit: number = 10): Promise<
   return {
     leads: rawData.data.data.map((lead: any) => mapToLeadData(lead)),
     total: rawData.data.total,
-    totalPages: rawData.data.totalPages
+    totalPages: rawData.data.totalPages,
   };
 }
 export function mapToLeadData(raw: any): LeadCv {
-
-
   return {
     id: raw.id,
     createdAt: raw.created_time,
@@ -54,8 +75,6 @@ export function mapToLeadData(raw: any): LeadCv {
     isQuoteSent: raw.Devis_envoyer,
     assignedTo: raw.responsable_attribuer,
     amount: raw.montantDevisTtc,
-    devis_status : raw.devis_status
+    devis_status: raw.devis_status,
   };
 }
-
-
