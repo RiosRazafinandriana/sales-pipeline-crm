@@ -9,35 +9,39 @@ export class LeadsCvQualifierRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
 
-  async findLeadsCvQualifier(offset: number, limit: number, filters: LeadsFilters) {
-    const isFilteringStatus = 
-      (filters.devisStatus && filters.devisStatus !== 'null') || 
-      (filters.minPrice !== undefined && filters.minPrice !== null) || 
+  async findLeadsCvQualifier(
+    offset: number,
+    limit: number,
+    filters: LeadsFilters,
+  ) {
+    const isFilteringStatus =
+      (filters.devisStatus && filters.devisStatus !== 'null') ||
+      (filters.minPrice !== undefined && filters.minPrice !== null) ||
       (filters.maxPrice !== undefined && filters.maxPrice !== null);
 
-    const joinRelation = isFilteringStatus 
-      ? 'devis_envoyer_cv!fk_devis_to_lead!inner' 
+    const joinRelation = isFilteringStatus
+      ? 'devis_envoyer_cv!fk_devis_to_lead!inner'
       : 'devis_envoyer_cv!fk_devis_to_lead';
 
-    let query = this.supabase
-      .from('Leads_qualifier_cv')
-      .select(
-        `
+    let query = this.supabase.from('Leads_qualifier_cv').select(
+      `
         *,
         ${joinRelation} (
           devis_status,
           montant_devis_ttc
         )`,
-          { count: 'exact' }
-      );
+      { count: 'exact' },
+    );
 
-    query = query.or('devis_status.neq.KO,devis_status.is.null', { 
-      foreignTable: 'devis_envoyer_cv' 
+    query = query.or('devis_status.neq.KO,devis_status.is.null', {
+      foreignTable: 'devis_envoyer_cv',
     });
 
     if (filters.search) {
-      const cleanSearch = filters.search.trim(); 
-      query = query.or(`full_name.ilike.%${cleanSearch}%,email.ilike.%${cleanSearch}%`);
+      const cleanSearch = filters.search.trim();
+      query = query.or(
+        `full_name.ilike.%${cleanSearch}%,email.ilike.%${cleanSearch}%`,
+      );
     }
 
     if (filters.devisStatus) {
@@ -56,7 +60,10 @@ export class LeadsCvQualifierRepository {
       query = query.lte('devis_envoyer_cv.montant_devis_ttc', filters.maxPrice);
     }
 
-    const { data, error, count } = await query.range(offset, offset + limit - 1);
+    const { data, error, count } = await query.range(
+      offset,
+      offset + limit - 1,
+    );
 
     if (error) {
       throw new Error(`[Repository Error] ${error.message}`);
@@ -93,7 +100,6 @@ export class LeadsCvQualifierRepository {
     if (error) {
       throw new Error(`[Repository Error] ${error.message}`);
     }
-
     return data || [];
   }
 }

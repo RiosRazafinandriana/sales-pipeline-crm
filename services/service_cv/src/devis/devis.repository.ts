@@ -48,22 +48,56 @@ export class DevisRepository {
   }
 
   async getCaHistoryLast12Months() {
-    const dateLimit = new Date()
-    dateLimit.setMonth(dateLimit.getMonth() - 11)
-    dateLimit.setDate(1)
-    dateLimit.setHours(0,0,0,0)
+    const dateLimit = new Date();
+    dateLimit.setMonth(dateLimit.getMonth() - 11);
+    dateLimit.setDate(1);
+    dateLimit.setHours(0, 0, 0, 0);
 
     const { data, error } = await this.supabase
       .from('devis_envoyer_cv')
       .select('created_at, montant_devis_ttc, devis_status')
-      .neq('devis_status','KO') 
+      .neq('devis_status', 'KO')
       .gte('created_at', dateLimit.toISOString())
-      .order('created_at', { ascending: true })
+      .order('created_at', { ascending: true });
 
     if (error) {
-      throw new Error(`[Repo] Erreur historique CA : ${error.message}`)
+      throw new Error(`[Repo] Erreur historique CA : ${error.message}`);
     }
+    return data;
+  }
 
-    return data
+  // CREATE OR REPLACE VIEW v_stats_devis_par_statut AS
+  // WITH devis_avec_statut AS (
+  //     SELECT
+  //         d.id_devis,
+  //         CASE
+  //             WHEN d.status_validation_j1 = 'a valider' THEN 'En attente de relance'
+  //             WHEN d.status_validation_j3 = 'a valider' THEN 'En attente de relance'
+  //             WHEN d.status_validation_j7 = 'a valider' THEN 'En attente de relance'
+  //             WHEN lqc.qualification_lead = 'chaud' THEN 'Chaud'
+  //             WHEN lqc.qualification_lead = 'tiede' THEN 'Tiede'
+  //             WHEN lqc.qualification_lead = 'froid' THEN 'Froid'
+  //             ELSE 'Indéterminé'
+  //         END AS statut
+  //     FROM devis_envoyer_cv AS d
+  //     JOIN "Leads_qualifier_cv" AS lqc ON d.lead_id = lqc.id
+  //     WHERE d.devis_status = 'en attente de reponse'
+  // )
+  // SELECT
+  //     statut,
+  //     COUNT(*)::int AS nb_statut
+  // FROM
+  //     devis_avec_statut
+  // GROUP BY
+  //     statut;
+
+  async getStatsParStatus(): Promise<{ statut: string; nb_statut: number }[]> {
+    const { data, error } = await this.supabase
+      .from('v_stats_devis_par_statut')
+      .select('statut, nb_statut')
+      .order('nb_statut', { ascending: false });
+
+    if (error) throw new Error(`[Repo] Erreur stats devis : ${error.message}`);
+    return data || [];
   }
 }
