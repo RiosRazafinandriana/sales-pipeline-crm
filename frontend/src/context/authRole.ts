@@ -27,6 +27,5 @@ export async function getUserRole(userId: string) {
     console.error("Erreur lors de la recuperation du role:", error.message);
     return null;
   }
-
   return readRoleName((data as UserRoleRecord | null)?.roles ?? null);
 }

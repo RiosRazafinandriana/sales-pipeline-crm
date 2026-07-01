@@ -1,10 +1,10 @@
 // LoginForm.tsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "../../config/supabaseClient";
 import styles from "./LoginForm.module.css";
 import logo from "/monetiq_flow_logo.png";
-import { getUserRole } from "../../context/authRole";
+import { useAuth } from "../../context/useAuth";
 
 export default function LoginForm() {
   const [email, setEmail] = useState("test@exemple.com");
@@ -12,6 +12,19 @@ export default function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
+  const { session, loading: authLoading, role } = useAuth();
+
+  useEffect(() => {
+    if (!session || authLoading) return;
+
+    if (role === "admin") {
+      navigate("/admin", { replace: true });
+    } else if (role === "client") {
+      navigate("/dashboard", { replace: true });
+    } else {
+      navigate("/unauthorized", { replace: true });
+    }
+  }, [authLoading, navigate, role, session]);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -29,24 +42,10 @@ export default function LoginForm() {
       return;
     }
 
-    if (!data.user) {
+    if (!data.session) {
       setError("Impossible de recuperer l'utilisateur connecte.");
       setLoading(false);
       return;
-    }
-
-    const role = await getUserRole(data.user.id);
-    console.log("Connecte :", data.user);
-    console.log("Role :", role);
-
-    setLoading(false);
-
-    if (role === "admin") {
-      navigate("/admin");
-    } else if (role === "client") {
-      navigate("/dashboard");
-    } else {
-      navigate("/unauthorized");
     }
   };
 
