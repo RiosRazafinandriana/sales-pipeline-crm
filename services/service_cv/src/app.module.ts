@@ -9,7 +9,7 @@ import { ConfigModule } from 'node_modules/@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { APP_GUARD } from 'node_modules/@nestjs/core';
 import { AuthGuard } from './auth/auth.guard';
-import { LeadActivitiesModule } from './lead-activities/lead-activities.module';
+import { AutomationLogsModule } from './automation/automation-logs.module';
 
 @Module({
   imports: [
@@ -19,15 +19,15 @@ import { LeadActivitiesModule } from './lead-activities/lead-activities.module';
     UtilisateursModule,
     SupabaseModule,
     AuthModule,
-    LeadActivitiesModule
+    AutomationLogsModule,
   ],
   controllers: [AppController],
   providers: [
     AppService,
     {
       provide: APP_GUARD,
-      useClass: AuthGuard
-    }
+      useClass: AuthGuard,
+    },
   ],
 })
 export class AppModule {}

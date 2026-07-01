@@ -6,13 +6,15 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   const allowedOrigins = [
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
     'https://monetq-flow-crm.onrender.com',
     'https://www.monetiq-flow.xr-technologie.com',
     'https://monetiq-flow.xr-technologie.com',
   ];
 
   if (process.env.FRONTEND_URL_LOCAL) {
-    allowedOrigins.push(process.env.FRONTEND_URL_LOCAL)
+    allowedOrigins.push(process.env.FRONTEND_URL_LOCAL);
   }
 
   app.enableCors({
