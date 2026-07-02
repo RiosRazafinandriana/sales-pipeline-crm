@@ -8,9 +8,15 @@ type AuthGuardProps = {
   children?: ReactNode;
 };
 
+/**
+ * Composant de protection des routes
+ * Vérifie que l'utilisateur est authentifié et sa session est chargée
+ * Sinon, redirige vers la page de login ou affiche un loader
+ */
 export function AuthGuard({ children }: AuthGuardProps) {
-  const { session, loading } = useAuth();
+  const { loading, isAuthenticated, error } = useAuth();
 
+  // Affiche un loader pendant le chargement de la session
   if (loading) {
     return (
       <div className="loaderOverlay">
@@ -19,7 +25,10 @@ export function AuthGuard({ children }: AuthGuardProps) {
     );
   }
 
-  if (!session) return <Navigate to={routes.login} replace />;
+  // Si une erreur s'est produite, redirige vers login
+  if (error || !isAuthenticated) {
+    return <Navigate to={routes.login} replace />;
+  }
 
   return children ? <>{children}</> : <Outlet />;
 }

@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/shared/api/supabaseClient";
+import { extractRoleFromSession } from "@/features/auth/session/authSession";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { ROLES } from "@/shared/constants/roles";
 import { routes } from "@/shared/constants/routes";
@@ -8,47 +10,84 @@ import styles from "./LoginPage.module.css";
 import logo from "/monetiq_flow_logo.png";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("test@exemple.com");
-  const [password, setPassword] = useState("mdp123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
   const navigate = useNavigate();
-  const { session, loading: authLoading, role } = useAuth();
+  const { user, loading: sessionLoading, isAuthenticated } = useAuth();
+
+  const redirectToDashboard = useCallback(
+    (role?: string | null) => {
+      switch (role) {
+        case ROLES.admin:
+          navigate(routes.adminDashboard, { replace: true });
+          break;
+        case ROLES.commercial:
+          navigate(routes.commercialDashboard, { replace: true });
+          break;
+        case ROLES.client:
+          navigate(routes.clientDashboard, { replace: true });
+          break;
+        default:
+          navigate(routes.unauthorized, { replace: true });
+      }
+    },
+    [navigate],
+  );
 
   useEffect(() => {
-    if (!session || authLoading) return;
-
-    if (role === ROLES.admin) {
-      navigate(routes.adminDashboard, { replace: true });
-    } else if (role === ROLES.commercial) {
-      navigate(routes.commercialDashboard, { replace: true });
-    } else if (role === ROLES.client) {
-      navigate(routes.clientDashboard, { replace: true });
-    } else {
-      navigate(routes.unauthorized, { replace: true });
+    if (sessionLoading) {
+      return;
     }
-  }, [authLoading, navigate, role, session]);
 
-  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    if (isAuthenticated && user) {
+      redirectToDashboard(user.role);
+    }
+  }, [sessionLoading, isAuthenticated, user, redirectToDashboard]);
+
+  const handleLogin = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
 
-    const { data, error: loginError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
+    try {
+      const { data, error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
 
-    if (loginError) {
-      setError(loginError.message);
-      setLoading(false);
-      return;
-    }
+      if (loginError) {
+        setError(loginError.message);
+        return;
+      }
 
-    if (!data.session) {
-      setError("Impossible de récupérer l'utilisateur connecté.");
+      if (!data.session) {
+        setError("Impossible de créer la session utilisateur.");
+        return;
+      }
+
+      const userRole = extractRoleFromSession(data.session);
+
+      if (!userRole || userRole === "authenticated") {
+        setError(
+          "Votre compte n'a pas de rôle assigné. Veuillez contacter un administrateur.",
+        );
+
+        await supabase.auth.signOut();
+        return;
+      }
+
+      redirectToDashboard(userRole);
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Une erreur s'est produite";
+
+      setError(message);
+    } finally {
       setLoading(false);
-      return;
     }
   };
 
@@ -57,7 +96,7 @@ export default function LoginPage() {
       <div className={styles.card}>
         <div className={styles.logoWrap}>
           <div className={styles.logoBox}>
-            <img src={logo} alt="Logo" />
+            <img src={logo} alt="Logo Monetiq Flow" />
           </div>
         </div>
 
@@ -73,6 +112,7 @@ export default function LoginPage() {
               placeholder="prenom@example.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              disabled={loading || sessionLoading}
               required
             />
           </div>
@@ -85,14 +125,23 @@ export default function LoginPage() {
               placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              disabled={loading || sessionLoading}
               required
             />
           </div>
 
           {error && <p className={styles.error}>{error}</p>}
 
-          <button type="submit" className={styles.submitBtn} disabled={loading}>
-            {loading ? "Connexion…" : "Se connecter"}
+          <button
+            type="submit"
+            className={styles.submitBtn}
+            disabled={loading || sessionLoading}
+          >
+            {loading
+              ? "Connexion…"
+              : sessionLoading
+                ? "Chargement…"
+                : "Se connecter"}
           </button>
         </form>
       </div>

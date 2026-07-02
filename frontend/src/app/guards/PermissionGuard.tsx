@@ -11,17 +11,25 @@ type PermissionGuardProps = {
   permissions?: Permission[];
 };
 
+/**
+ * Composant de protection basé sur les rôles et permissions
+ * Vérifie que l'utilisateur a le rôle et les permissions requis
+ */
 export function PermissionGuard({
   children,
   allowedRoles,
   permissions,
 }: PermissionGuardProps) {
-  const { role } = useAuth();
+  const { user } = useAuth();
 
-  const hasRole = !allowedRoles || allowedRoles.includes(role ?? "");
+  if (!user) {
+    return <Navigate to={routes.login} replace />;
+  }
+
+  const hasRole = !allowedRoles || allowedRoles.includes(user.role);
   const hasPermissions =
     !permissions ||
-    permissions.every((permission) => roleHasPermission(role, permission));
+    permissions.every((permission) => roleHasPermission(user.role, permission));
 
   if (!hasRole || !hasPermissions) {
     return <Navigate to={routes.unauthorized} replace />;

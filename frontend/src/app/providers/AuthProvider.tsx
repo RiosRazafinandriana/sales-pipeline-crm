@@ -1,8 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/shared/api/supabaseClient";
-import { AuthContext } from "@/features/auth/session/AuthContext";
-import { getUserRole } from "@/entities/user/api/user.api";
+import {
+  AuthContext,
+  type UserSession,
+} from "@/features/auth/session/AuthContext";
+import { extractUserSession } from "@/features/auth/session/authSession";
 
 type AuthProviderProps = {
   children: ReactNode;
@@ -10,32 +13,60 @@ type AuthProviderProps = {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [session, setSession] = useState<Session | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [loadedRole, setLoadedRole] = useState<{
-    userId: string;
-    role: string | null;
-  } | null>(null);
-  const sessionUserId = session?.user.id ?? null;
+  const [user, setUser] = useState<UserSession | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
 
-    void supabase.auth
-      .getSession()
-      .then(({ data: { session: nextSession } }) => {
+    const initializeSession = async () => {
+      try {
+        const {
+          data: { session: nextSession },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
         if (!isMounted) return;
-        setSession(nextSession);
-        if (!nextSession) setLoadedRole(null);
-        setAuthReady(true);
-      });
+
+        if (sessionError) {
+          console.error(
+            "Erreur lors de la récupération de la session:",
+            sessionError,
+          );
+          setError(sessionError.message);
+          setSession(null);
+          setUser(null);
+        } else {
+          setSession(nextSession);
+          setUser(extractUserSession(nextSession));
+          setError(null);
+        }
+
+        setLoading(false);
+      } catch (err) {
+        if (!isMounted) return;
+        console.error("Erreur lors de l'initialisation de la session:", err);
+        setError(err instanceof Error ? err.message : "Erreur inconnue");
+        setSession(null);
+        setUser(null);
+        setLoading(false);
+      }
+    };
+
+    initializeSession();
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
       if (!isMounted) return;
+
       setSession(nextSession);
-      if (!nextSession) setLoadedRole(null);
-      setAuthReady(true);
+      setUser(extractUserSession(nextSession));
+
+      if (nextSession) {
+        setError(null);
+      }
     });
 
     return () => {
@@ -44,34 +75,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!authReady || !sessionUserId) return;
+  const value = {
+    session,
+    user,
+    loading,
+    isAuthenticated: !!session && !!user,
+    error,
+  };
 
-    let isMounted = true;
-
-    void getUserRole(sessionUserId)
-      .then((roleName) => {
-        if (!isMounted) return;
-        setLoadedRole({ userId: sessionUserId, role: roleName });
-      })
-      .catch((error) => {
-        if (!isMounted) return;
-        console.error("Erreur lors du chargement du role:", error);
-        setLoadedRole({ userId: sessionUserId, role: null });
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [authReady, sessionUserId]);
-
-  const role = loadedRole?.userId === sessionUserId ? loadedRole.role : null;
-  const loading =
-    !authReady || (!!sessionUserId && loadedRole?.userId !== sessionUserId);
-
-  return (
-    <AuthContext.Provider value={{ session, loading, role }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
