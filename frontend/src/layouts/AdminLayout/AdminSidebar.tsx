@@ -6,7 +6,7 @@ import { adminNavigation } from "@/portals/admin/navigation";
 import styles from "../portalLayout.module.css";
 
 export function AdminSidebar() {
-  const { role } = useAuth();
+  const { user } = useAuth();
 
   return (
     <aside className={styles.sidebar}>
@@ -21,7 +21,9 @@ export function AdminSidebar() {
       <nav className={styles.nav} aria-label="Navigation admin">
         {adminNavigation
           .filter(
-            (item) => !item.permission || roleHasPermission(role, item.permission),
+            (item) =>
+              !item.permission ||
+              roleHasPermission(user?.role, item.permission),
           )
           .map((item) => {
             const Icon = item.icon;

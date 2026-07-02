@@ -17,7 +17,7 @@ function getInitials(email: string): string {
 }
 
 export function ClientSidebar() {
-  const { session, role } = useAuth();
+  const { session, user } = useAuth();
   const { tenants, currentTenant, setCurrentTenantId } = useTenant();
   const logout = useLogout();
 
@@ -64,7 +64,9 @@ export function ClientSidebar() {
         <div className={styles.sectionHeader}>Menu</div>
         {clientNavigation
           .filter(
-            (item) => !item.permission || roleHasPermission(role, item.permission),
+            (item) =>
+              !item.permission ||
+              roleHasPermission(user?.role, item.permission),
           )
           .map((item) => {
             const Icon = item.icon;
@@ -88,7 +90,7 @@ export function ClientSidebar() {
         <div className={styles.avatar}>{initials}</div>
         <div>
           <strong>{displayName}</strong>
-          <span>{role ?? "Utilisateur"}</span>
+          <span>{user?.role ?? "Utilisateur"}</span>
         </div>
         <ChevronDown size={18} onClick={logout} />
       </div>
