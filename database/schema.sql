@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"raw_lead_id" UUID NOT NULL UNIQUE REFERENCES "raw_leads"("id") ON DELETE CASCADE,
 	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+	"source" TEXT,
 	"full_name" TEXT,
 	"phone" TEXT,
 	"email" TEXT,
