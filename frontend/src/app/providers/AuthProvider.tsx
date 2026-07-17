@@ -2,20 +2,19 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/shared/api/supabaseClient";
 import { AuthContext } from "@/features/auth/session/AuthContext";
-import { getUserRole } from "@/entities/user/api/user.api";
 
 type AuthProviderProps = {
   children: ReactNode;
 };
 
+function readRole(session: Session | null): string | null {
+  const role = session?.user.app_metadata?.role;
+  return typeof role === "string" ? role : null;
+}
+
 export function AuthProvider({ children }: AuthProviderProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [loadedRole, setLoadedRole] = useState<{
-    userId: string;
-    role: string | null;
-  } | null>(null);
-  const sessionUserId = session?.user.id ?? null;
 
   useEffect(() => {
     let isMounted = true;
@@ -25,7 +24,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
       .then(({ data: { session: nextSession } }) => {
         if (!isMounted) return;
         setSession(nextSession);
-        if (!nextSession) setLoadedRole(null);
         setAuthReady(true);
       });
 
@@ -34,7 +32,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!isMounted) return;
       setSession(nextSession);
-      if (!nextSession) setLoadedRole(null);
       setAuthReady(true);
     });
 
@@ -44,30 +41,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     };
   }, []);
 
-  useEffect(() => {
-    if (!authReady || !sessionUserId) return;
-
-    let isMounted = true;
-
-    void getUserRole(sessionUserId)
-      .then((roleName) => {
-        if (!isMounted) return;
-        setLoadedRole({ userId: sessionUserId, role: roleName });
-      })
-      .catch((error) => {
-        if (!isMounted) return;
-        console.error("Erreur lors du chargement du role:", error);
-        setLoadedRole({ userId: sessionUserId, role: null });
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [authReady, sessionUserId]);
-
-  const role = loadedRole?.userId === sessionUserId ? loadedRole.role : null;
-  const loading =
-    !authReady || (!!sessionUserId && loadedRole?.userId !== sessionUserId);
+  const role = readRole(session);
+  const loading = !authReady;
 
   return (
     <AuthContext.Provider value={{ session, loading, role }}>
