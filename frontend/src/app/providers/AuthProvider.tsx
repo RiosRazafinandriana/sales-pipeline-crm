@@ -19,9 +19,13 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     let isMounted = true;
 
-    void supabase.auth
-      .getSession()
-      .then(({ data: { session: nextSession } }) => {
+    const initializeSession = async () => {
+      try {
+        const {
+          data: { session: nextSession },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
         if (!isMounted) return;
         setSession(nextSession);
         setAuthReady(true);
@@ -29,8 +33,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange(async (_event, nextSession) => {
       if (!isMounted) return;
+
       setSession(nextSession);
       setAuthReady(true);
     });
@@ -44,9 +49,5 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const role = readRole(session);
   const loading = !authReady;
 
-  return (
-    <AuthContext.Provider value={{ session, loading, role }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

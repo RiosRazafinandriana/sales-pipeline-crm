@@ -6,7 +6,7 @@ import { commercialNavigation } from "@/portals/commercial/navigation";
 import styles from "../portalLayout.module.css";
 
 export function CommercialSidebar() {
-  const { role } = useAuth();
+  const { user } = useAuth();
 
   return (
     <aside className={styles.sidebar}>
@@ -21,7 +21,9 @@ export function CommercialSidebar() {
       <nav className={styles.nav} aria-label="Navigation commercial">
         {commercialNavigation
           .filter(
-            (item) => !item.permission || roleHasPermission(role, item.permission),
+            (item) =>
+              !item.permission ||
+              roleHasPermission(user?.role, item.permission),
           )
           .map((item) => {
             const Icon = item.icon;
