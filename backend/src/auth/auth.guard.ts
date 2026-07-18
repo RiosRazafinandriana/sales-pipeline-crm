@@ -2,32 +2,29 @@ import {
   CanActivate,
   ExecutionContext,
   Injectable,
-  Inject,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
-import { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../config/supabase.providers';
 import { IS_PUBLIC_KEY } from './public.decorator';
+import {
+  AuthenticatedUser,
+  JwtPayload,
+} from './interfaces/jwt-payload.interface';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
-    @Inject(SUPABASE_CLIENT)
-    private readonly supabase: SupabaseClient,
+    private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    console.log('--- [AUTH GUARD] Début de canActivate ---');
-    
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
-
-    console.log('Est-ce une route @Public() ?', isPublic);
 
     if (isPublic) {
       return true;
@@ -36,32 +33,24 @@ export class AuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<Request>();
     const token = this.extractTokenFromHeader(request);
 
-    console.log('Token extrait du header:', token ? 'Présent (commence par ' + token.substring(0, 10) + '...)' : 'ABSENT');
-
     if (!token) {
-      throw new UnauthorizedException('Jeton d\'authentification manquant');
+      throw new UnauthorizedException("Jeton d'authentification manquant");
     }
 
     try {
-      const { data: { user }, error } = await this.supabase.auth.getUser(token);
+      const payload = await this.jwtService.verifyAsync<JwtPayload>(token, {
+        secret: process.env.JWT_ACCESS_SECRET,
+      });
 
-      if (error || !user) {
-        console.log('Erreur Supabase Auth lors du getUser:', error);
-        throw new UnauthorizedException('Jeton invalide ou expiré');
-      }
-
-      console.log('Utilisateur Supabase authentifié avec succès:', user.email);
+      const user: AuthenticatedUser = {
+        id: payload.sub,
+        email: payload.email,
+      };
       request['user'] = user;
       return true;
-    } catch (err) {
-        if (err instanceof Error) {
-            console.log('Erreur critique dans AuthGuard:', err.message);
-        } else {
-            console.log('Erreur critique dans AuthGuard:', err);
-        }
-
-        throw new UnauthorizedException('Échec de la validation du jeton');
-        }
+    } catch {
+      throw new UnauthorizedException('Jeton invalide ou expiré');
+    }
   }
 
   private extractTokenFromHeader(request: Request): string | undefined {

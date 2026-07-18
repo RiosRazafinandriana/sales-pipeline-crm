@@ -1,11 +1,22 @@
-import { Module } from "node_modules/@nestjs/common";
-import { SupabaseModule } from "src/config/supabase.module";
-import { AuthGuard } from "./auth.guard";
-import { RolesGuard } from "./roles.guard";
+import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { SupabaseModule } from 'src/config/supabase.module';
+import { AuthController } from './auth.controller';
+import { AuthGuard } from './auth.guard';
+import { AuthRepository } from './auth.repository';
+import { AuthService } from './auth.service';
+import { RolesGuard } from './roles.guard';
 
 @Module({
-    imports: [SupabaseModule],
-    providers: [AuthGuard, RolesGuard],
-    exports: [AuthGuard, RolesGuard]
+  imports: [
+    SupabaseModule,
+    // global: true → JwtService dispo dans tout l'app, y compris pour
+    // l'AuthGuard enregistré en APP_GUARD depuis AppModule.
+    // Secrets/expiration passés explicitement à chaque sign/verify (2 secrets).
+    JwtModule.register({ global: true }),
+  ],
+  controllers: [AuthController],
+  providers: [AuthGuard, RolesGuard, AuthService, AuthRepository],
+  exports: [AuthGuard, RolesGuard],
 })
-export class AuthModule{}
+export class AuthModule {}

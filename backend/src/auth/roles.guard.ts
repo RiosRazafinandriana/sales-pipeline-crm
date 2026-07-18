@@ -45,14 +45,14 @@ export class RolesGuard implements CanActivate {
     try {
       // Requête pour extraire le rôle de l'utilisateur
       const { data: utilisateur, error } = await this.supabase
-        .from('utilisateurs')
+        .from('users')
         .select(`
-          active,
+          is_active,
           roles (
             role_name
           )
         `)
-        .eq('user_id', user.id)
+        .eq('id', user.id)
         .single();
 
       console.log('Réponse de la table utilisateurs pour le rôle:', JSON.stringify(utilisateur, null, 2));
@@ -62,7 +62,7 @@ export class RolesGuard implements CanActivate {
         throw new ForbiddenException('Profil utilisateur introuvable');
       }
 
-      if (!utilisateur.active) {
+      if (!utilisateur.is_active) {
         console.log(`❌ L’utilisateur ${user.email} est marqué comme INACTIF.`);
         throw new ForbiddenException('Compte utilisateur inactif');
       }
