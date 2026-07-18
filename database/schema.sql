@@ -27,6 +27,14 @@ CREATE TABLE IF NOT EXISTS "client_accounts" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS "commercial_accounts" (
+    "id" UUID REFERENCES "users" ("id") ON DELETE CASCADE PRIMARY KEY,
+    "first_name" TEXT NOT NULL,
+    "last_name" TEXT NOT NULL,
+    "is_active" BOOLEAN DEFAULT true,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS "projects" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"account_id" UUID NOT NULL REFERENCES "client_accounts"("id") ON DELETE CASCADE,
@@ -37,10 +45,17 @@ CREATE TABLE IF NOT EXISTS "projects" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS "commercial_projects" (
+    "commercial_id" UUID REFERENCES "commercial_accounts"("id") ON DELETE CASCADE,
+    "project_id" UUID REFERENCES "projects"("id") ON DELETE CASCADE,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    
+    PRIMARY KEY ("commercial_id", "project_id")
+);
+
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"raw_lead_id" UUID NOT NULL UNIQUE REFERENCES "raw_leads"("id") ON DELETE CASCADE,
 	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
 	"source" TEXT,
 	"full_name" TEXT,
@@ -81,6 +96,11 @@ CREATE TABLE IF NOT EXISTS "relances" (
 -- ajouter des index
 
 -- v3 : newsletters
+
+-- =============================================================================
+-- INDEX
+-- =============================================================================
+CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
 
 -- =============================================================================
 -- FONCTIONS
