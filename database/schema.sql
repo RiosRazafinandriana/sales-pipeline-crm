@@ -6,12 +6,27 @@
 -- juste créer une table commercial_accounts avec la même logique (1-1)
 -- modifier la fonction de création de nouvels utilisateurs pour gérer les tables multiples par rôle
 CREATE TABLE IF NOT EXISTS "client_accounts" (
-	"id" UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
+	"id" UUID REFERENCES "users" ("id") ON DELETE CASCADE PRIMARY KEY,
 	"account_name" TEXT NOT NULL,
 	"contact_name" TEXT,
 	"contact_email" TEXT UNIQUE,
 	"is_active" BOOLEAN DEFAULT true,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "users" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"email" TEXT NOT NULL UNIQUE,
+	"password_hash" TEXT NOT NULL,          
+	"role_id" INTEGER NOT NULL REFERENCES "roles"("id"),  
+	"is_active" BOOLEAN DEFAULT true,       
+	"hashed_refresh_token" TEXT;
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "roles" (
+	"id" SERIAL PRIMARY KEY,
+	"role_name" TEXT NOT NULL UNIQUE
 );
 
 -- rls activé, politique : les utilisateurs n'ont accès qu'à leurs propres projets
@@ -22,17 +37,6 @@ CREATE TABLE IF NOT EXISTS "projects" (
 	"project_slug" TEXT NOT NULL UNIQUE,
 	"status" TEXT DEFAULT 'active',
 	"custom_fields" JSONB,
-	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS "raw_leads" (
-	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"source" TEXT,
-	"platform" TEXT,
-	"raw_full_name" TEXT,
-	"raw_phone" TEXT,
-	"raw_email" TEXT,
-	"raw_payload" JSONB,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -86,60 +90,8 @@ CREATE TABLE IF NOT EXISTS "relances" (
 -- FONCTIONS
 -- =============================================================================
 
--- handle_new_user
-CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS trigger
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-    user_role TEXT;
-    meta_json JSONB;
-BEGIN
-    meta_json := COALESCE(NEW.raw_user_meta_data, '{}'::jsonb);
-    user_role := COALESCE(meta_json->>'role', 'client');
 
-    CASE user_role
-        WHEN 'client' THEN
-            INSERT INTO public.client_accounts (id, account_name, contact_name, contact_email)
-            VALUES (
-                NEW.id,
-                COALESCE(meta_json->>'account_name', 'Mon Entreprise'),
-                COALESCE(meta_json->>'contact_name', ''),
-                NEW.email
-            );
-        WHEN 'commercial' THEN
-            NULL; -- En attente v2
-        ELSE
-            RAISE NOTICE 'Rôle non géré : %', user_role;
-    END CASE;
-
-    UPDATE auth.users
-    SET raw_app_meta_data = jsonb_set(
-        COALESCE(raw_app_meta_data, '{}'::jsonb),
-        '{role}',
-        to_jsonb(user_role)
-    )
-    WHERE id = NEW.id;
-
-    RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
-
-CREATE TRIGGER on_auth_user_created
-AFTER INSERT ON auth.users
-FOR EACH ROW
-EXECUTE FUNCTION public.handle_new_user();
 
 -- =============================================================================
 -- POLITIQUES RLS
 -- =============================================================================
-ALTER TABLE "projects" ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Les utilisateurs ne voient que leurs propres projets" 
-ON "projects" 
-FOR SELECT 
-USING (auth.uid() = account_id);
