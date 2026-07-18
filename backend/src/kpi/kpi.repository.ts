@@ -1,0 +1,85 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
+
+// Lignes brutes de devis nécessaires au calcul des KPI, scopées à un projet.
+export interface DevisKpiRow {
+  amount_ttc: number | null;
+  devis_status: string | null;
+  sent_at: string | null;
+  signed_at: string | null;
+  created_at: string | null;
+}
+
+@Injectable()
+export class KpiRepository {
+  constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+  ) {}
+
+  // Devis du projet. `devis` n'a pas de project_id : on filtre via la jointure
+  // qualified_leads.project_id (le lead qualifié porte le projet).
+  async getDevisRawForProject(projectId: string): Promise<DevisKpiRow[]> {
+    const { data, error } = await this.supabase
+      .from('devis')
+      .select(
+        `
+          amount_ttc,
+          devis_status,
+          sent_at,
+          signed_at,
+          created_at,
+          qualified_leads!inner (
+            project_id
+          )
+        `,
+      )
+      .eq('qualified_leads.project_id', projectId);
+
+    if (error) {
+      console.error('Erreur lors de la requête devis KPI', error);
+      throw new Error(error.message);
+    }
+
+    return (data ?? []) as unknown as DevisKpiRow[];
+  }
+
+  // Dates de création des leads qualifiés du projet depuis une date limite
+  // (12 mois glissants). Sert au comptage 72h et au bucketing mensuel.
+  async getQualifiedLeadsCreatedAt(
+    projectId: string,
+    sinceIso: string,
+  ): Promise<{ created_at: string | null }[]> {
+    const { data, error } = await this.supabase
+      .from('qualified_leads')
+      .select('created_at')
+      .eq('project_id', projectId)
+      .gte('created_at', sinceIso);
+
+    if (error) {
+      console.error('Erreur lors de la requête leads KPI', error);
+      throw new Error(error.message);
+    }
+
+    return data ?? [];
+  }
+
+  // Nombre d'agents commerciaux actifs rattachés au projet.
+  async countActiveCommerciaux(projectId: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('commercial_projects')
+      .select('commercial_accounts!inner(is_active)', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('project_id', projectId)
+      .eq('commercial_accounts.is_active', true);
+
+    if (error) {
+      console.error('Erreur lors du comptage des commerciaux', error);
+      throw new Error(error.message);
+    }
+
+    return count ?? 0;
+  }
+}
