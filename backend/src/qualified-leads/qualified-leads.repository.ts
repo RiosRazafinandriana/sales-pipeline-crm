@@ -40,4 +40,45 @@ export class QualifiedLeadsRepository{
 
         return count
     }
+
+    async getQualifiedLeadsForDashboard(
+        offset: number,
+        limit: number,
+        search?: string,
+    ) {
+        let query = this.supabase
+            .from('qualified_leads')
+            .select(`
+                full_name,
+                email,
+                scoring,
+                qualification_lead,
+                source,
+                devis (
+                id,
+                amount_ttc,
+                devise
+                )
+            `, { count: 'exact' })
+
+        if (search) {
+            const cleanSearch = search.trim().replace(/[,()]/g, ' ');
+            if (cleanSearch) {
+                query = query.or(
+                    `full_name.ilike.%${cleanSearch}%,email.ilike.%${cleanSearch}%`,
+                )
+            }
+        }
+
+        const { data, error, count } = await query
+            .order('created_at', { ascending: false })
+            .range(offset, offset + limit - 1)
+
+        if (error) {
+            console.error('Erreur lors de la requête', error);
+            throw new Error(error.message);
+        }
+
+        return { data: data ?? [], total: count ?? 0 }
+    }
 }
