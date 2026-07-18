@@ -13,6 +13,25 @@ export class DevisService {
   async getStatsParStatus() {
     return await this.devisRepository.getStatsParStatus();
   }
+
+  // Pipeline des devis (donut "par statut") : total des devis non refusés du
+  // projet + répartition par qualification du lead (chaud / tiede / froid).
+  // Le segment "à relancer" est ignoré pour le moment.
+  async getPipeline(projectId: string) {
+    const rows =
+      await this.devisRepository.getPipelineRawForProject(projectId);
+
+    const parQualification = { chaud: 0, tiede: 0, froid: 0 };
+
+    for (const row of rows) {
+      const qualification = row.qualification_lead;
+      if (qualification && qualification in parQualification) {
+        parQualification[qualification as keyof typeof parQualification] += 1;
+      }
+    }
+
+    return { total: rows.length, parQualification };
+  }
   async getDevisDashboard() {
     const [listeDevis, donneesStats, totalCaPotentiel, historiqueCaRaw] =
       await Promise.all([

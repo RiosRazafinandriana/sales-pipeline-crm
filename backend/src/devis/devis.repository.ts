@@ -91,6 +91,38 @@ export class DevisRepository {
   // GROUP BY
   //     statut;
 
+  // Devis du projet (hors refusés) avec la qualification du lead associé.
+  // `devis` n'a pas de project_id : on filtre via la jointure qualified_leads.
+  async getPipelineRawForProject(
+    projectId: string,
+  ): Promise<{ qualification_lead: string | null }[]> {
+    const { data, error } = await this.supabase
+      .from('devis')
+      .select(
+        `
+          devis_status,
+          qualified_leads!inner (
+            project_id,
+            qualification_lead
+          )
+        `,
+      )
+      .eq('qualified_leads.project_id', projectId)
+      .neq('devis_status', 'refuse');
+
+    if (error) {
+      throw new Error(`[Repo] Erreur pipeline devis : ${error.message}`);
+    }
+
+    // On ne remonte que la qualification, l'agrégation se fait au service.
+    return (data ?? []).map((row) => {
+      const lead = Array.isArray(row.qualified_leads)
+        ? row.qualified_leads[0]
+        : row.qualified_leads;
+      return { qualification_lead: lead?.qualification_lead ?? null };
+    });
+  }
+
   async getStatsParStatus(): Promise<{ statut: string; nb_statut: number }[]> {
     const { data, error } = await this.supabase
       .from('v_stats_devis_par_statut')
