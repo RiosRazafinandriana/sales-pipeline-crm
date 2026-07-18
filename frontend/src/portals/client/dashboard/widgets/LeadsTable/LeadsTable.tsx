@@ -1,89 +1,99 @@
 import { useEffect, useMemo, useState } from "react";
 import { useProject } from "@/app/providers/useProject";
-import { useLeads } from "@/entities/lead/api/lead.queries";
-import type { LeadCv } from "@/entities/lead/model/lead.types";
-import { getStatusLead } from "@/entities/lead/lib/leadStatus";
 import LeadsPagination from "./LeadsPagination";
 import LeadsRow, { type Lead } from "./LeadsRow";
 import LeadsToolbar from "./LeadsToolbar";
+import type { QualifiedLeadDashboard } from "./leads.api";
+import { useQualifiedLeadsDashboard } from "./leads.queries";
 import styles from "./LeadsTable.module.css";
 
-function adaptLeadCvToLead(cv: LeadCv): Lead {
+function formatAmount(amount: number | null, currency: string | null): string {
+  if (amount === null) return "-";
+
+  const normalizedCurrency = currency?.trim().toUpperCase();
+  if (normalizedCurrency?.length === 3) {
+    try {
+      return new Intl.NumberFormat("fr-FR", {
+        style: "currency",
+        currency: normalizedCurrency,
+        maximumFractionDigits: 2,
+      }).format(amount);
+    } catch {
+      // La devise fournie par l'API n'est pas un code ISO pris en charge.
+    }
+  }
+
+  const formattedAmount = amount.toLocaleString("fr-FR");
+  return currency?.trim()
+    ? `${formattedAmount} ${currency.trim()}`
+    : formattedAmount;
+}
+
+function getSource(source: string): Pick<Lead, "source" | "sourceTone"> {
+  const normalizedSource = source.trim().toLowerCase();
+
+  if (["fb", "facebook", "facebook ads"].includes(normalizedSource)) {
+    return { source: "Facebook Ads", sourceTone: "facebook" };
+  }
+
+  if (["ig", "instagram", "instagram ads"].includes(normalizedSource)) {
+    return { source: "Instagram Ads", sourceTone: "instagram" };
+  }
+
+  if (["google", "google ads", "gads"].includes(normalizedSource)) {
+    return { source: "Google Ads", sourceTone: "google" };
+  }
+
   return {
-    name: cv.fullName,
-    email: cv.email,
-    amount: `${cv.amount?.toLocaleString() ?? "-"}`,
-    score: cv.scoring,
-    qualification: cv.qualification,
-    status: getStatusLead(cv),
-    statusTone: cv.isQuoteSent ? "blue" : "warning",
-    source: getSource(cv.platform),
-    sourceTone: cv.platform === "fb" ? "facebook" : "google",
-    lastActivity: "Récemment",
-    avatar: cv.fullName
+    source: source.trim() || "Autre source",
+    sourceTone: "google",
+  };
+}
+
+function adaptQualifiedLeadToLead(qualifiedLead: QualifiedLeadDashboard): Lead {
+  const source = getSource(qualifiedLead.source);
+  const fullName = qualifiedLead.full_name || "Sans nom";
+
+  return {
+    name: fullName,
+    email: qualifiedLead.email,
+    amount: formatAmount(qualifiedLead.montant_ttc, qualifiedLead.devise),
+    score: qualifiedLead.scoring,
+    qualification: qualifiedLead.qualification_lead,
+    status: qualifiedLead.devis_id ? "Devis envoyé" : "Nouveau lead",
+    statusTone: qualifiedLead.devis_id ? "blue" : "warning",
+    ...source,
+    lastActivity: "-",
+    avatar: fullName
       .split(" ")
-      .map((n) => n[0])
+      .map((namePart) => namePart[0])
       .join("")
       .toUpperCase()
       .slice(0, 2),
   };
 }
 
-function getSource(platform: string): string {
-  const sourceMapping: Record<string, string> = {
-    fb: "Facebook Ads",
-    ig: "Instagram Ads",
-  };
-  return sourceMapping[platform] || "Autre source";
-}
-
 interface LeadsTableProps {
   onLoadingChange?: (loading: boolean) => void;
 }
 
-interface AppliedFilters {
-  search: string;
-  // qualificationFilter: string;
-  minPrice: number | "";
-  maxPrice: number | "";
-  devisStatus: string;
-}
-
 export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
   const { currentProject } = useProject();
-  const [searchTerm, setSearchTerm] = useState<string>("");
-  // const [qualificationFilter, setQualificationFilter] =
-  //   useState<string>("Tous");
-  const [minPrice, setMinPrice] = useState<number | "">("");
-  const [maxPrice, setMaxPrice] = useState<number | "">("");
-  const [devisStatus, setDevisStatus] = useState<string>("Tous");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [appliedSearch, setAppliedSearch] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
-  const [applied, setApplied] = useState<AppliedFilters>({
-    search: "",
-    // qualificationFilter: "Tous",
-    minPrice: "",
-    maxPrice: "",
-    devisStatus: "Tous",
-  });
-
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(10);
-
-  const { data, isLoading, error } = useLeads(
+  const { data, isLoading, error } = useQualifiedLeadsDashboard(
     currentProject?.id,
     currentPage,
     pageSize,
-    {
-      search: applied.search || undefined,
-      minPrice: applied.minPrice,
-      maxPrice: applied.maxPrice,
-      devisStatus: applied.devisStatus,
-    },
+    appliedSearch || undefined,
   );
 
   const leads = useMemo(
-    () => (data?.leads ?? []).map(adaptLeadCvToLead),
-    [data?.leads],
+    () => (data?.data ?? []).map(adaptQualifiedLeadToLead),
+    [data?.data],
   );
   const totalItems = data?.total ?? 0;
 
@@ -91,27 +101,15 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
     onLoadingChange?.(isLoading);
   }, [isLoading, onLoadingChange]);
 
-  function applyFilters() {
+  function applySearch() {
     setCurrentPage(1);
-    setApplied({
-      search: searchTerm,
-      // qualificationFilter,
-      minPrice,
-      maxPrice,
-      devisStatus,
-    });
+    setAppliedSearch(searchTerm.trim());
   }
 
-  function resetFilters() {
-    setMinPrice("");
-    setMaxPrice("");
-    setDevisStatus("Tous");
-    setApplied((prev) => ({
-      ...prev,
-      minPrice: "",
-      maxPrice: "",
-      devisStatus: "Tous",
-    }));
+  function clearSearch() {
+    setSearchTerm("");
+    setAppliedSearch("");
+    setCurrentPage(1);
   }
 
   if (isLoading) return null;
@@ -130,16 +128,8 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
         <LeadsToolbar
           searchTerm={searchTerm}
           onSearchChange={setSearchTerm}
-          // qualificationFilter={qualificationFilter}
-          // onStatusChange={setQualificationFilter}
-          minPrice={minPrice}
-          maxPrice={maxPrice}
-          onMinPriceChange={setMinPrice}
-          onMaxPriceChange={setMaxPrice}
-          devisStatus={devisStatus}
-          onDevisStatusChange={setDevisStatus}
-          onApply={applyFilters}
-          onReset={resetFilters}
+          onApply={applySearch}
+          onClear={clearSearch}
         />
       </div>
 
@@ -153,13 +143,13 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
               <th>Score</th>
               <th>Qualification</th>
               <th>Source</th>
-              <th>Derniere activite</th>
+              <th>Dernière activité</th>
             </tr>
           </thead>
 
           <tbody>
-            {leads.map((lead) => (
-              <LeadsRow key={lead.email} lead={lead} />
+            {leads.map((lead, index) => (
+              <LeadsRow key={`${lead.email}-${index}`} lead={lead} />
             ))}
           </tbody>
         </table>

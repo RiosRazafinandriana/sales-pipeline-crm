@@ -1,0 +1,315 @@
+.panel {
+  min-height: 230px;
+  padding: 14px 16px;
+  border: 1px solid rgba(50, 106, 170, 0.48);
+  border-radius: 8px;
+  color: #dbe9ff;
+  background:
+    linear-gradient(180deg, rgba(11, 32, 55, 0.96), rgba(5, 18, 34, 0.98)),
+    #07182c;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.header h2 {
+  max-width: 250px;
+  margin: 0;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 850;
+  line-height: 1.2;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.rangeTabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid rgba(68, 126, 194, 0.52);
+  border-radius: 8px;
+  background: rgba(4, 19, 37, 0.88);
+}
+
+.rangeTab {
+  height: 26px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 6px;
+  color: #7893b5;
+  background: transparent;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rangeTab:hover {
+  color: #cfe2ff;
+}
+
+.rangeTabActive {
+  color: #ffffff;
+  background: rgba(52, 116, 255, 0.35);
+}
+
+.expandButton {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(68, 126, 194, 0.52);
+  border-radius: 7px;
+  color: #9cccff;
+  background: rgba(4, 19, 37, 0.88);
+  cursor: pointer;
+}
+
+.expandButton:hover {
+  color: #ffffff;
+  border-color: rgba(98, 154, 220, 0.7);
+}
+
+.checkboxList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 0;
+  margin: 12px 0 6px;
+  list-style: none;
+}
+
+.checkboxItem label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a8ccff;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.checkboxItem input[type="checkbox"] {
+  width: 12px;
+  height: 12px;
+  accent-color: #3474ff;
+  cursor: pointer;
+}
+
+.checkboxSwatch {
+  width: 14px;
+  height: 2px;
+  border-radius: 3px;
+}
+
+.statusText {
+  margin: 24px 0;
+  color: #7893b5;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.chartArea {
+  position: relative;
+  min-height: 164px;
+}
+
+.chartAreaLarge {
+  min-height: 420px;
+}
+
+.chart {
+  width: 100%;
+  height: 172px;
+  overflow: visible;
+}
+
+.chartLarge {
+  height: 440px;
+}
+
+.chart text {
+  fill: #7893b5;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.chart line {
+  stroke: rgba(132, 160, 198, 0.14);
+  stroke-width: 1;
+}
+
+.axisLabel {
+  text-anchor: middle;
+}
+
+.lineGlow,
+.line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.lineGlow {
+  stroke-width: 5;
+  opacity: 0.13;
+}
+
+.line {
+  stroke-width: 2.2;
+}
+
+.dot {
+  stroke: rgba(180, 207, 255, 0.7);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 5px currentColor);
+}
+
+.tooltip {
+  position: absolute;
+  right: 14px;
+  bottom: 18px;
+  width: 166px;
+  padding: 11px 11px 10px;
+  border: 1px solid rgba(68, 126, 194, 0.52);
+  border-radius: 8px;
+  background: rgba(8, 27, 49, 0.98);
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.26);
+}
+
+.tooltip strong {
+  display: block;
+  margin-bottom: 8px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+}
+
+.tooltipRow {
+  display: grid;
+  grid-template-columns: 8px 1fr auto;
+  align-items: center;
+  gap: 7px;
+  margin-top: 7px;
+}
+
+.tooltipRow span {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.tooltipRow p {
+  margin: 0;
+  color: #aab7ca;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tooltipRow b {
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 900;
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+
+  background: rgba(2, 8, 18, 0.72);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.modalPanel {
+  width: min(1100px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+
+  padding: 20px 24px 24px;
+  border: 1px solid rgba(50, 106, 170, 0.48);
+  border-radius: 12px;
+  color: #dbe9ff;
+  background:
+    linear-gradient(180deg, rgba(11, 32, 55, 0.98), rgba(5, 18, 34, 0.99)),
+    #07182c;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.4);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.modalHeader h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: 17px;
+  font-weight: 850;
+}
+
+.closeButton {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(68, 126, 194, 0.52);
+  border-radius: 7px;
+  color: #9cccff;
+  background: rgba(4, 19, 37, 0.88);
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  color: #ffffff;
+  border-color: rgba(98, 154, 220, 0.7);
+}
+
+@media (max-width: 720px) {
+  .header {
+    flex-direction: column;
+  }
+
+  .checkboxList {
+    margin-left: 0;
+  }
+
+  .tooltip {
+    position: static;
+    width: 100%;
+    margin-top: 14px;
+  }
+
+  .modalOverlay {
+    padding: 12px;
+  }
+
+  .modalPanel {
+    padding: 16px;
+  }
+}
