@@ -47,19 +47,14 @@ function getStatusDot(status: string): string {
   }
 }
 
-// ── Score 1-5 ────────────────────────────────────────────────────────────────
-function renderScore(score: number) {
-  return Array.from({ length: 5 }, (_, i) => (
-    <span
-      key={i}
-      className={`${styles.scoreDot} ${i < score ? styles.scoreDotFilled : styles.scoreDotEmpty}`}
-    />
-  ));
+function normalizeScore(score: number): number {
+  if (!Number.isFinite(score)) return 0;
+  return Math.min(100, Math.max(0, Math.round(score)));
 }
 
 function getScoreLabel(score: number): string {
-  if (score >= 5) return styles.scoreLabelHigh;
-  if (score >= 3) return styles.scoreLabelMedium;
+  if (score >= 70) return styles.scoreLabelHigh;
+  if (score >= 40) return styles.scoreLabelMedium;
   return styles.scoreLabelLow;
 }
 
@@ -92,6 +87,8 @@ function getQualifIcon(q: string): string {
 }
 
 export default function LeadsRow({ lead }: LeadsRowProps) {
+  const score = normalizeScore(lead.score);
+
   return (
     <tr className={styles.row}>
       {/* Client */}
@@ -105,9 +102,7 @@ export default function LeadsRow({ lead }: LeadsRowProps) {
         </div>
       </td>
 
-      <td className={styles.amount}>
-        {lead.amount} {lead.amount !== "-" ? "€" : ""}
-      </td>
+      <td className={styles.amount}>{lead.amount}</td>
 
       <td>
         <span
@@ -121,9 +116,24 @@ export default function LeadsRow({ lead }: LeadsRowProps) {
       </td>
 
       <td>
-        <div className={`${styles.scoreWrap} ${getScoreLabel(lead.score)}`}>
-          <div className={styles.scoreDots}>{renderScore(lead.score)}</div>
-          <span className={styles.scoreNum}>{lead.score}/5</span>
+        <div className={`${styles.scoreWrap} ${getScoreLabel(score)}`}>
+          <div
+            className={styles.scoreTrack}
+            role="progressbar"
+            aria-label={`Score de ${score} sur 100`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={score}
+          >
+            <span
+              className={styles.scoreFill}
+              style={{ width: `${score}%` }}
+            />
+          </div>
+          <span className={styles.scoreNum}>
+            <strong>{score}</strong>
+            <small>/100</small>
+          </span>
         </div>
       </td>
 

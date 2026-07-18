@@ -284,48 +284,64 @@
   box-shadow: 0 0 5px rgba(39, 240, 144, 0.7);
 }
 
-/* ─── Score 1-5 ────────────────────────────────────────────────────────────── */
+/* ─── Score 0-100 ──────────────────────────────────────────────────────────── */
 .scoreWrap {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
+  min-width: 126px;
 }
 
-.scoreDots {
-  display: flex;
-  gap: 3px;
-  align-items: center;
+.scoreTrack {
+  position: relative;
+  width: 72px;
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
 }
 
-.scoreDot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  transition: opacity 0.12s;
+.scoreFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  min-width: 2px;
+  border-radius: inherit;
+  transition: width 0.25s ease;
 }
 
-/* Filled dots — couleur selon le parent scoreLabel */
-.scoreLabelHigh .scoreDotFilled {
+.scoreLabelHigh .scoreFill {
   background: #27f181;
-  box-shadow: 0 0 4px rgba(39, 241, 129, 0.65);
-}
-.scoreLabelMedium .scoreDotFilled {
-  background: #ffb11f;
-  box-shadow: 0 0 4px rgba(255, 177, 31, 0.65);
-}
-.scoreLabelLow .scoreDotFilled {
-  background: #ff5c72;
-  box-shadow: 0 0 4px rgba(255, 92, 114, 0.65);
+  box-shadow: 0 0 8px rgba(39, 241, 129, 0.55);
 }
 
-.scoreDotEmpty {
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+.scoreLabelMedium .scoreFill {
+  background: #ffb11f;
+  box-shadow: 0 0 8px rgba(255, 177, 31, 0.5);
+}
+
+.scoreLabelLow .scoreFill {
+  background: #ff5c72;
+  box-shadow: 0 0 8px rgba(255, 92, 114, 0.5);
 }
 
 .scoreNum {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 39px;
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreNum strong {
+  font-size: 13px;
   font-weight: 800;
+}
+
+.scoreNum small {
+  color: #7e8798;
+  font-size: 9px;
+  font-weight: 700;
 }
 
 .scoreLabelHigh .scoreNum {
