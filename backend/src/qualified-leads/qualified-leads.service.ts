@@ -17,6 +17,7 @@ export class QualifiedLeadsService {
     }
 
     async getQualifiedLeadsForDashboard(
+        projectId: string,
         page: number = 1,
         limit: number = 10,
         search?: string,
@@ -24,6 +25,7 @@ export class QualifiedLeadsService {
         const offset = (page - 1) * limit;
         const { data, total } =
             await this.qualifiedRepository.getQualifiedLeadsForDashboard(
+                projectId,
                 offset,
                 limit,
                 search,

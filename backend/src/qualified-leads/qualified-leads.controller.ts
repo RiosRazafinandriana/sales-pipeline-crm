@@ -44,6 +44,7 @@ export class QualifiedLeadsController {
             const page = query.page || 1;
             const limit = query.limit || 10;
             const data = await this.qualifiedLeadsService.getQualifiedLeadsForDashboard(
+                query.projectId,
                 page,
                 limit,
                 query.search,

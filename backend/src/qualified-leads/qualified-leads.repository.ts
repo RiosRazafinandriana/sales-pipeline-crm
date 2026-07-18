@@ -42,6 +42,7 @@ export class QualifiedLeadsRepository{
     }
 
     async getQualifiedLeadsForDashboard(
+        projectId: string,
         offset: number,
         limit: number,
         search?: string,
@@ -60,6 +61,7 @@ export class QualifiedLeadsRepository{
                 devise
                 )
             `, { count: 'exact' })
+            .eq('project_id', projectId)
 
         if (search) {
             const cleanSearch = search.trim().replace(/[,()]/g, ' ');

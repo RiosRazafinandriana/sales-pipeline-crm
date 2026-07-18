@@ -1,7 +1,11 @@
-import { IsOptional, IsString, IsNumber, Min, Max } from 'class-validator';
+import { IsOptional, IsString, IsNumber, IsUUID, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class GetDashboardQueryDto {
+  // Projet (tenant) sur lequel filtrer les leads qualifiés.
+  @IsUUID()
+  projectId!: string;
+
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
