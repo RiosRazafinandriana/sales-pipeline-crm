@@ -8,4 +8,9 @@ export class QualifiedLeadsService {
     async getQualifiedLeads(){
         return this.qualifiedRepository.getQualifiedLeads()
     }
+
+    async countNewQualifiedLeads(){
+        const count = await this.qualifiedRepository.countNewQualifiedLeads()
+        return count ?? 0
+    }
 }
