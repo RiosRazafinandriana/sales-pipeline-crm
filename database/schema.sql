@@ -2,9 +2,22 @@
 -- TABLES
 -- =============================================================================
 
--- identifiant hérité de auth.users (relation 1-1)
 -- juste créer une table commercial_accounts avec la même logique (1-1)
--- modifier la fonction de création de nouvels utilisateurs pour gérer les tables multiples par rôle
+CREATE TABLE IF NOT EXISTS "roles" (
+	"id" SERIAL PRIMARY KEY,
+	"role_name" TEXT NOT NULL UNIQUE
+);
+
+CREATE TABLE IF NOT EXISTS "users" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"email" TEXT NOT NULL UNIQUE,
+	"password_hash" TEXT NOT NULL,          
+	"role_id" INTEGER NOT NULL REFERENCES "roles"("id"),  
+	"is_active" BOOLEAN DEFAULT true,       
+	"hashed_refresh_token" TEXT,
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS "client_accounts" (
 	"id" UUID REFERENCES "users" ("id") ON DELETE CASCADE PRIMARY KEY,
 	"account_name" TEXT NOT NULL,
@@ -14,22 +27,14 @@ CREATE TABLE IF NOT EXISTS "client_accounts" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS "users" (
-	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"email" TEXT NOT NULL UNIQUE,
-	"password_hash" TEXT NOT NULL,          
-	"role_id" INTEGER NOT NULL REFERENCES "roles"("id"),  
-	"is_active" BOOLEAN DEFAULT true,       
-	"hashed_refresh_token" TEXT;
-	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+CREATE TABLE IF NOT EXISTS "commercial_accounts" (
+    "id" UUID REFERENCES "users" ("id") ON DELETE CASCADE PRIMARY KEY,
+    "first_name" TEXT NOT NULL,
+    "last_name" TEXT NOT NULL,
+    "is_active" BOOLEAN DEFAULT true,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS "roles" (
-	"id" SERIAL PRIMARY KEY,
-	"role_name" TEXT NOT NULL UNIQUE
-);
-
--- rls activé, politique : les utilisateurs n'ont accès qu'à leurs propres projets
 CREATE TABLE IF NOT EXISTS "projects" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"account_id" UUID NOT NULL REFERENCES "client_accounts"("id") ON DELETE CASCADE,
@@ -40,10 +45,17 @@ CREATE TABLE IF NOT EXISTS "projects" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS "commercial_projects" (
+    "commercial_id" UUID REFERENCES "commercial_accounts"("id") ON DELETE CASCADE,
+    "project_id" UUID REFERENCES "projects"("id") ON DELETE CASCADE,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    
+    PRIMARY KEY ("commercial_id", "project_id")
+);
+
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"raw_lead_id" UUID NOT NULL UNIQUE REFERENCES "raw_leads"("id") ON DELETE CASCADE,
 	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
 	"source" TEXT,
 	"full_name" TEXT,
@@ -81,10 +93,14 @@ CREATE TABLE IF NOT EXISTS "relances" (
 );
 
 -- TODO:
--- implémenter la logique de supression en cascade entre les tables/relations
 -- ajouter des index
 
 -- v3 : newsletters
+
+-- =============================================================================
+-- INDEX
+-- =============================================================================
+CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
 
 -- =============================================================================
 -- FONCTIONS

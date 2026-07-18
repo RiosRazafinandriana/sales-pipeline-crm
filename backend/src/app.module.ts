@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { LeadsCvQualifierModule } from './leads-cv-qualifier/leads-cv-qualifier.module';
 import { DevisModule } from './devis/devis.module';
 import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 import { SupabaseModule } from './config/supabase.module';
@@ -16,7 +15,6 @@ import { ProjectsModule } from './projects/projects.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
-    LeadsCvQualifierModule,
     DevisModule,
     UtilisateursModule,
     SupabaseModule,

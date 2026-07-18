@@ -1,14 +1,14 @@
-import { LeadCvQualifierDto } from './lead-cv-qualifier.dto';
+import { QualifiedLeadDashboardDto } from './qualified-lead-dashboard.dto';
 
-export class PaginatedResponseDto {
-  data: LeadCvQualifierDto[];
+export class PaginatedDashboardResponseDto {
+  data: QualifiedLeadDashboardDto[];
   total: number;
   page: number;
   limit: number;
   totalPages: number;
 
   constructor(
-    data: LeadCvQualifierDto[],
+    data: QualifiedLeadDashboardDto[],
     total: number,
     page: number,
     limit: number,

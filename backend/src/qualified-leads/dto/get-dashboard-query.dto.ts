@@ -1,7 +1,7 @@
-import { IsOptional, IsNumber, Min, Max } from 'class-validator';
+import { IsOptional, IsString, IsNumber, Min, Max } from 'class-validator';
 import { Type } from 'class-transformer';
 
-export class PaginationQueryDto {
+export class GetDashboardQueryDto {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
@@ -14,4 +14,9 @@ export class PaginationQueryDto {
   @Min(1)
   @Max(50)
   limit?: number = 10;
+
+  // recherche simultanée par nom OU email
+  @IsOptional()
+  @IsString()
+  search?: string;
 }
