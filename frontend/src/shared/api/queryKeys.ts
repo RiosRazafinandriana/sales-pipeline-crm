@@ -1,52 +1,56 @@
 export const queryKeys = {
-  tenants: {
-    all: ["tenants"] as const,
-    current: ["tenants", "current"] as const,
-    detail: (tenantId: string) => ["tenants", tenantId] as const,
+  projects: {
+    all: ["projects"] as const,
+    current: ["projects", "current"] as const,
+    detail: (projectId: string) => ["projects", projectId] as const,
   },
 
   users: {
-    all: (tenantId: string) => ["tenants", tenantId, "users"] as const,
-    list: (tenantId: string) => ["tenants", tenantId, "users", "list"] as const,
-    detail: (tenantId: string, userId: string) =>
-      ["tenants", tenantId, "users", userId] as const,
+    all: (projectId: string) => ["projects", projectId, "users"] as const,
+    list: (projectId: string) =>
+      ["projects", projectId, "users", "list"] as const,
+    detail: (projectId: string, userId: string) =>
+      ["projects", projectId, "users", userId] as const,
   },
 
   leads: {
-    all: (tenantId: string) => ["tenants", tenantId, "leads"] as const,
-    list: (tenantId: string, filters?: unknown) =>
+    all: (projectId: string) => ["projects", projectId, "leads"] as const,
+    list: (projectId: string, filters?: unknown) =>
       filters
-        ? (["tenants", tenantId, "leads", "list", filters] as const)
-        : (["tenants", tenantId, "leads", "list"] as const),
-    detail: (tenantId: string, leadId: string) =>
-      ["tenants", tenantId, "leads", leadId] as const,
+        ? (["projects", projectId, "leads", "list", filters] as const)
+        : (["projects", projectId, "leads", "list"] as const),
+    detail: (projectId: string, leadId: string) =>
+      ["projects", projectId, "leads", leadId] as const,
   },
 
   quotes: {
-    all: (tenantId: string) => ["tenants", tenantId, "quotes"] as const,
-    list: (tenantId: string) => ["tenants", tenantId, "quotes", "list"] as const,
-    detail: (tenantId: string, quoteId: string) =>
-      ["tenants", tenantId, "quotes", quoteId] as const,
+    all: (projectId: string) => ["projects", projectId, "quotes"] as const,
+    list: (projectId: string) =>
+      ["projects", projectId, "quotes", "list"] as const,
+    detail: (projectId: string, quoteId: string) =>
+      ["projects", projectId, "quotes", quoteId] as const,
   },
 
   automations: {
-    all: (tenantId: string) => ["tenants", tenantId, "automations"] as const,
-    logs: (tenantId: string, range?: string) =>
+    all: (projectId: string) =>
+      ["projects", projectId, "automations"] as const,
+    logs: (projectId: string, range?: string) =>
       range
-        ? (["tenants", tenantId, "automations", "logs", range] as const)
-        : (["tenants", tenantId, "automations", "logs"] as const),
+        ? (["projects", projectId, "automations", "logs", range] as const)
+        : (["projects", projectId, "automations", "logs"] as const),
   },
 
   activities: {
-    all: (tenantId: string) => ["tenants", tenantId, "activities"] as const,
-    list: (tenantId: string) =>
-      ["tenants", tenantId, "activities", "list"] as const,
+    all: (projectId: string) =>
+      ["projects", projectId, "activities"] as const,
+    list: (projectId: string) =>
+      ["projects", projectId, "activities", "list"] as const,
   },
 
   stats: {
-    dashboard: (tenantId: string) =>
-      ["tenants", tenantId, "dashboard", "stats"] as const,
-    pipeline: (tenantId: string) =>
-      ["tenants", tenantId, "dashboard", "pipeline"] as const,
+    dashboard: (projectId: string) =>
+      ["projects", projectId, "dashboard", "stats"] as const,
+    pipeline: (projectId: string) =>
+      ["projects", projectId, "dashboard", "pipeline"] as const,
   },
 };

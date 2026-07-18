@@ -1,0 +1,28 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../config/supabase.providers';
+import type { ProjectRecord } from './dto/project.dto';
+
+@Injectable()
+export class ProjectsRepository {
+  constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+  ) {}
+
+  async findActiveByAccountId(accountId: string): Promise<ProjectRecord[]> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select('id, account_id, project_name, project_slug, status')
+      .eq('account_id', accountId)
+      .eq('status', 'active')
+      .order('project_name', { ascending: true });
+
+    if (error) {
+      throw new Error(
+        `[ProjectsRepository] findActiveByAccountId: ${error.message}`,
+      );
+    }
+
+    return data ?? [];
+  }
+}

@@ -1,13 +1,13 @@
-import { useTenant } from "@/app/providers/useTenant";
+import { useProject } from "@/app/providers/useProject";
 import styles from "../portalLayout.module.css";
 
 export function ClientHeader() {
-  const { currentTenant } = useTenant();
+  const { currentProject } = useProject();
 
   return (
     <header className={styles.header}>
       <p className={styles.headerTitle}>Espace client</p>
-      <span className={styles.headerMeta}>{currentTenant?.name}</span>
+      <span className={styles.headerMeta}>{currentProject?.name}</span>
     </header>
   );
 }

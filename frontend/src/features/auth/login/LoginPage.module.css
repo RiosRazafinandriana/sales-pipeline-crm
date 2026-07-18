@@ -1,106 +1,845 @@
-/* LoginForm.module.css */
-@import url('https://fonts.googleapis.com/css2?family=Lato:wght@400;700&display=swap');
-
 .screen {
-  min-height: 100vh;
-  background: #0F111A;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(360px, 0.9fr) minmax(560px, 1.1fr);
+  gap: clamp(36px, 4vw, 64px);
+  width: 100%;
+  height: 100dvh;
+  padding: 24px 28px 24px clamp(48px, 5vw, 80px);
+  overflow-y: auto;
+  color: #f7f9ff;
+  background-color: #030814;
+  font-family: "Lato", Helvetica, Arial, sans-serif;
+}
+
+.flowBackground {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background-image:
+    linear-gradient(100deg, rgba(3, 8, 20, 0.14), rgba(3, 8, 20, 0.42)),
+    url("/login-background-waves.png");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+}
+
+.flowBackground::after {
+  position: absolute;
+  inset: -14%;
+  content: "";
+  background:
+    radial-gradient(circle at 24% 72%, rgba(0, 174, 239, 0.13), transparent 29%),
+    radial-gradient(circle at 76% 24%, rgba(43, 213, 187, 0.1), transparent 25%);
+  animation: flowAtmosphere 18s ease-in-out infinite alternate;
+}
+
+.flowGlow {
+  position: absolute;
+  display: block;
+  width: min(46vw, 720px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.16;
+  will-change: transform;
+}
+
+.flowGlowPrimary {
+  right: -14%;
+  bottom: -31%;
+  background: #00aef0;
+  animation: flowGlowPrimary 16s ease-in-out infinite alternate;
+}
+
+.flowGlowSecondary {
+  top: -36%;
+  left: 12%;
+  background: #2bd5bb;
+  animation: flowGlowSecondary 20s ease-in-out infinite alternate;
+}
+
+.flowLines {
+  position: absolute;
+  inset: -4%;
+  width: 108%;
+  height: 108%;
+  overflow: visible;
+  filter: drop-shadow(0 0 9px rgba(32, 214, 208, 0.18));
+}
+
+.flowLine {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 8 22 70 18;
+  vector-effect: non-scaling-stroke;
+  animation: flowCurrent 16s linear infinite;
+}
+
+.flowLinePrimary {
+  stroke: rgba(22, 190, 239, 0.42);
+  stroke-width: 2.1;
+}
+
+.flowLineSecondary {
+  stroke: rgba(47, 219, 187, 0.3);
+  stroke-width: 1.35;
+  stroke-dasharray: 4 28 42 21;
+  animation-duration: 20s;
+  animation-direction: reverse;
+}
+
+.flowLineSoft {
+  stroke: rgba(62, 134, 229, 0.22);
+  stroke-width: 1.4;
+  stroke-dasharray: 5 35 90 28;
+  animation-duration: 24s;
+}
+
+.flowLineFine {
+  stroke: rgba(135, 245, 223, 0.19);
+  stroke-width: 0.9;
+  stroke-dasharray: 2 24 35 31;
+  animation-duration: 13s;
+  animation-direction: reverse;
+}
+
+.flowParticle {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #71f1dc;
+  box-shadow:
+    0 0 8px #20d6d0,
+    0 0 22px rgba(32, 214, 208, 0.72);
+  opacity: 0;
+  animation: flowParticle 10s ease-in-out infinite;
+}
+
+.flowParticleOne {
+  top: 69%;
+  left: 9%;
+}
+
+.flowParticleTwo {
+  top: 78%;
+  left: 37%;
+  width: 4px;
+  height: 4px;
+  animation-delay: -3.5s;
+  animation-duration: 13s;
+}
+
+.flowParticleThree {
+  top: 38%;
+  left: 68%;
+  background: #38bff5;
+  box-shadow:
+    0 0 8px #08a8f4,
+    0 0 20px rgba(8, 168, 244, 0.7);
+  animation-delay: -6s;
+  animation-duration: 12s;
+}
+
+.flowParticleFour {
+  top: 24%;
+  left: 82%;
+  width: 3px;
+  height: 3px;
+  animation-delay: -8s;
+  animation-duration: 15s;
+}
+
+.marketing,
+.loginCard {
+  position: relative;
+  z-index: 1;
+}
+
+.marketing {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: clamp(48px, 10vh, 96px) 0 60px;
+}
+
+.brandLockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brandLogoFrame {
+  position: relative;
+  display: block;
+  width: clamp(76px, 6.2vw, 92px);
+  height: clamp(62px, 5vw, 75px);
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+
+.brandLogo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 179%;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+
+.brandName {
+  margin: 0;
+  color: #f8f9fd;
+  font-size: clamp(25px, 2.15vw, 34px);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  white-space: nowrap;
+}
+
+.brandName span {
+  color: #20d6d0;
+  font-weight: 350;
+}
+
+.welcome {
+  margin-top: clamp(48px, 6.5vh, 70px);
+}
+
+.welcome h1 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  font-size: clamp(38px, 3.55vw, 52px);
+  font-weight: 720;
+  line-height: 1.18;
+  letter-spacing: -0.035em;
+}
+
+.welcome h1 span {
+  color: #08a8f4;
+}
+
+.accentLine {
+  width: 54px;
+  height: 4px;
+  margin: 24px 0 30px;
+  background: #f9bd2e;
+  border: 0;
+  border-radius: 999px;
+}
+
+.welcome p {
+  margin: 0;
+  color: #adb5ca;
+  font-size: clamp(15px, 1.2vw, 18px);
+  font-weight: 400;
+  line-height: 1.55;
+}
+
+.loginCard {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Lato', Helvetica, sans-serif;
+  width: 100%;
+  max-width: 700px;
+  min-height: calc(100dvh - 48px);
+  justify-self: end;
+  padding: clamp(40px, 5.5vh, 62px) clamp(44px, 4.5vw, 68px);
+  background: rgba(18, 27, 50, 0.9);
+  border: 1px solid rgba(126, 146, 188, 0.28);
+  border-radius: 18px;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.32);
+  backdrop-filter: blur(16px);
 }
 
-.card {
-  background: #1A1D2C;
-  border: 0.5px solid #2A2D3E;
-  border-radius: 14px;
-  padding: 40px 36px;
-  width: 360px;
+.formPanel {
+  width: 100%;
+  max-width: 540px;
 }
 
-.logoWrap {
+.cardLogoFrame {
+  position: relative;
+  display: block;
+  width: clamp(92px, 7vw, 108px);
+  height: clamp(74px, 5.6vw, 86px);
+  margin: 0 auto 22px;
+  overflow: hidden;
+}
+
+.cardLogo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 169%;
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+
+.formPanel h2 {
   display: flex;
-  justify-content: center;
-  margin-bottom: 28px;
-}
-
-.logoBox {
-  width: 44px;
-  height: 44px;
-  background: #0F111A;
-  border-radius: 10px;
-  border: 0.5px solid #2A2D3E;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #FFFFFF;
-  margin: 0 0 4px;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 32px;
+  color: #f6f7fb;
+  font-size: clamp(23px, 1.7vw, 27px);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
   text-align: center;
 }
 
-.sub {
-  font-size: 13px;
-  color: #6C7289;
-  text-align: center;
-  margin: 0 0 28px;
+.form {
+  width: 100%;
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 16px;
+  gap: 8px;
+  margin-bottom: 24px;
 }
 
 .field label {
-  font-size: 12px;
-  font-weight: 700;
-  color: #6C7289;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  color: #aab3c9;
+  font-size: 15px;
+  font-weight: 400;
 }
 
-.field input {
-  background: #0F111A;
-  border: 0.5px solid #2A2D3E;
-  border-radius: 7px;
-  padding: 10px 14px;
+.inputShell {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 18px;
+  color: #9aa4bc;
+  background: rgba(4, 9, 22, 0.66);
+  border: 1px solid #465069;
+  border-radius: 12px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.inputShell:focus-within {
+  background-color: rgba(4, 9, 22, 0.86);
+  border-color: #15bfee;
+  box-shadow: 0 0 0 3px rgba(21, 191, 238, 0.16);
+}
+
+.inputShellError {
+  border-color: #e67f8d;
+}
+
+.inputShell input {
+  min-width: 0;
+  flex: 1;
+  height: 58px;
+  padding: 0 16px;
+  color: #f7f9ff;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: 16px;
+}
+
+.inputShell > svg {
+  width: 21px;
+  height: 21px;
+}
+
+.inputShell input::placeholder {
+  color: #8f98af;
+  opacity: 1;
+}
+
+.inputShell input:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.visibilityButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  color: #f0f3fa;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+
+.visibilityButton:hover {
+  color: #36d5f7;
+  background: rgba(54, 213, 247, 0.08);
+}
+
+.visibilityButton:focus-visible,
+.forgotRow button:focus-visible,
+.submitButton:focus-visible {
+  outline: 3px solid rgba(54, 213, 247, 0.7);
+  outline-offset: 3px;
+}
+
+.visibilityButton:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+
+.forgotRow {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: -10px;
+}
+
+.forgotRow button {
+  padding: 4px 0;
+  color: #13bdf4;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
   font-size: 14px;
-  color: #FFFFFF;
-  font-family: 'Lato', Helvetica, sans-serif;
-  outline: none;
-  transition: border-color 0.15s;
 }
 
-.field input:focus { border-color: #5DCAA5; }
-.field input::placeholder { color: #6C7289; }
+.forgotRow button:hover {
+  color: #57d6ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 
 .error {
-  font-size: 13px;
-  color: #F09595;
-  margin: 0 0 12px;
-  text-align: center;
-}
-
-.submitBtn {
-  width: 100%;
-  background: #5DCAA5;
-  border: none;
-  border-radius: 7px;
-  padding: 11px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-top: 16px;
+  padding: 12px 14px;
+  color: #ffd7dc;
+  background: rgba(139, 42, 59, 0.24);
+  border: 1px solid rgba(238, 116, 135, 0.48);
+  border-radius: 10px;
   font-size: 14px;
-  font-weight: 700;
-  color: #04342C;
-  font-family: 'Lato', Helvetica, sans-serif;
-  cursor: pointer;
-  margin-top: 8px;
-  transition: opacity 0.15s;
+  line-height: 1.45;
 }
 
-.submitBtn:hover { opacity: 0.88; }
-.submitBtn:disabled { opacity: 0.5; cursor: not-allowed; }
+.error:focus {
+  outline: 2px solid #ffb7c2;
+  outline-offset: 3px;
+}
+
+.error svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+.submitButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 34px;
+  padding: 12px 22px;
+  color: #061c22;
+  cursor: pointer;
+  background: #61d5b2;
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(44, 211, 173, 0.16);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 760;
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease,
+    opacity 160ms ease;
+}
+
+.submitButton:hover:not(:disabled) {
+  background-color: #79e0bf;
+  transform: translateY(-1px);
+}
+
+.submitButton:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.submitButton:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.spinner {
+  margin-right: 10px;
+  animation: spin 800ms linear infinite;
+}
+
+.secureNote {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 28px;
+  color: #8d97af;
+  font-size: 14px;
+}
+
+.visibilityButton svg,
+.secureNote svg {
+  width: 21px;
+  height: 21px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes flowCurrent {
+  to {
+    stroke-dashoffset: -240;
+  }
+}
+
+@keyframes flowAtmosphere {
+  0% {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+  }
+
+  100% {
+    transform: translate3d(3%, 2%, 0) scale(1.08);
+  }
+}
+
+@keyframes flowGlowPrimary {
+  0% {
+    transform: translate3d(0, 2%, 0) scale(0.92);
+  }
+
+  100% {
+    transform: translate3d(-18%, -11%, 0) scale(1.12);
+  }
+}
+
+@keyframes flowGlowSecondary {
+  0% {
+    transform: translate3d(-5%, 0, 0) scale(0.9);
+  }
+
+  100% {
+    transform: translate3d(20%, 14%, 0) scale(1.08);
+  }
+}
+
+@keyframes flowParticle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translate3d(-45px, 32px, 0) scale(0.5);
+  }
+
+  18% {
+    opacity: 0.85;
+  }
+
+  74% {
+    opacity: 0.48;
+  }
+
+  86% {
+    opacity: 0;
+    transform: translate3d(220px, -110px, 0) scale(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flowBackground::after,
+  .flowGlow,
+  .flowLine,
+  .flowParticle {
+    animation: none;
+  }
+
+  .flowParticle {
+    display: none;
+  }
+
+  .spinner {
+    animation-duration: 1600ms;
+  }
+
+  .inputShell,
+  .submitButton {
+    transition: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .screen {
+    grid-template-columns: minmax(320px, 0.78fr) minmax(540px, 1.22fr);
+    gap: 28px;
+    padding-left: 42px;
+  }
+
+  .loginCard {
+    padding-right: 40px;
+    padding-left: 40px;
+  }
+}
+
+@media (max-width: 900px) {
+  .screen {
+    display: block;
+    padding: 28px;
+  }
+
+  .flowBackground {
+    background-position: left center;
+  }
+
+  .marketing {
+    width: min(100%, 680px);
+    margin: 0 auto;
+    padding: 28px 4px 36px;
+  }
+
+  .brandLogoFrame {
+    width: 70px;
+    height: 57px;
+  }
+
+  .brandName {
+    font-size: 28px;
+  }
+
+  .welcome {
+    margin-top: 28px;
+  }
+
+  .welcome h1 {
+    gap: 2px;
+    font-size: 38px;
+  }
+
+  .accentLine {
+    margin: 22px 0 25px;
+  }
+
+  .welcome p {
+    font-size: 16px;
+  }
+
+  .loginCard {
+    width: min(100%, 640px);
+    max-width: none;
+    min-height: auto;
+    margin: 0 auto;
+    padding: 44px 44px 50px;
+  }
+}
+
+@media (max-width: 620px) {
+  .screen {
+    padding: 0;
+  }
+
+  .flowBackground {
+    background-position: 28% center;
+  }
+
+  .flowGlow {
+    width: 84vw;
+    filter: blur(60px);
+  }
+
+  .flowLines {
+    inset: -2% -40%;
+    width: 180%;
+  }
+
+  .marketing {
+    padding: 16px 22px 15px;
+  }
+
+  .brandLockup {
+    gap: 9px;
+  }
+
+  .brandLogoFrame {
+    width: 50px;
+    height: 41px;
+  }
+
+  .brandName {
+    font-size: 21px;
+  }
+
+  .welcome {
+    margin-top: 9px;
+  }
+
+  .welcome h1 {
+    display: block;
+    font-size: clamp(25px, 7.4vw, 30px);
+    line-height: 1.08;
+  }
+
+  .welcome h1 span {
+    display: block;
+  }
+
+  .accentLine {
+    width: 40px;
+    height: 3px;
+    margin: 10px 0;
+  }
+
+  .welcome p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  .loginCard {
+    width: 100%;
+    padding: 22px 22px 27px;
+    border-right: 0;
+    border-bottom: 0;
+    border-left: 0;
+    border-radius: 26px 26px 0 0;
+    backdrop-filter: blur(20px);
+  }
+
+  .cardLogoFrame {
+    width: 72px;
+    height: 58px;
+    margin-bottom: 10px;
+  }
+
+  .formPanel h2 {
+    margin-bottom: 18px;
+    font-size: 19px;
+  }
+
+  .field {
+    gap: 6px;
+    margin-bottom: 15px;
+  }
+
+  .field label {
+    font-size: 13px;
+  }
+
+  .inputShell {
+    min-height: 52px;
+    padding: 0 16px;
+    border-radius: 10px;
+  }
+
+  .inputShell input {
+    height: 50px;
+    padding: 0 13px;
+    font-size: 16px;
+  }
+
+  .forgotRow {
+    margin-top: -5px;
+  }
+
+  .forgotRow button {
+    font-size: 14px;
+  }
+
+  .error {
+    margin-top: 10px;
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+
+  .submitButton {
+    min-height: 54px;
+    margin-top: 20px;
+    border-radius: 10px;
+    font-size: 16px;
+  }
+
+  .secureNote {
+    display: none;
+  }
+
+  .visibilityButton {
+    width: 40px;
+    height: 40px;
+  }
+
+  .visibilityButton svg,
+  .inputShell > svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (min-width: 901px) and (max-height: 860px) {
+  .marketing {
+    padding-top: 45px;
+  }
+
+  .welcome {
+    margin-top: 34px;
+  }
+
+  .accentLine {
+    margin: 21px 0 25px;
+  }
+
+  .loginCard {
+    padding-top: 30px;
+    padding-bottom: 30px;
+  }
+
+  .cardLogoFrame {
+    width: 78px;
+    height: 62px;
+    margin-bottom: 15px;
+  }
+
+  .formPanel h2 {
+    margin-bottom: 23px;
+    font-size: 23px;
+  }
+
+  .field {
+    gap: 7px;
+    margin-bottom: 19px;
+  }
+
+  .field label {
+    font-size: 14px;
+  }
+
+  .inputShell {
+    min-height: 56px;
+  }
+
+  .inputShell input {
+    height: 54px;
+  }
+
+  .submitButton {
+    min-height: 56px;
+    margin-top: 27px;
+  }
+
+  .secureNote {
+    margin-top: 22px;
+  }
+}

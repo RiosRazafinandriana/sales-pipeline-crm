@@ -5,13 +5,13 @@ import type {
 } from "../model/automation.types";
 
 export async function getAutomationLogs(
-  tenantId: string,
+  projectId: string,
   range: RangeValue,
 ): Promise<AutomationMetricsResponse> {
   const response = await apiClient.get<AutomationMetricsResponse>(
     "/api/automation-metrics",
     {
-      params: { tenantId, range },
+      params: { projectId, range },
     },
   );
 

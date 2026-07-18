@@ -9,7 +9,7 @@ import {
   Users,
 } from "lucide-react";
 import StatCard, { type StatCardProps } from "./StatCard";
-import { useTenant } from "@/app/providers/useTenant";
+import { useProject } from "@/app/providers/useProject";
 import { useDashboardStats } from "@/entities/activity/api/activity.queries";
 import type { DashboardStats } from "@/entities/activity/model/activity.types";
 import styles from "./StatsGrid.module.css";
@@ -95,8 +95,8 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
 }
 
 export default function StatsGrid({ onLoadingChange }: StatsGridProps) {
-  const { currentTenant } = useTenant();
-  const { data, isLoading, error } = useDashboardStats(currentTenant?.id);
+  const { currentProject } = useProject();
+  const { data, isLoading, error } = useDashboardStats(currentProject?.id);
 
   const stats = useMemo(() => (data ? mapStatsToCards(data) : []), [data]);
 

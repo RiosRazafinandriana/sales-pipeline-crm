@@ -1,7 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import logo from "/monetiq_flow_logo.png";
-import { useTenant } from "@/app/providers/useTenant";
+import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { useLogout } from "@/features/auth/logout/useLogout";
 import { roleHasPermission } from "@/shared/constants/permissions";
@@ -17,13 +17,13 @@ function getInitials(email: string): string {
 }
 
 export function ClientSidebar() {
-  const { session, user } = useAuth();
-  const { tenants, currentTenant, setCurrentTenantId } = useTenant();
+  const { user } = useAuth();
+  const { projects, currentProject, selectProject } = useProject();
   const logout = useLogout();
 
-  const email = session?.user.email ?? "";
+  const email = user?.email ?? "";
   const initials = getInitials(email);
-  const displayName = session?.user.user_metadata?.full_name ?? email;
+  const displayName = email;
 
   return (
     <aside className={styles.sidebar}>
@@ -37,23 +37,24 @@ export function ClientSidebar() {
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
-          <span>Domaines clients</span>
-          <span>+</span>
+          <span>Projets</span>
         </div>
 
-        {tenants.map((tenant) => (
+        {projects.map((project) => (
           <button
-            key={tenant.id}
+            key={project.id}
             className={`${styles.tenantButton} ${
-              currentTenant?.id === tenant.id ? styles.tenantButtonActive : ""
+              currentProject?.id === project.id ? styles.tenantButtonActive : ""
             }`}
             type="button"
-            onClick={() => setCurrentTenantId(tenant.id)}
+            onClick={() => selectProject(project.id)}
           >
-            <span className={styles.tenantInitial}>{tenant.initial}</span>
+            <span className={styles.tenantInitial}>
+              {project.name.slice(0, 1).toUpperCase()}
+            </span>
             <span className={styles.tenantText}>
-              <strong>{tenant.name}</strong>
-              <span>{tenant.detail}</span>
+              <strong>{project.name}</strong>
+              <span>{project.slug}</span>
             </span>
             <span>›</span>
           </button>

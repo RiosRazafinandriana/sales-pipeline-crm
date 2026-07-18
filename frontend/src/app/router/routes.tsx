@@ -1,7 +1,7 @@
 import { Navigate } from "react-router-dom";
 import { AuthGuard } from "@/app/guards/AuthGuard";
 import { PortalGuard } from "@/app/guards/PortalGuard";
-import { TenantGuard } from "@/app/guards/TenantGuard";
+import { ProjectGuard } from "@/app/guards/ProjectGuard";
 import LoginPage from "@/features/auth/login/LoginPage";
 import UnauthorizedPage from "@/features/auth/permissions/UnauthorizedPage";
 import { routes } from "@/shared/constants/routes";
@@ -16,12 +16,14 @@ export const appRoutes = [
     element: <AuthGuard />,
     children: [
       { path: "/", element: <PortalGuard /> },
-      { path: "/dashboard", element: <Navigate to={routes.clientDashboard} replace /> },
+      { path: "/dashboard", element: <PortalGuard /> },
       { path: "/admin", element: <Navigate to={routes.adminDashboard} replace /> },
       {
-        element: <TenantGuard />,
-        children: [clientRoutes, adminRoutes, commercialRoutes],
+        element: <ProjectGuard />,
+        children: [clientRoutes],
       },
+      adminRoutes,
+      commercialRoutes,
     ],
   },
   { path: "*", element: <Navigate to="/" replace /> },

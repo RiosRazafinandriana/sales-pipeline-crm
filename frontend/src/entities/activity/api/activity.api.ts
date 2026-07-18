@@ -23,16 +23,16 @@ type ApiCommerciauxCountResponse = {
 };
 
 export async function getDashboardStats(
-  tenantId: string,
+  projectId: string,
 ): Promise<DashboardStats> {
   const [devisRes, newLeadsRes, commerciauxRes] = await Promise.all([
-    apiClient.get<ApiStatsResponse>("/api/devis", { params: { tenantId } }),
+    apiClient.get<ApiStatsResponse>("/api/devis", { params: { projectId } }),
     apiClient.get<ApiNewLeadsCountResponse>(
       "/api/leadscvqualifier/new/count",
-      { params: { tenantId } },
+      { params: { projectId } },
     ),
     apiClient.get<ApiCommerciauxCountResponse>("/api/utilisateurs/count", {
-      params: { tenantId },
+      params: { projectId },
     }),
   ]);
 

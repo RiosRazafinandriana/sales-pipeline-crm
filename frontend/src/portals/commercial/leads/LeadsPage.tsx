@@ -1,10 +1,10 @@
-import { useTenant } from "@/app/providers/useTenant";
+import { useProject } from "@/app/providers/useProject";
 import { useLeads } from "@/entities/lead/api/lead.queries";
 import styles from "@/portals/client/dashboard/ClientDashboardPage.module.css";
 
 export default function LeadsPage() {
-  const { currentTenant } = useTenant();
-  const { data, isLoading, error } = useLeads(currentTenant?.id);
+  const { currentProject } = useProject();
+  const { data, isLoading, error } = useLeads(currentProject?.id);
 
   if (isLoading) {
     return (

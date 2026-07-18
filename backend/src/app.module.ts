@@ -10,7 +10,7 @@ import { APP_GUARD } from 'node_modules/@nestjs/core';
 import { AuthGuard } from './auth/auth.guard';
 import { AutomationLogsModule } from './automation/automation-logs.module';
 import { QualifiedLeadsModule } from './qualified-leads/qualified-leads.module';
-import { KpiModule } from './kpi/kpi.module';
+import { ProjectsModule } from './projects/projects.module';
 
 @Module({
   imports: [
@@ -21,7 +21,7 @@ import { KpiModule } from './kpi/kpi.module';
     AuthModule,
     AutomationLogsModule,
     QualifiedLeadsModule,
-    KpiModule,
+    ProjectsModule,
   ],
   controllers: [AppController],
   providers: [
