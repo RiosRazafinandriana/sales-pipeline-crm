@@ -71,6 +71,7 @@
   border-radius: 8px;
   color: #c9daf6;
   background: transparent;
+  text-decoration: none;
   cursor: pointer;
   text-align: left;
 }

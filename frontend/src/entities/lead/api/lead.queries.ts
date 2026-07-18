@@ -4,30 +4,30 @@ import type { LeadsFilters } from "../model/lead.types";
 import { getLeadById, getLeads } from "./lead.api";
 
 export function useLeads(
-  tenantId: string | undefined,
+  projectId: string | undefined,
   page: number = 1,
   limit: number = 10,
   filters: LeadsFilters = {},
 ) {
   return useQuery({
-    queryKey: tenantId
-      ? queryKeys.leads.list(tenantId, { page, limit, filters })
+    queryKey: projectId
+      ? queryKeys.leads.list(projectId, { page, limit, filters })
       : ["leads", "disabled"],
-    queryFn: () => getLeads(tenantId as string, page, limit, filters),
-    enabled: Boolean(tenantId),
+    queryFn: () => getLeads(projectId as string, page, limit, filters),
+    enabled: Boolean(projectId),
   });
 }
 
 export function useLead(
-  tenantId: string | undefined,
+  projectId: string | undefined,
   leadId: string | undefined,
 ) {
   return useQuery({
     queryKey:
-      tenantId && leadId
-        ? queryKeys.leads.detail(tenantId, leadId)
+      projectId && leadId
+        ? queryKeys.leads.detail(projectId, leadId)
         : ["lead", "disabled"],
-    queryFn: () => getLeadById(tenantId as string, leadId as string),
-    enabled: Boolean(tenantId) && Boolean(leadId),
+    queryFn: () => getLeadById(projectId as string, leadId as string),
+    enabled: Boolean(projectId) && Boolean(leadId),
   });
 }

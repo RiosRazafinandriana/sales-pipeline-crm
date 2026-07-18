@@ -55,13 +55,13 @@ export function mapToLeadData(raw: RawLeadCv): LeadCv {
 }
 
 export async function getLeads(
-  tenantId: string,
+  projectId: string,
   page: number = 1,
   limit: number = 10,
   filters: LeadsFilters = {},
 ): Promise<GetLeadsResponse> {
   const params: Record<string, string> = {
-    tenantId,
+    projectId,
     page: String(page),
     limit: String(limit),
   };
@@ -89,22 +89,22 @@ export async function getLeads(
   };
 }
 
-export async function getRawLeads(tenantId: string): Promise<RawLeadCv[]> {
+export async function getRawLeads(projectId: string): Promise<RawLeadCv[]> {
   const response = await apiClient.get<{ success: boolean; data: RawLeadCv[] }>(
     "/api/leadscvbrute/",
-    { params: { tenantId } },
+    { params: { projectId } },
   );
 
   return response.data.success ? response.data.data : [];
 }
 
 export async function getLeadById(
-  tenantId: string,
+  projectId: string,
   leadId: string,
 ): Promise<LeadCv> {
   const response = await apiClient.get<{ data: RawLeadCv }>(
     `/api/leadscvqualifier/${leadId}`,
-    { params: { tenantId } },
+    { params: { projectId } },
   );
 
   return mapToLeadData(response.data.data);

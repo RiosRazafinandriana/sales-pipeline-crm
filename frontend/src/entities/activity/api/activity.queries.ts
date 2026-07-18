@@ -2,12 +2,12 @@ import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryKeys";
 import { getDashboardStats } from "./activity.api";
 
-export function useDashboardStats(tenantId: string | undefined) {
+export function useDashboardStats(projectId: string | undefined) {
   return useQuery({
-    queryKey: tenantId
-      ? queryKeys.stats.dashboard(tenantId)
+    queryKey: projectId
+      ? queryKeys.stats.dashboard(projectId)
       : ["dashboard", "stats", "disabled"],
-    queryFn: () => getDashboardStats(tenantId as string),
-    enabled: Boolean(tenantId),
+    queryFn: () => getDashboardStats(projectId as string),
+    enabled: Boolean(projectId),
   });
 }

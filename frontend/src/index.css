@@ -1,3 +1,19 @@
+@font-face {
+  font-family: "Lato";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/lato-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lato";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/lato-latin-700-normal.woff2") format("woff2");
+}
+
 /* index.css */
 *,
 *::before,
@@ -13,8 +29,10 @@ body,
   height: 100%;
   overflow: hidden;
   background: #0f111a;
-  font-family: "Lato", sans-serif;
+  font-family: "Lato", Helvetica, Arial, sans-serif;
   color: #ffffff;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 .loaderOverlay {
   position: absolute;

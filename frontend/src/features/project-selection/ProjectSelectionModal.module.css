@@ -1,0 +1,124 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(4, 7, 14, 0.78);
+  backdrop-filter: blur(8px);
+}
+
+.modal {
+  width: min(100%, 480px);
+  max-height: min(680px, calc(100vh - 48px));
+  overflow-y: auto;
+  padding: 32px;
+  color: #fff;
+  background: #1a1d2c;
+  border: 1px solid #2a2d3e;
+  border-radius: 16px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45);
+}
+
+.iconWrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 18px;
+  color: #5dcaa5;
+  background: rgba(93, 202, 165, 0.12);
+  border: 1px solid rgba(93, 202, 165, 0.24);
+  border-radius: 12px;
+}
+
+.modal h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+  text-align: center;
+}
+
+.description {
+  margin: 0 0 24px;
+  color: #9298ae;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.projectList {
+  display: grid;
+  gap: 10px;
+}
+
+.projectButton {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  padding: 14px;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+  background: #111421;
+  border: 1px solid #2a2d3e;
+  border-radius: 10px;
+  transition:
+    border-color 150ms ease,
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.projectButton:hover,
+.projectButton:focus-visible {
+  background: #171b2a;
+  border-color: #5dcaa5;
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.projectInitial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  color: #063b31;
+  font-size: 14px;
+  font-weight: 700;
+  background: #5dcaa5;
+  border-radius: 9px;
+}
+
+.projectInfo {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.projectInfo strong,
+.projectInfo small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.projectInfo strong {
+  font-size: 14px;
+}
+
+.projectInfo small {
+  color: #777e96;
+  font-size: 12px;
+}
+
+@media (max-width: 540px) {
+  .modal {
+    padding: 24px 18px;
+  }
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useTenant } from "@/app/providers/useTenant";
+import { useProject } from "@/app/providers/useProject";
 import { useLeads } from "@/entities/lead/api/lead.queries";
 import type { LeadCv } from "@/entities/lead/model/lead.types";
 import { getStatusLead } from "@/entities/lead/lib/leadStatus";
@@ -50,7 +50,7 @@ interface AppliedFilters {
 }
 
 export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
-  const { currentTenant } = useTenant();
+  const { currentProject } = useProject();
   const [searchTerm, setSearchTerm] = useState<string>("");
   // const [qualificationFilter, setQualificationFilter] =
   //   useState<string>("Tous");
@@ -70,7 +70,7 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
   const [pageSize, setPageSize] = useState<number>(10);
 
   const { data, isLoading, error } = useLeads(
-    currentTenant?.id,
+    currentProject?.id,
     currentPage,
     pageSize,
     {

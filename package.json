@@ -1,0 +1,25 @@
+{
+  "name": "monetq_flow_crm",
+  "version": "1.0.0",
+  "description": "Ce dépôt est destiné au **pilotage des produits de Monetiq Flow**.",
+  "main": "index.js",
+  "scripts": {
+    "start:frontend": "cd frontend && npm run dev",
+    "start:backend": "cd backend && npm start",
+    "dev": "concurrently \"npm run start:frontend\" \"npm run start:backend\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/XR-Technologie/Monetq_flow_CRM.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/XR-Technologie/Monetq_flow_CRM/issues"
+  },
+  "homepage": "https://github.com/XR-Technologie/Monetq_flow_CRM#readme",
+  "devDependencies": {
+    "concurrently": "^10.0.3"
+  }
+}

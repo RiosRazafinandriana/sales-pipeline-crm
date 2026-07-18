@@ -7,7 +7,7 @@ import {
   Maximize2,
   X,
 } from "lucide-react";
-import { useTenant } from "@/app/providers/useTenant";
+import { useProject } from "@/app/providers/useProject";
 import { useAutomationLogs } from "@/entities/automation/api/automation.queries";
 import type {
   AutomationSeries,
@@ -283,7 +283,7 @@ function Chart({ labels, series, large = false }: ChartProps) {
 }
 
 export default function ActivityChart() {
-  const { currentTenant } = useTenant();
+  const { currentProject } = useProject();
   const [range, setRange] = useState<RangeValue>("7_days");
   const [selectedScenarios, setSelectedScenarios] = useState<Set<string> | null>(
     null,
@@ -296,7 +296,7 @@ export default function ActivityChart() {
     data: automationData,
     isLoading,
     error,
-  } = useAutomationLogs(currentTenant?.id, range);
+  } = useAutomationLogs(currentProject?.id, range);
 
   useEffect(() => {
     if (!openMenu) return;

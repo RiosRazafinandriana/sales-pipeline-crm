@@ -3,7 +3,7 @@ import { AuthContext } from "./AuthContext";
 
 /**
  * Hook pour accéder aux informations d'authentification et de session
- * @returns {Object} Objet contenant session, user, loading, isAuthenticated, error
+ * @returns La session utilisateur gérée par le backend.
  */
 export const useAuth = () => {
   const context = useContext(AuthContext);

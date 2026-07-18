@@ -1,27 +1,20 @@
 import { createContext } from "react";
-import type { Session } from "@supabase/supabase-js";
+import type { LoginCredentials } from "../api/auth.api";
 
 export interface UserSession {
-  userId: string;
+  id: string;
   email: string;
   role: string;
-  provider: string;
-  isVerified: boolean;
-  metadata: Record<string, unknown>;
+  isActive: boolean;
 }
 
 export interface AuthContextType {
-  session: Session | null;
   user: UserSession | null;
   loading: boolean;
   isAuthenticated: boolean;
   error: string | null;
+  login: (credentials: LoginCredentials) => Promise<UserSession>;
+  logout: () => Promise<void>;
 }
 
-export const AuthContext = createContext<AuthContextType>({
-  session: null,
-  user: null,
-  loading: true,
-  isAuthenticated: false,
-  error: null,
-});
+export const AuthContext = createContext<AuthContextType | null>(null);

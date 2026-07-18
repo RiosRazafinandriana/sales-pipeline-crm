@@ -1,2 +1,9 @@
 .env
+
+
+
+.visual-qa/
+frontend/.visual-qa/
+
+# Ignorer les modules et packages
 node_modules/
