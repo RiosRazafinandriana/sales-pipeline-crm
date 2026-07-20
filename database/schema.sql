@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacté, devis_envoyé, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacte, devis_envoye, acquis, perdu
 	"scoring" INTEGER,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
 	"custom_fields_value" JSONB,
@@ -76,7 +76,7 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"amount_ttc" NUMERIC,
 	"amount_ht" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
-	"devis_status" TEXT DEFAULT 'a_envoyer', -- valeurs : a_envoyer, envoyé, signé, refusé, payé
+	"devis_status" TEXT DEFAULT 'a_envoyer', -- valeurs : a_envoyer, envoye, signe, refuse, paye, a_relancer
 	"sent_at" TIMESTAMPTZ,
 	"signed_at" TIMESTAMPTZ,
 	"stripe_payment_link" TEXT,
