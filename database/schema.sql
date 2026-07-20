@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
+	"lead_status" TEXT DEFAULT 'nouveau',
 	"scoring" INTEGER,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
 	"custom_fields_value" JSONB,
