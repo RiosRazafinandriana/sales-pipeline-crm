@@ -95,7 +95,7 @@ export class DevisRepository {
   // `devis` n'a pas de project_id : on filtre via la jointure qualified_leads.
   async getPipelineRawForProject(
     projectId: string,
-  ): Promise<{ qualification_lead: string | null }[]> {
+  ): Promise<{ qualification_lead: string | null; devis_status: string | null }[]> {
     const { data, error } = await this.supabase
       .from('devis')
       .select(
@@ -114,12 +114,16 @@ export class DevisRepository {
       throw new Error(`[Repo] Erreur pipeline devis : ${error.message}`);
     }
 
-    // On ne remonte que la qualification, l'agrégation se fait au service.
+    // On remonte la qualification et le statut du devis, l'agrégation se fait
+    // au service.
     return (data ?? []).map((row) => {
       const lead = Array.isArray(row.qualified_leads)
         ? row.qualified_leads[0]
         : row.qualified_leads;
-      return { qualification_lead: lead?.qualification_lead ?? null };
+      return {
+        qualification_lead: lead?.qualification_lead ?? null,
+        devis_status: row.devis_status ?? null,
+      };
     });
   }
 

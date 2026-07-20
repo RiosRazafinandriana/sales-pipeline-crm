@@ -15,15 +15,22 @@ export class DevisService {
   }
 
   // Pipeline des devis (donut "par statut") : total des devis non refusés du
-  // projet + répartition par qualification du lead (chaud / tiede / froid).
-  // Le segment "à relancer" est ignoré pour le moment.
+  // projet + répartition par qualification du lead (chaud / tiede / froid),
+  // plus le segment "à relancer".
+  // Les segments sont exclusifs : un devis au statut `a_relancer` est compté
+  // dans `aRelancer` et n'est pas re-compté dans sa qualification.
   async getPipeline(projectId: string) {
     const rows =
       await this.devisRepository.getPipelineRawForProject(projectId);
 
-    const parQualification = { chaud: 0, tiede: 0, froid: 0 };
+    const parQualification = { chaud: 0, tiede: 0, froid: 0, aRelancer: 0 };
 
     for (const row of rows) {
+      if (row.devis_status === 'a_relancer') {
+        parQualification.aRelancer += 1;
+        continue;
+      }
+
       const qualification = row.qualification_lead;
       if (qualification && qualification in parQualification) {
         parQualification[qualification as keyof typeof parQualification] += 1;
