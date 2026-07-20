@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau',
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacté, devis_envoyé, acquis, perdu
 	"scoring" INTEGER,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
 	"custom_fields_value" JSONB,
@@ -71,12 +71,12 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 
 CREATE TABLE IF NOT EXISTS "devis" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"qualified_lead_id" UUID NOT NULL UNIQUE REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
+	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
 	"devis_number" TEXT UNIQUE,
 	"amount_ttc" NUMERIC,
 	"amount_ht" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
-	"devis_status" TEXT DEFAULT 'a_envoyer',
+	"devis_status" TEXT DEFAULT 'a_envoyer', -- valeurs : a_envoyer, envoyé, signé, refusé, payé
 	"sent_at" TIMESTAMPTZ,
 	"signed_at" TIMESTAMPTZ,
 	"stripe_payment_link" TEXT,
@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS "relances" (
 );
 
 -- TODO:
--- ajouter des index
+-- ne pas oublier les index pour la performance
 
 -- v3 : newsletters
 
@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS "relances" (
 -- INDEX
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
+CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
 
 -- =============================================================================
 -- FONCTIONS
