@@ -32,12 +32,13 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: conic-gradient(
-    #ff343f 0deg 129.4deg,
-    #ff9f0a 129.4deg 226.5deg,
-    #2f67ff 226.5deg 311.4deg,
-    #ffd21c 311.4deg 360deg
-  );
+}
+
+.state {
+  margin: 24px 0 0;
+  color: #a8ccff;
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .donutCenter {
@@ -116,12 +117,12 @@
   background: #ff9f0a;
 }
 
-.yellow {
-  background: #ffd21c;
-}
-
 .red {
   background: #ff343f;
+}
+
+.yellow {
+  background: #ffd21c;
 }
 
 @media (max-width: 640px) {
