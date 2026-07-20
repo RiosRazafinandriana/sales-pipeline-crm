@@ -19,22 +19,59 @@
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  background: #020713;
+}
+
+.flowBackground::before {
+  position: absolute;
+  inset: -5%;
+  content: "";
   background-image:
-    linear-gradient(100deg, rgba(3, 8, 20, 0.14), rgba(3, 8, 20, 0.42)),
-    url("/login-background-waves.png");
+    linear-gradient(100deg, rgba(2, 7, 19, 0.18), rgba(2, 7, 19, 0.42)),
+    url("/login-wave-background.png");
   background-repeat: no-repeat;
   background-position: center;
   background-size: cover;
+  opacity: 0.82;
+  transform: scale(1.04);
+  transform-origin: 52% 55%;
+  will-change: transform;
+  animation: flowCanvasDrift 24s ease-in-out infinite alternate;
 }
 
 .flowBackground::after {
   position: absolute;
-  inset: -14%;
+  inset: 0;
   content: "";
   background:
-    radial-gradient(circle at 24% 72%, rgba(0, 174, 239, 0.13), transparent 29%),
-    radial-gradient(circle at 76% 24%, rgba(43, 213, 187, 0.1), transparent 25%);
-  animation: flowAtmosphere 18s ease-in-out infinite alternate;
+    linear-gradient(90deg, rgba(2, 7, 19, 0.03) 0%, rgba(2, 7, 19, 0.11) 42%, rgba(2, 7, 19, 0.46) 100%),
+    radial-gradient(circle at 28% 72%, rgba(0, 174, 239, 0.14), transparent 32%),
+    radial-gradient(circle at 76% 22%, rgba(43, 213, 187, 0.1), transparent 27%);
+}
+
+.flowGrid {
+  position: absolute;
+  inset: -12%;
+  display: block;
+  background-image:
+    linear-gradient(rgba(95, 199, 238, 0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(95, 199, 238, 0.18) 1px, transparent 1px);
+  background-size: 72px 72px;
+  opacity: 0.13;
+  mask-image: radial-gradient(ellipse 63% 72% at 28% 68%, #000 12%, transparent 76%);
+  transform: perspective(700px) rotateX(58deg) translate3d(-2%, 22%, 0) scale(1.2);
+  transform-origin: bottom left;
+  will-change: background-position;
+  animation: flowGridMove 28s linear infinite;
+}
+
+.flowVignette {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background:
+    linear-gradient(180deg, rgba(2, 7, 19, 0.2), transparent 23%, transparent 72%, rgba(2, 7, 19, 0.36)),
+    radial-gradient(ellipse 44% 58% at 77% 52%, rgba(2, 7, 19, 0.3), transparent 80%);
 }
 
 .flowGlow {
@@ -62,96 +99,94 @@
   animation: flowGlowSecondary 20s ease-in-out infinite alternate;
 }
 
-.flowLines {
+.flowNetwork {
   position: absolute;
-  inset: -4%;
-  width: 108%;
-  height: 108%;
+  inset: -3%;
+  width: 106%;
+  height: 106%;
   overflow: visible;
-  filter: drop-shadow(0 0 9px rgba(32, 214, 208, 0.18));
+  filter: drop-shadow(0 0 8px rgba(32, 214, 208, 0.2));
 }
 
-.flowLine {
+.flowRail {
   fill: none;
   stroke-linecap: round;
-  stroke-dasharray: 8 22 70 18;
+  stroke-dasharray: 7 19 62 17;
   vector-effect: non-scaling-stroke;
-  animation: flowCurrent 16s linear infinite;
+  animation: flowCurrent 15s linear infinite;
 }
 
-.flowLinePrimary {
-  stroke: rgba(22, 190, 239, 0.42);
-  stroke-width: 2.1;
+.flowRailCore {
+  stroke: url("#flow-cyan");
+  stroke-width: 2.2;
 }
 
-.flowLineSecondary {
-  stroke: rgba(47, 219, 187, 0.3);
+.flowRailSecondary {
+  stroke: url("#flow-gold");
+  stroke-width: 1.25;
+  stroke-dasharray: 3 31 48 22;
+  animation-duration: 19s;
+  animation-direction: reverse;
+}
+
+.flowRailSoft {
+  stroke: rgba(45, 184, 239, 0.34);
   stroke-width: 1.35;
-  stroke-dasharray: 4 28 42 21;
-  animation-duration: 20s;
-  animation-direction: reverse;
+  stroke-dasharray: 5 36 88 26;
+  animation-duration: 23s;
 }
 
-.flowLineSoft {
-  stroke: rgba(62, 134, 229, 0.22);
-  stroke-width: 1.4;
-  stroke-dasharray: 5 35 90 28;
-  animation-duration: 24s;
-}
-
-.flowLineFine {
-  stroke: rgba(135, 245, 223, 0.19);
-  stroke-width: 0.9;
-  stroke-dasharray: 2 24 35 31;
-  animation-duration: 13s;
-  animation-direction: reverse;
-}
-
-.flowParticle {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #71f1dc;
-  box-shadow:
-    0 0 8px #20d6d0,
-    0 0 22px rgba(32, 214, 208, 0.72);
-  opacity: 0;
-  animation: flowParticle 10s ease-in-out infinite;
-}
-
-.flowParticleOne {
-  top: 69%;
-  left: 9%;
-}
-
-.flowParticleTwo {
-  top: 78%;
-  left: 37%;
-  width: 4px;
-  height: 4px;
-  animation-delay: -3.5s;
-  animation-duration: 13s;
-}
-
-.flowParticleThree {
-  top: 38%;
-  left: 68%;
-  background: #38bff5;
-  box-shadow:
-    0 0 8px #08a8f4,
-    0 0 20px rgba(8, 168, 244, 0.7);
-  animation-delay: -6s;
+.flowRailFine {
+  stroke: rgba(126, 242, 222, 0.26);
+  stroke-width: 0.85;
+  stroke-dasharray: 2 26 34 29;
   animation-duration: 12s;
+  animation-direction: reverse;
 }
 
-.flowParticleFour {
-  top: 24%;
-  left: 82%;
-  width: 3px;
-  height: 3px;
-  animation-delay: -8s;
-  animation-duration: 15s;
+.flowNode {
+  color: #20d6d0;
+}
+
+.flowNodeHalo {
+  fill: url("#flow-node");
+  opacity: 0.24;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: flowNodePulse 4.6s ease-out infinite;
+}
+
+.flowNodeRing {
+  fill: rgba(2, 7, 19, 0.76);
+  stroke: currentcolor;
+  stroke-width: 1.25;
+  opacity: 0.68;
+}
+
+.flowNodeCore {
+  fill: #cafff6;
+  filter: drop-shadow(0 0 5px currentcolor);
+}
+
+.flowNodeDelayed .flowNodeHalo {
+  animation-delay: -2.2s;
+}
+
+.flowNodeGold {
+  color: #ffd36b;
+}
+
+.flowNodeGold .flowNodeHalo {
+  animation-delay: -1.1s;
+}
+
+.valuePacket {
+  fill: #a9fff0;
+  opacity: 0.95;
+}
+
+.valuePacketGold {
+  fill: #ffd36b;
 }
 
 .marketing,
@@ -511,13 +546,19 @@
   }
 }
 
-@keyframes flowAtmosphere {
+@keyframes flowCanvasDrift {
   0% {
-    transform: translate3d(-2%, -1%, 0) scale(1);
+    transform: translate3d(-0.8%, 0.3%, 0) scale(1.04);
   }
 
   100% {
-    transform: translate3d(3%, 2%, 0) scale(1.08);
+    transform: translate3d(1.2%, -0.8%, 0) scale(1.085);
+  }
+}
+
+@keyframes flowGridMove {
+  to {
+    background-position: 72px 72px;
   }
 }
 
@@ -541,36 +582,33 @@
   }
 }
 
-@keyframes flowParticle {
-  0%,
+@keyframes flowNodePulse {
+  0% {
+    opacity: 0.42;
+    transform: scale(0.56);
+  }
+
+  68% {
+    opacity: 0;
+    transform: scale(1.22);
+  }
+
   100% {
     opacity: 0;
-    transform: translate3d(-45px, 32px, 0) scale(0.5);
-  }
-
-  18% {
-    opacity: 0.85;
-  }
-
-  74% {
-    opacity: 0.48;
-  }
-
-  86% {
-    opacity: 0;
-    transform: translate3d(220px, -110px, 0) scale(1.2);
+    transform: scale(1.22);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flowBackground::after,
+  .flowBackground::before,
+  .flowGrid,
   .flowGlow,
-  .flowLine,
-  .flowParticle {
+  .flowRail,
+  .flowNodeHalo {
     animation: none;
   }
 
-  .flowParticle {
+  .valuePackets {
     display: none;
   }
 
@@ -662,9 +700,15 @@
     filter: blur(60px);
   }
 
-  .flowLines {
+  .flowNetwork {
     inset: -2% -40%;
     width: 180%;
+  }
+
+  .flowRailSecondary,
+  .flowRailFine,
+  .flowNodeGold {
+    display: none;
   }
 
   .marketing {

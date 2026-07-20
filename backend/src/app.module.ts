@@ -11,6 +11,7 @@ import { AuthGuard } from './auth/auth.guard';
 import { AutomationLogsModule } from './automation/automation-logs.module';
 import { QualifiedLeadsModule } from './qualified-leads/qualified-leads.module';
 import { ProjectsModule } from './projects/projects.module';
+import { KpiModule } from './kpi/kpi.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { ProjectsModule } from './projects/projects.module';
     AutomationLogsModule,
     QualifiedLeadsModule,
     ProjectsModule,
+    KpiModule,
   ],
   controllers: [AppController],
   providers: [

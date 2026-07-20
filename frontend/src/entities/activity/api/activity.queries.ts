@@ -7,7 +7,13 @@ export function useDashboardStats(projectId: string | undefined) {
     queryKey: projectId
       ? queryKeys.stats.dashboard(projectId)
       : ["dashboard", "stats", "disabled"],
-    queryFn: () => getDashboardStats(projectId as string),
+    queryFn: () => {
+      if (!projectId) {
+        throw new Error("Le projet est requis pour charger les KPI");
+      }
+
+      return getDashboardStats(projectId);
+    },
     enabled: Boolean(projectId),
   });
 }
