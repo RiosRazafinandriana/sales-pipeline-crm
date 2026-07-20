@@ -93,6 +93,36 @@ CREATE TABLE IF NOT EXISTS "relances" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS "make_automations" (
+    -- Identifiants
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    scenario_id VARCHAR(255) UNIQUE NOT NULL, -- L'ID du scénario sur Make (ex: 123456)
+    
+    -- Informations de base
+    name VARCHAR(255) NOT NULL,              
+    description TEXT,                       
+    folder_name VARCHAR(255),               
+    project_id UUID REFERENCES "projects"("id") ON DELETE CASCADE,
+    -- État et Configuration
+    is_active BOOLEAN DEFAULT true,          
+    webhook_url TEXT,                        
+    
+  
+    last_run_at TIMESTAMPTZ,               
+    last_status VARCHAR(50),                 
+    error_message TEXT,                     
+	
+    
+    -- Horodatage Supabase
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
+);
+
+
+-- Index pour accélérer les recherches par ID Make ou statut
+CREATE INDEX idx_make_automations_scenario_id ON public.make_automations(scenario_id);
+CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
+
 -- TODO:
 -- ne pas oublier les index pour la performance
 
