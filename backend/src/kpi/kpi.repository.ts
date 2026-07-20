@@ -45,7 +45,8 @@ export class KpiRepository {
   }
 
   // Dates de création des leads qualifiés du projet depuis une date limite
-  // (12 mois glissants). Sert au comptage 72h et au bucketing mensuel.
+  // (12 mois glissants). Sert au bucketing mensuel et au comptage des
+  // nouveaux leads du mois courant.
   async getQualifiedLeadsCreatedAt(
     projectId: string,
     sinceIso: string,

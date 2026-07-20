@@ -8,8 +8,6 @@ import {
 
 // Statut de devis exclu du CA potentiel.
 const REFUSED_STATUS = 'refuse';
-// Un lead est "nouveau" s'il a été créé il y a moins de 72h.
-const NEW_LEAD_WINDOW_MS = 72 * 60 * 60 * 1000;
 
 @Injectable()
 export class KpiService {
@@ -113,17 +111,9 @@ export class KpiService {
     leadsRows: { created_at: string | null }[],
     clesMois: string[],
   ): KpiDashboardDto['newLead'] {
-    const seuilNouveau = Date.now() - NEW_LEAD_WINDOW_MS;
-    let total = 0;
-
     const structureLeads = this.initBuckets(clesMois);
 
     for (const lead of leadsRows) {
-      if (!lead.created_at) continue;
-      const createdAt = new Date(lead.created_at);
-
-      if (createdAt.getTime() >= seuilNouveau) total += 1;
-
       const cleMois = this.monthKey(lead.created_at);
       if (cleMois && structureLeads[cleMois] !== undefined) {
         structureLeads[cleMois] += 1;
@@ -131,6 +121,8 @@ export class KpiService {
     }
 
     const leadsCalc = calculateChartAndEvolution(structureLeads, clesMois);
+    // "Nouveaux leads du mois actuel" = dernier bucket des 12 mois glissants.
+    const total = leadsCalc.chartPoints[leadsCalc.chartPoints.length - 1] ?? 0;
 
     return {
       total,

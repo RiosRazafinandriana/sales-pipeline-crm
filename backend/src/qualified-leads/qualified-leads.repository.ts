@@ -54,6 +54,7 @@ export class QualifiedLeadsRepository{
                 email,
                 scoring,
                 qualification_lead,
+                lead_status,
                 source,
                 devis (
                 id,

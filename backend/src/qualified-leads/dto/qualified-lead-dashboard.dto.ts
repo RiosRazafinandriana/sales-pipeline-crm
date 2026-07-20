@@ -3,6 +3,7 @@ export class QualifiedLeadDashboardDto {
   email: string;
   scoring: number;
   qualification_lead: string;
+  lead_status: string;
   source: string;
   devis_id: string | null;
   montant_ttc: number | null;
@@ -13,6 +14,7 @@ export class QualifiedLeadDashboardDto {
     this.email = entity.email;
     this.scoring = entity.scoring;
     this.qualification_lead = entity.qualification_lead;
+    this.lead_status = entity.lead_status;
     this.source = entity.source;
 
     // devis peut être un objet (relation 1-1) ou un tableau selon Supabase
