@@ -108,7 +108,7 @@ export class DevisRepository {
         `,
       )
       .eq('qualified_leads.project_id', projectId)
-      .neq('devis_status', 'refuse');
+      .neq('devis_status', 'refusé');
 
     if (error) {
       throw new Error(`[Repo] Erreur pipeline devis : ${error.message}`);
