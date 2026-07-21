@@ -138,26 +138,18 @@ CREATE TABLE IF NOT EXISTS automation_logs (
   updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
--- Indexes utiles
-CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
-CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
-
--- Note : l'enregistrement des logs reste inchangé : utilisez toujours `imt_id` en conflit pour l'upsert.
-
--- Index pour accélérer les recherches par ID Make ou statut
-CREATE INDEX idx_make_automations_scenario_id ON public.make_automations(scenario_id);
-CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
-
--- TODO:
--- ne pas oublier les index pour la performance
-
--- v3 : newsletters
-
 -- =============================================================================
 -- INDEX
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
+
+
+-- Index pour accélérer les recherches par ID Make ou statut
+CREATE INDEX idx_make_automations_scenario_id ON public.make_automations(scenario_id);
+CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
+CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
+CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
 
 -- =============================================================================
 -- FONCTIONS
@@ -168,3 +160,12 @@ CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_l
 -- =============================================================================
 -- POLITIQUES RLS
 -- =============================================================================
+
+
+
+-- =============================================================================
+-- NOTES
+-- =============================================================================
+-- ne pas oublier les index pour la performance
+-- v3 : ajout gestion des newsletters
+-- l'enregistrement des logs automatisations reste inchangé : utilisez toujours `imt_id` en conflit pour l'upsert.
