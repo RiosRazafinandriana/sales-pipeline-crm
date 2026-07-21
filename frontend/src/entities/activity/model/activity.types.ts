@@ -10,6 +10,7 @@ export type ApiStats = {
   devisEnvoyes: StatMetric;
   devisAcceptes: StatMetric;
   tauxEngagement: StatMetric;
+  devisRefuses: StatMetric;
 };
 
 export type DashboardStats = {

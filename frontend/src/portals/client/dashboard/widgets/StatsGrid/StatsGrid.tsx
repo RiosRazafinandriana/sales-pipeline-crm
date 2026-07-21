@@ -65,7 +65,7 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
       change: `+${stats.devisAcceptes.evolutionPercentage} %`,
       icon: FileX,
       tone: "rose",
-      points: stats.devisAcceptes.chartPoints,
+      points: stats.devisRefuses.chartPoints,
     },
     {
       title: "Agents commerciaux en place",
