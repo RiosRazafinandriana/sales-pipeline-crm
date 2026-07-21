@@ -48,16 +48,38 @@
   font-weight: 500;
 }
 
+/* Remplacez les anciennes classes .donut et .donutCenter par ceci : */
+
+.donutContainer {
+  position: relative;
+  width: 146px;
+  height: 146px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.donutSvg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
 .donutCenter {
-  width: 76px;
-  aspect-ratio: 1;
+  position: absolute;
+  width: 78px;
+  height: 78px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-direction: column;
   border-radius: 50%;
   background: #07182c;
-  box-shadow: 0 0 0 1px rgba(14, 38, 66, 0.8);
+  box-shadow:
+    0 0 0 1px rgba(14, 38, 66, 0.8),
+    0 4px 12px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
 }
 
 .donutCenter strong {
@@ -68,7 +90,7 @@
 }
 
 .donutCenter span {
-  margin-top: 5px;
+  margin-top: 4px;
   color: #a8ccff;
   font-size: 10px;
   font-weight: 500;
@@ -129,7 +151,7 @@
 }
 
 .yellow {
-  background: #ffd21c;
+  background: #a0087f;
 }
 
 @media (max-width: 640px) {

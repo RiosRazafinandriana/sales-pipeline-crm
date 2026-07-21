@@ -18,12 +18,17 @@ function buildItems(data: PipelineData): PipelineItem[] {
 
   return [
     { label: "Chaud", value: chaud, color: "#ff343f", className: styles.red },
-    { label: "Tiede", value: tiede, color: "#ff9f0a", className: styles.orange },
+    {
+      label: "Tiède",
+      value: tiede,
+      color: "#ff9f0a",
+      className: styles.orange,
+    },
     { label: "Froid", value: froid, color: "#2f67ff", className: styles.blue },
     {
-      label: "A relancer",
+      label: "À relancer",
       value: aRelancer,
-      color: "#ffd21c",
+      color: "#a0087f",
       className: styles.yellow,
     },
   ];
@@ -37,20 +42,33 @@ function formatPercentage(value: number, total: number): string {
   })}%`;
 }
 
-function buildDonutBackground(items: PipelineItem[], total: number): string {
-  if (total <= 0) {
-    return EMPTY_DONUT_COLOR;
-  }
+// Calcul mathématique des arcs SVG
+type SvgSegment = PipelineItem & {
+  strokeDasharray: string;
+  strokeDashoffset: number;
+};
 
-  let cursor = 0;
-  const stops = items.map((item) => {
-    const start = (cursor / total) * 360;
-    cursor += item.value;
-    const end = (cursor / total) * 360;
-    return `${item.color} ${start}deg ${end}deg`;
+function buildSvgSegments(
+  items: PipelineItem[],
+  total: number,
+  circumference: number,
+): SvgSegment[] {
+  if (total <= 0) return [];
+
+  let accumulatedValue = 0;
+
+  return items.map((item) => {
+    const strokeLength = (item.value / total) * circumference;
+    // On décale chaque segment selon la somme des segments précédents
+    const strokeDashoffset = -((accumulatedValue / total) * circumference);
+    accumulatedValue += item.value;
+
+    return {
+      ...item,
+      strokeDasharray: `${strokeLength} ${circumference - strokeLength}`,
+      strokeDashoffset,
+    };
   });
-
-  return `conic-gradient(${stops.join(", ")})`;
 }
 
 export default function PipelineChart() {
@@ -59,9 +77,15 @@ export default function PipelineChart() {
 
   const items = useMemo(() => (data ? buildItems(data) : []), [data]);
   const total = data?.total ?? 0;
-  const donutBackground = useMemo(
-    () => buildDonutBackground(items, total),
-    [items, total],
+
+  // Paramètres SVG
+  const radius = 56;
+  const strokeWidth = 24;
+  const circumference = 2 * Math.PI * radius;
+
+  const svgSegments = useMemo(
+    () => buildSvgSegments(items, total, circumference),
+    [items, total, circumference],
   );
 
   return (
@@ -74,11 +98,49 @@ export default function PipelineChart() {
         <p className={styles.state}>Impossible de charger le pipeline devis.</p>
       ) : (
         <div className={styles.content}>
-          <div
-            className={styles.donut}
-            style={{ background: donutBackground }}
-            aria-label={`${total} devis`}
-          >
+          {/* Donut Vectoriel Haute Définition */}
+          <div className={styles.donutContainer}>
+            <svg
+              className={styles.donutSvg}
+              viewBox="0 0 160 160"
+              aria-label={`${total} devis`}
+            >
+              <g transform="rotate(-90 80 80)">
+                {/* Cercle d'arrière-plan si vide ou sous-jacent */}
+                <circle
+                  cx="80"
+                  cy="80"
+                  r={radius}
+                  fill="none"
+                  stroke={
+                    total <= 0 ? EMPTY_DONUT_COLOR : "rgba(255, 255, 255, 0.03)"
+                  }
+                  strokeWidth={strokeWidth}
+                />
+
+                {/* Arcs de cercle SVG */}
+                {total > 0 &&
+                  svgSegments.map((segment) => (
+                    <circle
+                      key={segment.label}
+                      cx="80"
+                      cy="80"
+                      r={radius}
+                      fill="none"
+                      stroke={segment.color}
+                      strokeWidth={strokeWidth}
+                      strokeDasharray={segment.strokeDasharray}
+                      strokeDashoffset={segment.strokeDashoffset}
+                      style={{
+                        transition:
+                          "stroke-dasharray 0.5s ease, stroke-dashoffset 0.5s ease",
+                      }}
+                    />
+                  ))}
+              </g>
+            </svg>
+
+            {/* Texte Central */}
             <div className={styles.donutCenter}>
               <strong>{total}</strong>
               <span>Devis</span>
