@@ -1,42 +1,17 @@
-import { AlertCircle, Settings } from "lucide-react";
+import { AlertCircle, CheckCircle2, Settings } from "lucide-react";
 import { useMemo } from "react";
 import { useProject } from "@/app/providers/useProject";
 import { useAutomationSummary } from "@/entities/automation/api/automation.queries";
 import styles from "./SummaryPanel.module.css";
 
-const DEFAULT_CHANGE = "+ 0 %";
-
 type SummaryCard = {
   label: string;
   value: string;
-  change: string;
+  statusText: string;
   icon: typeof Settings;
   tone: string;
-  danger?: boolean;
+  isErrorCard?: boolean;
 };
-
-function buildAutomationCards(
-  totalExecutions: number,
-  failedExecutions: number,
-): SummaryCard[] {
-  return [
-    {
-      label: "Automatisations executees",
-      value: totalExecutions.toLocaleString("fr-FR"),
-      change: DEFAULT_CHANGE,
-      icon: Settings,
-      tone: styles.indigo,
-    },
-    {
-      label: "Erreurs automation",
-      value: failedExecutions.toLocaleString("fr-FR"),
-      change: DEFAULT_CHANGE,
-      icon: AlertCircle,
-      tone: styles.red,
-      danger: true,
-    },
-  ];
-}
 
 export default function SummaryPanel() {
   const { currentProject } = useProject();
@@ -45,12 +20,9 @@ export default function SummaryPanel() {
     "7_days",
   );
 
-  const automationSummary = useMemo(() => {
+  const summary = useMemo(() => {
     if (!data || data.length === 0) {
-      return {
-        totalExecutions: 0,
-        failedExecutions: 0,
-      };
+      return { totalExecutions: 0, failedExecutions: 0 };
     }
 
     return data.reduce(
@@ -62,14 +34,25 @@ export default function SummaryPanel() {
     );
   }, [data]);
 
-  const cards = useMemo(() => {
-    const automationCards = buildAutomationCards(
-      automationSummary.totalExecutions,
-      automationSummary.failedExecutions,
-    );
-
-    return [...automationCards];
-  }, [automationSummary]);
+  const cards: SummaryCard[] = useMemo(() => {
+    return [
+      {
+        label: "Automatisations exécutées",
+        value: summary.totalExecutions.toLocaleString("fr-FR"),
+        statusText: "Actif",
+        icon: Settings,
+        tone: styles.indigo,
+      },
+      {
+        label: "Erreurs d'automatisation",
+        value: summary.failedExecutions.toLocaleString("fr-FR"),
+        statusText: summary.failedExecutions === 0 ? "Aucune" : "Attention",
+        icon: AlertCircle,
+        tone: styles.red,
+        isErrorCard: true,
+      },
+    ];
+  }, [summary]);
 
   return (
     <aside className={styles.panel}>
@@ -78,18 +61,33 @@ export default function SummaryPanel() {
 
         return (
           <div className={styles.item} key={item.label}>
-            <span className={`${styles.icon} ${item.tone}`}>
-              <Icon size={18} strokeWidth={2.5} />
-            </span>
+            <div className={styles.itemHeader}>
+              <div className={styles.headerLeft}>
+                <span className={`${styles.icon} ${item.tone}`}>
+                  <Icon size={15} strokeWidth={2} />
+                </span>
+                <span className={styles.label}>{item.label}</span>
+              </div>
 
-            <div className={styles.copy}>
-              <strong>{isLoading ? "..." : item.value}</strong>
-              <p>{item.label}</p>
+              {/* Badge de statut plus pertinent qu'un "0%" inutile */}
+              <span
+                className={`${styles.badge} ${
+                  item.isErrorCard
+                    ? summary.failedExecutions === 0
+                      ? styles.badgeSuccess
+                      : styles.badgeDanger
+                    : styles.badgeNeutral
+                }`}
+              >
+                {item.isErrorCard && summary.failedExecutions === 0 && (
+                  <CheckCircle2 size={10} />
+                )}
+                {item.statusText}
+              </span>
             </div>
 
-            <span className={item.danger ? styles.changeDanger : styles.change}>
-              ↑ {item.change}
-            </span>
+            {/* Gros chiffre d'impact en bas */}
+            <div className={styles.value}>{isLoading ? "..." : item.value}</div>
           </div>
         );
       })}

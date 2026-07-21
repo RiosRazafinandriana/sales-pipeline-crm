@@ -22,15 +22,14 @@ const RANGE_OPTIONS: { value: RangeValue; label: string }[] = [
 ];
 
 const PALETTE = [
-  "#3474ff",
-  "#19c2d6",
-  "#ffa51a",
-  "#2acc68",
-  "#ff5363",
-  "#a78bfa",
-  "#f472b6",
+  "#3b82f6",
+  "#06b6d4",
+  "#f59e0b",
+  "#10b981",
+  "#ef4444",
+  "#8b5cf6",
+  "#ec4899",
   "#38bdf8",
-  "#facc15",
 ];
 
 type ColoredSeries = AutomationSeries & { color: string };
@@ -41,10 +40,10 @@ type OpenMenu = { surface: ControlSurface; menu: MenuName } | null;
 const chartLayout = {
   width: 620,
   height: 300,
-  left: 44,
-  right: 20,
-  top: 40,
-  bottom: 48,
+  left: 36,
+  right: 16,
+  top: 24,
+  bottom: 40,
 };
 
 function formatDateLabel(isoDate: string) {
@@ -57,10 +56,7 @@ function formatDateLabel(isoDate: string) {
 }
 
 function getNiceMax(rawMax: number): number {
-  if (rawMax <= 0) {
-    return 5;
-  }
-
+  if (rawMax <= 0) return 5;
   const magnitude = Math.pow(10, Math.floor(Math.log10(rawMax)));
   const residual = rawMax / magnitude;
 
@@ -98,6 +94,18 @@ function getPath(values: number[], labelsCount: number, maxValue: number) {
       return `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
     })
     .join(" ");
+}
+
+function getAreaPath(values: number[], labelsCount: number, maxValue: number) {
+  if (values.length === 0) return "";
+
+  const path = getPath(values, labelsCount, maxValue);
+  const lastIndex = values.length - 1;
+  const firstPoint = getPoint(0, 0, labelsCount, maxValue);
+  const lastPoint = getPoint(0, lastIndex, labelsCount, maxValue);
+  const bottomY = chartLayout.height - chartLayout.bottom;
+
+  return `${path} L ${lastPoint.x.toFixed(1)} ${bottomY} L ${firstPoint.x.toFixed(1)} ${bottomY} Z`;
 }
 
 type ChartProps = {
@@ -140,11 +148,28 @@ function Chart({ labels, series, large = false }: ChartProps) {
         role="img"
         aria-label="Courbe du nombre d'exécutions par automatisation"
       >
+        <defs>
+          {series.map((item, idx) => (
+            <linearGradient
+              key={`grad-${idx}`}
+              id={`area-grad-${idx}`}
+              x1="0"
+              y1="0"
+              x2="0"
+              y2="1"
+            >
+              <stop offset="0%" stopColor={item.color} stopOpacity="0.25" />
+              <stop offset="100%" stopColor={item.color} stopOpacity="0.0" />
+            </linearGradient>
+          ))}
+        </defs>
+
+        {/* Lignes de grille horizondales */}
         {ticks.map((tick, index) => {
           const y = getPoint(tick, 0, labels.length, maxValue).y;
           return (
             <g key={`${tick}-${index}`}>
-              <text x="18" y={y + 4}>
+              <text x="12" y={y + 3}>
                 {tick}
               </text>
               <line
@@ -157,6 +182,7 @@ function Chart({ labels, series, large = false }: ChartProps) {
           );
         })}
 
+        {/* Labels des dates */}
         {labels.map((label, index) => {
           const { x } = getPoint(0, index, labels.length, maxValue);
           return (
@@ -164,13 +190,14 @@ function Chart({ labels, series, large = false }: ChartProps) {
               key={label}
               className={styles.axisLabel}
               x={x}
-              y={chartLayout.height - 18}
+              y={chartLayout.height - 14}
             >
               {formatDateLabel(label)}
             </text>
           );
         })}
 
+        {/* Ligne verticale au survol */}
         {activePoint && (
           <line
             className={styles.activeGuide}
@@ -181,12 +208,13 @@ function Chart({ labels, series, large = false }: ChartProps) {
           />
         )}
 
-        {series.map((item) => (
+        {/* Arrière-plans de gradients (Area Fills) et Courbes */}
+        {series.map((item, idx) => (
           <g key={item.scenarioName}>
             <path
-              className={styles.lineGlow}
-              d={getPath(item.data, labels.length, maxValue)}
-              stroke={item.color}
+              className={styles.areaFill}
+              d={getAreaPath(item.data, labels.length, maxValue)}
+              fill={`url(#area-grad-${idx})`}
             />
             <path
               className={styles.line}
@@ -201,7 +229,7 @@ function Chart({ labels, series, large = false }: ChartProps) {
                   className={styles.dot}
                   cx={x}
                   cy={y}
-                  r="2.7"
+                  r="2.5"
                   fill={item.color}
                 />
               );
@@ -209,6 +237,7 @@ function Chart({ labels, series, large = false }: ChartProps) {
           </g>
         ))}
 
+        {/* Points actifs au survol */}
         {activeIndex !== null &&
           series.map((item) => {
             const { x, y } = getPoint(
@@ -223,12 +252,14 @@ function Chart({ labels, series, large = false }: ChartProps) {
                 className={styles.activeDot}
                 cx={x}
                 cy={y}
-                r="4.3"
+                r="4.5"
                 fill={item.color}
+                style={{ color: item.color }}
               />
             );
           })}
 
+        {/* Zones interactives de survol */}
         {labels.map((label, index) => {
           const current = getPoint(0, index, labels.length, maxValue).x;
           const previous =
@@ -259,11 +290,12 @@ function Chart({ labels, series, large = false }: ChartProps) {
         })}
       </svg>
 
+      {/* Tooltip */}
       {activeIndex !== null && labels[activeIndex] && (
         <div
           className={styles.tooltip}
           style={{
-            left: `clamp(116px, ${tooltipLeft}%, calc(100% - 116px))`,
+            left: `clamp(110px, ${tooltipLeft}%, calc(100% - 110px))`,
           }}
         >
           <strong>{formatDateLabel(labels[activeIndex])}</strong>
@@ -285,13 +317,13 @@ function Chart({ labels, series, large = false }: ChartProps) {
 export default function ActivityChart() {
   const { currentProject } = useProject();
   const [range, setRange] = useState<RangeValue>("7_days");
-  const [selectedScenarios, setSelectedScenarios] = useState<Set<string> | null>(
-    null,
-  );
+  const [selectedScenarios, setSelectedScenarios] =
+    useState<Set<string> | null>(null);
   const [isExpanded, setIsExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const panelControlsRef = useRef<HTMLDivElement>(null);
   const modalControlsRef = useRef<HTMLDivElement>(null);
+
   const {
     data: automationData,
     isLoading,
@@ -321,12 +353,10 @@ export default function ActivityChart() {
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
-
       if (openMenu) {
         setOpenMenu(null);
         return;
       }
-
       setIsExpanded(false);
     }
 
@@ -335,10 +365,7 @@ export default function ActivityChart() {
   }, [isExpanded, openMenu]);
 
   const coloredSeries: ColoredSeries[] = useMemo(() => {
-    if (!automationData) {
-      return [];
-    }
-
+    if (!automationData) return [];
     return automationData.series.map((item, index) => ({
       ...item,
       color: PALETTE[index % PALETTE.length],
@@ -359,8 +386,8 @@ export default function ActivityChart() {
   const selectedCount = visibleSeries.length;
   const totalCount = coloredSeries.length;
   const currentRangeLabel =
-    RANGE_OPTIONS.find((option) => option.value === range)?.label ??
-    "Période";
+    RANGE_OPTIONS.find((option) => option.value === range)?.label ?? "Période";
+
   const automationButtonLabel =
     totalCount === 0
       ? "0"
@@ -423,9 +450,9 @@ export default function ActivityChart() {
             aria-controls={`${surface}-range-menu`}
             title="Filtrer par date"
           >
-            <CalendarDays size={15} />
+            <CalendarDays size={14} strokeWidth={1.8} />
             <span>{currentRangeLabel}</span>
-            <ChevronDown size={14} />
+            <ChevronDown size={13} style={{ opacity: 0.6 }} />
           </button>
 
           {rangeOpen && (
@@ -467,7 +494,7 @@ export default function ActivityChart() {
             aria-controls={`${surface}-automation-menu`}
             title="Filtrer les automatisations"
           >
-            <ListFilter size={15} />
+            <ListFilter size={14} strokeWidth={1.8} />
             <span>Automatisations</span>
             <b>{automationButtonLabel}</b>
           </button>
@@ -499,7 +526,7 @@ export default function ActivityChart() {
                   <p className={styles.emptyText}>Aucune donnée</p>
                 )}
 
-                  {coloredSeries.map((item) => {
+                {coloredSeries.map((item) => {
                   const checked =
                     selectedScenarios === null ||
                     selectedScenarios.has(item.scenarioName);
@@ -519,7 +546,7 @@ export default function ActivityChart() {
                           checked ? styles.checkBoxActive : ""
                         }`}
                       >
-                        {checked && <Check size={12} />}
+                        {checked && <Check size={11} strokeWidth={2.5} />}
                       </span>
                       <span
                         className={styles.scenarioSwatch}
@@ -547,7 +574,7 @@ export default function ActivityChart() {
             aria-label="Agrandir le graphique"
             title="Agrandir"
           >
-            <Maximize2 size={16} />
+            <Maximize2 size={14} strokeWidth={1.8} />
           </button>
         )}
       </div>
@@ -603,7 +630,7 @@ export default function ActivityChart() {
                 aria-label="Fermer"
                 title="Fermer"
               >
-                <X size={18} />
+                <X size={16} strokeWidth={2} />
               </button>
             </header>
 

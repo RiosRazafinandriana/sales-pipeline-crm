@@ -4,33 +4,22 @@ import { usePipeline } from "./pipeline.queries";
 import type { PipelineData } from "./pipeline.types";
 import styles from "./PipelineChart.module.css";
 
-const EMPTY_DONUT_COLOR = "rgba(50, 106, 170, 0.35)";
+const EMPTY_DONUT_COLOR = "rgba(255, 255, 255, 0.08)";
 
 type PipelineItem = {
   label: string;
   value: number;
   color: string;
-  className: string;
 };
 
 function buildItems(data: PipelineData): PipelineItem[] {
   const { chaud, tiede, froid, aRelancer } = data.parQualification;
 
   return [
-    { label: "Chaud", value: chaud, color: "#ff343f", className: styles.red },
-    {
-      label: "Tiède",
-      value: tiede,
-      color: "#ff9f0a",
-      className: styles.orange,
-    },
-    { label: "Froid", value: froid, color: "#2f67ff", className: styles.blue },
-    {
-      label: "À relancer",
-      value: aRelancer,
-      color: "#a0087f",
-      className: styles.yellow,
-    },
+    { label: "Chaud", value: chaud, color: "#ef4444" },
+    { label: "Tiède", value: tiede, color: "#f59e0b" },
+    { label: "Froid", value: froid, color: "#3b82f6" },
+    { label: "À relancer", value: aRelancer, color: "#d946ef" },
   ];
 }
 
@@ -42,7 +31,6 @@ function formatPercentage(value: number, total: number): string {
   })}%`;
 }
 
-// Calcul mathématique des arcs SVG
 type SvgSegment = PipelineItem & {
   strokeDasharray: string;
   strokeDashoffset: number;
@@ -59,7 +47,6 @@ function buildSvgSegments(
 
   return items.map((item) => {
     const strokeLength = (item.value / total) * circumference;
-    // On décale chaque segment selon la somme des segments précédents
     const strokeDashoffset = -((accumulatedValue / total) * circumference);
     accumulatedValue += item.value;
 
@@ -78,9 +65,9 @@ export default function PipelineChart() {
   const items = useMemo(() => (data ? buildItems(data) : []), [data]);
   const total = data?.total ?? 0;
 
-  // Paramètres SVG
-  const radius = 56;
-  const strokeWidth = 24;
+  // Paramètres SVG ajustés pour un contour net
+  const radius = 54;
+  const strokeWidth = 22;
   const circumference = 2 * Math.PI * radius;
 
   const svgSegments = useMemo(
@@ -95,10 +82,9 @@ export default function PipelineChart() {
       {isLoading ? (
         <p className={styles.state}>Chargement du pipeline…</p>
       ) : error ? (
-        <p className={styles.state}>Impossible de charger le pipeline devis.</p>
+        <p className={styles.state}>Impossible de charger le pipeline.</p>
       ) : (
         <div className={styles.content}>
-          {/* Donut Vectoriel Haute Définition */}
           <div className={styles.donutContainer}>
             <svg
               className={styles.donutSvg}
@@ -106,7 +92,6 @@ export default function PipelineChart() {
               aria-label={`${total} devis`}
             >
               <g transform="rotate(-90 80 80)">
-                {/* Cercle d'arrière-plan si vide ou sous-jacent */}
                 <circle
                   cx="80"
                   cy="80"
@@ -118,7 +103,6 @@ export default function PipelineChart() {
                   strokeWidth={strokeWidth}
                 />
 
-                {/* Arcs de cercle SVG */}
                 {total > 0 &&
                   svgSegments.map((segment) => (
                     <circle
@@ -133,14 +117,13 @@ export default function PipelineChart() {
                       strokeDashoffset={segment.strokeDashoffset}
                       style={{
                         transition:
-                          "stroke-dasharray 0.5s ease, stroke-dashoffset 0.5s ease",
+                          "stroke-dasharray 0.4s ease, stroke-dashoffset 0.4s ease",
                       }}
                     />
                   ))}
               </g>
             </svg>
 
-            {/* Texte Central */}
             <div className={styles.donutCenter}>
               <strong>{total}</strong>
               <span>Devis</span>
@@ -150,12 +133,18 @@ export default function PipelineChart() {
           <ul className={styles.legend}>
             {items.map((item) => (
               <li key={item.label}>
-                <span className={`${styles.marker} ${item.className}`} />
+                <span
+                  className={styles.marker}
+                  style={{
+                    backgroundColor: item.color,
+                    color: item.color,
+                  }}
+                />
                 <span className={styles.label}>{item.label}</span>
-                <strong>
-                  {item.value}{" "}
-                  <span>({formatPercentage(item.value, total)})</span>
-                </strong>
+                <strong>{item.value}</strong>
+                <span className={styles.percentageBadge}>
+                  {formatPercentage(item.value, total)}
+                </span>
               </li>
             ))}
           </ul>
