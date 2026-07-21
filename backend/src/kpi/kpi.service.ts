@@ -6,8 +6,10 @@ import {
   calculateChartAndEvolution,
 } from 'src/common/utils/dashboard.helper';
 
-// Statut de devis exclu du CA potentiel.
-const REFUSED_STATUS = 'refuse';
+// Statuts de devis (valeurs exactes en base).
+const REFUSED_STATUS = 'refusé';
+const SENT_STATUS = 'envoyé';
+const SIGNED_STATUS = 'signé';
 
 @Injectable()
 export class KpiService {
@@ -43,32 +45,42 @@ export class KpiService {
   ): KpiDashboardDto['stats'] {
     // Valeurs courantes (tout l'historique).
     let caPotentielTotal = 0;
+    let devisTotalCount = 0;
     let devisEnvoyesCount = 0;
     let devisAcceptesCount = 0;
-    const devisTotalCount = devisRows.length;
+    let devisRefusesCount = 0;
 
     // Buckets mensuels (sparkline + evolution).
     const structureCa = this.initBuckets(clesMois);
     const structureTotal = this.initBuckets(clesMois);
     const structureEnvoyes = this.initBuckets(clesMois);
     const structureAcceptes = this.initBuckets(clesMois);
+    const structureRefuses = this.initBuckets(clesMois);
 
     for (const devis of devisRows) {
       const montant = Number(devis.amount_ttc || 0);
       const estRefuse = devis.devis_status === REFUSED_STATUS;
-      const estEnvoye = devis.sent_at != null;
-      const estSigne = devis.signed_at != null;
+      const estEnvoye = devis.devis_status === SENT_STATUS;
+      const estSigne = devis.devis_status === SIGNED_STATUS;
 
-      if (!estRefuse) caPotentielTotal += montant;
+      // Le total et le CA excluent les devis refusés.
+      if (!estRefuse) {
+        caPotentielTotal += montant;
+        devisTotalCount += 1;
+      }
       if (estEnvoye) devisEnvoyesCount += 1;
       if (estSigne) devisAcceptesCount += 1;
+      if (estRefuse) devisRefusesCount += 1;
 
       const cleMois = this.monthKey(devis.created_at);
       if (cleMois && structureTotal[cleMois] !== undefined) {
-        if (!estRefuse) structureCa[cleMois] += montant;
-        structureTotal[cleMois] += 1;
+        if (!estRefuse) {
+          structureCa[cleMois] += montant;
+          structureTotal[cleMois] += 1;
+        }
         if (estEnvoye) structureEnvoyes[cleMois] += 1;
         if (estSigne) structureAcceptes[cleMois] += 1;
+        if (estRefuse) structureRefuses[cleMois] += 1;
       }
     }
 
@@ -76,6 +88,7 @@ export class KpiService {
     const totalCalc = calculateChartAndEvolution(structureTotal, clesMois);
     const envoyesCalc = calculateChartAndEvolution(structureEnvoyes, clesMois);
     const acceptesCalc = calculateChartAndEvolution(structureAcceptes, clesMois);
+    const refusesCalc = calculateChartAndEvolution(structureRefuses, clesMois);
 
     return {
       chiffreAffaires: {
@@ -103,6 +116,11 @@ export class KpiService {
         currentValue: 0,
         evolutionPercentage: 0,
         chartPoints: [],
+      },
+      devisRefuses: {
+        currentValue: devisRefusesCount,
+        evolutionPercentage: refusesCalc.evolutionPercentage,
+        chartPoints: refusesCalc.chartPoints,
       },
     };
   }

@@ -12,6 +12,7 @@ export interface KpiStats {
   devisEnvoyes: StatMetric;
   devisAcceptes: StatMetric;
   tauxEngagement: StatMetric;
+  devisRefuses: StatMetric;
 }
 
 export interface NewLeadStat {
