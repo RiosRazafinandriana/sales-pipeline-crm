@@ -5,12 +5,19 @@
   flex-direction: column;
   padding: 14px 16px 12px;
   border: 1px solid rgba(50, 106, 170, 0.48);
-  border-radius: 8px;
-  color: #dbe9ff;
-  background:
-    linear-gradient(180deg, rgba(11, 32, 55, 0.96), rgba(5, 18, 34, 0.98)),
-    #07182c;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  border-radius: 18px;
+
+  background: linear-gradient(
+    180deg,
+    rgba(15, 28, 48, 0.98),
+    rgba(7, 18, 34, 1)
+  );
+
+  border: 1px solid rgba(90, 140, 220, 0.12);
+
+  box-shadow:
+    0 10px 35px rgba(0, 0, 0, 0.25),
+    inset 0 1px rgba(255, 255, 255, 0.04);
 }
 
 .header,
@@ -55,73 +62,80 @@
 .filterButton,
 .expandButton,
 .closeButton {
-  height: 32px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(79, 133, 203, 0.38);
+  gap: 8px;
+
+  /* Look Clean Modern Dark/Glass */
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
-  color: #cde1ff;
-  background:
-    linear-gradient(180deg, rgba(17, 43, 77, 0.88), rgba(7, 24, 44, 0.96)),
-    #07182c;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 10px 22px rgba(0, 0, 0, 0.16);
+
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
-  transition:
-    border-color 160ms ease,
-    color 160ms ease,
-    background 160ms ease,
-    transform 160ms ease;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .filterButton {
-  gap: 7px;
-  min-width: 136px;
-  padding: 0 10px;
-  font-size: 11px;
-  font-weight: 800;
-  white-space: nowrap;
+  padding: 0 12px;
 }
 
-.filterButton svg,
-.expandButton svg,
-.closeButton svg {
-  flex: 0 0 auto;
+.expandButton,
+.closeButton {
+  width: 34px;
+  padding: 0;
 }
 
-.filterButton b {
-  min-width: 22px;
-  height: 18px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 6px;
-  border-radius: 999px;
-  color: #7af7a1;
-  background: rgba(22, 210, 110, 0.12);
-  font-size: 10px;
-  font-weight: 900;
-}
-
-.filterButton:hover,
-.filterButtonActive,
-.expandButton:hover,
-.closeButton:hover {
-  border-color: rgba(88, 156, 255, 0.68);
-  color: #ffffff;
-  background:
-    linear-gradient(180deg, rgba(24, 66, 116, 0.96), rgba(8, 31, 58, 0.98)),
-    #0b2442;
-}
-
+/* Hover & Active States */
 .filterButton:hover,
 .expandButton:hover,
 .closeButton:hover {
+  background: rgba(30, 41, 59, 0.8);
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
   transform: translateY(-1px);
 }
 
+.filterButtonActive {
+  background: rgba(30, 41, 59, 0.9);
+  border-color: #3b82f6; /* Accent subtil bleu */
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.15);
+}
+
+/* --- Nouveau Badge / Counter Fini le vert Néon --- */
+.filterButton b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: 999px;
+
+  background: rgba(255, 255, 255, 0.08);
+  color: #38bdf8; /* Bleuté élégant ou neutre */
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.filterButton:hover b,
+.filterButtonActive b {
+  background: rgba(56, 189, 248, 0.15);
+  color: #38bdf8;
+}
 .expandButton,
 .closeButton {
   width: 32px;
