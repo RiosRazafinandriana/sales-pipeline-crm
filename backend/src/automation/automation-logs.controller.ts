@@ -24,10 +24,11 @@ export class AutomationLogsController {
   @Get()
   async getTimeSeries(
     @Query('range') range: string,
+    @Query('projectId') projectId?: string,
   ): Promise<TimeSeriesGraphData> {
     const selectedRange = this.resolveRange(range);
 
-    return this.metricsService.getTimeSeriesMetrics(selectedRange);
+    return this.metricsService.getTimeSeriesMetrics(selectedRange, projectId);
   }
 
   /**
@@ -35,10 +36,13 @@ export class AutomationLogsController {
    * Utile pour des cartes de synthèse à côté du graph.
    */
   @Get('summary')
-  async getSummary(@Query('range') range: string) {
+  async getSummary(
+    @Query('range') range: string,
+    @Query('projectId') projectId?: string,
+  ) {
     const selectedRange = this.resolveRange(range);
 
-    return this.metricsService.getSummaryMetrics(selectedRange);
+    return this.metricsService.getSummaryMetrics(selectedRange, projectId);
   }
 
   @Post('sync')

@@ -116,12 +116,20 @@ export class AutomationLogsService {
 
       this.logger.log(`${scenarios.length} scénarios actifs trouvés.`);
 
-      const executionFrom = new Date(
-        Date.now() - lookbackHours * 60 * 60 * 1000,
-      ).getTime();
+      // const executionFrom = new Date(
+      //   Date.now() - lookbackHours * 60 * 60 * 1000,
+      // ).getTime();
+      const executionFrom = new Date();
+      executionFrom.setMonth(executionFrom.getMonth() - 2);
 
+      const executionFromTimestamp = executionFrom.getTime();
       for (const scenario of scenarios) {
-        await this.syncScenarioLogs(scenario, executionFrom, headers);
+        console.log('========================');
+        console.log(scenario.name);
+        console.log('executionFrom', executionFromTimestamp);
+        console.log(new Date(executionFromTimestamp).toISOString());
+
+        await this.syncScenarioLogs(scenario, executionFromTimestamp, headers);
       }
     } catch (error: unknown) {
       this.logAxiosOrUnknownError('Erreur globale Polling Make', error);
@@ -229,15 +237,26 @@ export class AutomationLogsService {
    * - series : une entrée par automatisation, avec un point par jour
    *   (0 si aucune exécution ce jour-là, pour garder des courbes continues)
    */
-  async getTimeSeriesMetrics(range: string): Promise<TimeSeriesGraphData> {
+  async getTimeSeriesMetrics(
+    range: string,
+    projectId?: string,
+  ): Promise<TimeSeriesGraphData> {
     const { startDate, endDate } = this.getDateRange(range);
 
+    // Si un projectId est fourni, récupérer les scénarios depuis la table make_automations
+    const scenariosPromise = projectId
+      ? this.logsRepository.getScenariosForProject(projectId)
+      : this.fetchActiveScenarios();
+
+    const rawLogsPromise = this.logsRepository.getRawLogsByRange(
+      startDate.toISOString(),
+      endDate.toISOString(),
+      projectId,
+    ) as Promise<RawAutomationLog[]>;
+
     const [rawLogs, activeScenarios] = await Promise.all([
-      this.logsRepository.getRawLogsByRange(
-        startDate.toISOString(),
-        endDate.toISOString(),
-      ) as Promise<RawAutomationLog[]>,
-      this.fetchActiveScenarios(),
+      rawLogsPromise,
+      scenariosPromise,
     ]);
 
     const dateLabels = this.buildDateLabels(startDate, endDate);
@@ -249,7 +268,7 @@ export class AutomationLogsService {
     // et on ajoute ceux trouvés dans les logs (scénario désactivé depuis
     // mais qui a encore des données sur la période demandée).
     const scenarioNames = new Set<string>(
-      activeScenarios.map((scenario) => scenario.name),
+      activeScenarios.map((scenario: any) => scenario.name),
     );
 
     for (const log of rawLogs) {
@@ -293,12 +312,13 @@ export class AutomationLogsService {
    * Totaux agrégés sur toute la période, par automatisation
    * (utile pour des cartes de synthèse, pas pour le graph en courbe).
    */
-  async getSummaryMetrics(range: string) {
+  async getSummaryMetrics(range: string, projectId?: string) {
     const { startDate, endDate } = this.getDateRange(range);
 
     const rawLogs = (await this.logsRepository.getRawLogsByRange(
       startDate.toISOString(),
       endDate.toISOString(),
+      projectId,
     )) as RawAutomationLog[];
 
     const metricsMap = new Map<string, ScenarioMetrics>();
