@@ -1,10 +1,4 @@
-import {
-  AlertCircle,
-  CheckSquare,
-  Hourglass,
-  Mail,
-  Settings,
-} from "lucide-react";
+import { AlertCircle, Settings } from "lucide-react";
 import { useMemo } from "react";
 import { useProject } from "@/app/providers/useProject";
 import { useAutomationSummary } from "@/entities/automation/api/automation.queries";
@@ -71,6 +65,7 @@ export default function SummaryPanel() {
   const cards = useMemo(() => {
     const automationCards = buildAutomationCards(
       automationSummary.totalExecutions,
+      automationSummary.failedExecutions,
     );
 
     return [...automationCards];
