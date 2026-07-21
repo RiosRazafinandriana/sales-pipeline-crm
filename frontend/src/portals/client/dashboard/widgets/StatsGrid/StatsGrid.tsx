@@ -1,13 +1,5 @@
 import { useEffect, useMemo } from "react";
-import {
-  Banknote,
-  FileText,
-  Percent,
-  Magnet,
-  Send,
-  FileCheck,
-  Users,
-} from "lucide-react";
+import { Banknote, FileX, Magnet, Send, FileCheck, Users } from "lucide-react";
 import StatCard, { type StatCardProps } from "./StatCard";
 import { useProject } from "@/app/providers/useProject";
 import { useDashboardStats } from "@/entities/activity/api/activity.queries";
@@ -42,22 +34,6 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
       points: stats.chiffreAffaires.chartPoints,
     },
     {
-      title: "Total devis",
-      value: String(stats.totalDevis.currentValue),
-      change: `+${stats.totalDevis.evolutionPercentage} %`,
-      icon: FileText,
-      tone: "green",
-      points: stats.totalDevis.chartPoints,
-    },
-    {
-      title: "Taux d'engagement",
-      value: `${stats.tauxEngagement.currentValue} %`,
-      change: `+${stats.tauxEngagement.evolutionPercentage} %`,
-      icon: Percent,
-      tone: "orange",
-      points: stats.tauxEngagement.chartPoints,
-    },
-    {
       title: "Nouveaux leads",
       value: String(newLead.total),
       change: `+${newLead.evolutionPercentage} %`,
@@ -68,7 +44,7 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
         : fallbackPoints.nouveauxLeads,
     },
     {
-      title: "Devis envoyés",
+      title: "Devis en cours",
       value: String(stats.devisEnvoyes.currentValue),
       change: `+${stats.devisEnvoyes.evolutionPercentage} %`,
       icon: Send,
@@ -81,6 +57,14 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
       change: `+${stats.devisAcceptes.evolutionPercentage} %`,
       icon: FileCheck,
       tone: "emerald",
+      points: stats.devisAcceptes.chartPoints,
+    },
+    {
+      title: "Devis rejetés",
+      value: String(stats.devisAcceptes.currentValue),
+      change: `+${stats.devisAcceptes.evolutionPercentage} %`,
+      icon: FileX,
+      tone: "rose",
       points: stats.devisAcceptes.chartPoints,
     },
     {

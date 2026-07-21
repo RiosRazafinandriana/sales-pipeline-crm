@@ -36,14 +36,13 @@ type ColoredSeries = AutomationSeries & { color: string };
 type ControlSurface = "panel" | "modal";
 type MenuName = "range" | "automation";
 type OpenMenu = { surface: ControlSurface; menu: MenuName } | null;
-
 const chartLayout = {
   width: 620,
-  height: 300,
+  height: 260, // Réduit de 300 à 260 pour éliminer le vide vertical inutile
   left: 36,
   right: 16,
-  top: 24,
-  bottom: 40,
+  top: 16, // Réduit pour remonter le haut du graph
+  bottom: 36, // Réduit pour descendre l'axe des dates
 };
 
 function formatDateLabel(isoDate: string) {
