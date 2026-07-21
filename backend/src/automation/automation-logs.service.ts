@@ -116,12 +116,20 @@ export class AutomationLogsService {
 
       this.logger.log(`${scenarios.length} scénarios actifs trouvés.`);
 
-      const executionFrom = new Date(
-        Date.now() - lookbackHours * 60 * 60 * 1000,
-      ).getTime();
+      // const executionFrom = new Date(
+      //   Date.now() - lookbackHours * 60 * 60 * 1000,
+      // ).getTime();
+      const executionFrom = new Date();
+      executionFrom.setMonth(executionFrom.getMonth() - 2);
 
+      const executionFromTimestamp = executionFrom.getTime();
       for (const scenario of scenarios) {
-        await this.syncScenarioLogs(scenario, executionFrom, headers);
+        console.log('========================');
+        console.log(scenario.name);
+        console.log('executionFrom', executionFromTimestamp);
+        console.log(new Date(executionFromTimestamp).toISOString());
+
+        await this.syncScenarioLogs(scenario, executionFromTimestamp, headers);
       }
     } catch (error: unknown) {
       this.logAxiosOrUnknownError('Erreur globale Polling Make', error);

@@ -12,30 +12,6 @@ import styles from "./SummaryPanel.module.css";
 
 const DEFAULT_CHANGE = "+ 0 %";
 
-const summaryItems = [
-  {
-    label: "Devis detectes",
-    value: "128",
-    change: "+ 20,1%",
-    icon: Mail,
-    tone: styles.cyan,
-  },
-  {
-    label: "Relances a valider",
-    value: "76",
-    change: "+ 12,4%",
-    icon: Hourglass,
-    tone: styles.gold,
-  },
-  {
-    label: "Relances envoyees",
-    value: "48",
-    change: "+ 16,8%",
-    icon: CheckSquare,
-    tone: styles.green,
-  },
-];
-
 type SummaryCard = {
   label: string;
   value: string;
@@ -95,10 +71,9 @@ export default function SummaryPanel() {
   const cards = useMemo(() => {
     const automationCards = buildAutomationCards(
       automationSummary.totalExecutions,
-      automationSummary.failedExecutions,
     );
 
-    return [...automationCards, ...summaryItems];
+    return [...automationCards];
   }, [automationSummary]);
 
   return (
