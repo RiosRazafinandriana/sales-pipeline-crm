@@ -1,20 +1,16 @@
-@font-face {
-  font-family: "Lato";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/lato-latin-400-normal.woff2") format("woff2");
+/* Importation de la police Inter depuis Google Fonts */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap");
+
+/* Configuration globale et variables */
+:root {
+  --font-sans:
+    "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
 }
 
-@font-face {
-  font-family: "Lato";
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-  src: url("/fonts/lato-latin-700-normal.woff2") format("woff2");
-}
-
-/* index.css */
+/* Base resets */
 *,
 *::before,
 *::after {
@@ -29,11 +25,19 @@ body,
   height: 100%;
   overflow: hidden;
   background: #0f111a;
-  font-family: "Lato", Helvetica, Arial, sans-serif;
+
+  /* Application de la police SaaS moderne */
+  font-family: var(--font-sans);
+
   color: #ffffff;
+
+  /* Optimisation du rendu du texte (lissage fin très typique des SaaS) */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
+
+/* Style de l'overlay */
 .loaderOverlay {
   position: absolute;
   inset: 0;

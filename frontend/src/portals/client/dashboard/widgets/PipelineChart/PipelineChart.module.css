@@ -1,5 +1,5 @@
 .panel {
-  min-height: 220px;
+  /* Supprimé: min-height: 220px (qui créait le grand vide noir en bas) */
   padding: 16px 18px;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -30,7 +30,7 @@
   align-items: center;
   gap: 16px;
   margin-top: 14px;
-  flex: 1;
+  /* Retrait de flex: 1 si la carte doit épouser parfaitement la hauteur du contenu */
 }
 
 .donutContainer {
@@ -84,7 +84,7 @@
 .legend {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px; /* Légèrement plus d'espace vertical entre chaque ligne */
   padding: 0;
   margin: 0;
   list-style: none;
@@ -92,14 +92,15 @@
 
 .legend li {
   display: grid;
-  grid-template-columns: 8px minmax(65px, 1fr) auto auto;
+  /* Passage de 8px à 10px pour que la puce de 10px rentre parfaitement */
+  grid-template-columns: 10px minmax(20px, 1fr) auto auto;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .marker {
-  width: 8px;
-  height: 8px;
+  width: 100%;
+  aspect-ratio: 1; /* Garantit une puces parfaitement ronde */
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -111,14 +112,7 @@
   white-space: nowrap;
 }
 
-.legend strong {
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 0 2px;
-}
-
+.legend strong,
 .percentageBadge {
   display: inline-flex;
   align-items: center;

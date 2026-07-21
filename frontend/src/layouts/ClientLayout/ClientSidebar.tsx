@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronRight, LogOut } from "lucide-react";
 import logo from "/monetiq_flow_logo.png";
 import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
@@ -23,18 +23,18 @@ export function ClientSidebar() {
 
   const email = user?.email ?? "";
   const initials = getInitials(email);
-  const displayName = email;
 
   return (
     <aside className={styles.sidebar}>
+      {/* Brand Header */}
       <div className={styles.brand}>
         <img src={logo} alt="Monetiq Flow" className={styles.logo} />
         <div>
           <p className={styles.brandName}>Monetiq Flow</p>
-          <p className={styles.brandMeta}>CRM</p>
         </div>
       </div>
 
+      {/* Workspace / Projects Section */}
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
           <span>Projets</span>
@@ -54,13 +54,13 @@ export function ClientSidebar() {
             </span>
             <span className={styles.tenantText}>
               <strong>{project.name}</strong>
-              <span>{project.slug}</span>
             </span>
-            <span>›</span>
+            <ChevronRight className={styles.chevron} size={14} />
           </button>
         ))}
       </section>
 
+      {/* Navigation Links */}
       <nav className={styles.nav} aria-label="Navigation client">
         <div className={styles.sectionHeader}>Menu</div>
         {clientNavigation
@@ -80,24 +80,28 @@ export function ClientSidebar() {
                   `${styles.navItem} ${isActive ? styles.navItemActive : ""}`
                 }
               >
-                <Icon size={15} strokeWidth={1.8} />
+                <Icon size={16} strokeWidth={1.75} />
                 <span>{item.label}</span>
               </NavLink>
             );
           })}
       </nav>
 
+      {/* User Footer Profile */}
       <div className={styles.profile}>
         <div className={styles.avatar}>{initials}</div>
-        <div>
-          <strong>{displayName}</strong>
+        <div className={styles.profileInfo}>
+          <strong>{email}</strong>
           <span>{user?.role ?? "Utilisateur"}</span>
         </div>
-        <ChevronDown
-          size={15}
+        <button
+          className={styles.logoutBtn}
           onClick={logout}
-          style={{ cursor: "pointer", opacity: 0.7 }}
-        />
+          title="Se déconnecter"
+          type="button"
+        >
+          <LogOut size={14} />
+        </button>
       </div>
     </aside>
   );
