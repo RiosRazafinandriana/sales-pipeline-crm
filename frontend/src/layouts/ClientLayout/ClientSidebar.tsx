@@ -80,7 +80,7 @@ export function ClientSidebar() {
                   `${styles.navItem} ${isActive ? styles.navItemActive : ""}`
                 }
               >
-                <Icon size={18} />
+                <Icon size={15} strokeWidth={1.8} />
                 <span>{item.label}</span>
               </NavLink>
             );
@@ -93,7 +93,11 @@ export function ClientSidebar() {
           <strong>{displayName}</strong>
           <span>{user?.role ?? "Utilisateur"}</span>
         </div>
-        <ChevronDown size={18} onClick={logout} />
+        <ChevronDown
+          size={15}
+          onClick={logout}
+          style={{ cursor: "pointer", opacity: 0.7 }}
+        />
       </div>
     </aside>
   );

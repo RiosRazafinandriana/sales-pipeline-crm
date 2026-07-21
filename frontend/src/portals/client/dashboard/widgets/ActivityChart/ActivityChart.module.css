@@ -1,29 +1,30 @@
+/* --- Conteneur Panel & Headers --- */
 .panel {
   min-height: 230px;
   position: relative;
   display: flex;
   flex-direction: column;
-  padding: 14px 16px 12px;
-  border: 1px solid rgba(50, 106, 170, 0.48);
-  border-radius: 18px;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 
   background: linear-gradient(
     180deg,
-    rgba(15, 28, 48, 0.98),
-    rgba(7, 18, 34, 1)
+    rgba(15, 25, 42, 0.85),
+    rgba(8, 15, 28, 0.95)
   );
-
-  border: 1px solid rgba(90, 140, 220, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 
   box-shadow:
-    0 10px 35px rgba(0, 0, 0, 0.25),
-    inset 0 1px rgba(255, 255, 255, 0.04);
+    0 12px 32px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .header,
 .modalHeader {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
@@ -36,14 +37,11 @@
 .header h2,
 .modalHeader h2 {
   margin: 0;
-  color: #ffffff;
-  font-size: 15px;
-  font-weight: 850;
+  color: #f8fafc;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   line-height: 1.2;
-}
-
-.header h2 {
-  max-width: 270px;
 }
 
 .headerActions {
@@ -59,17 +57,17 @@
   position: relative;
 }
 
+/* --- Boutons d'action / Filtres --- */
 .filterButton,
 .expandButton,
 .closeButton {
-  height: 34px;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
 
-  /* Look Clean Modern Dark/Glass */
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
 
@@ -78,137 +76,117 @@
   font-weight: 600;
   white-space: nowrap;
 
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .filterButton {
-  padding: 0 12px;
+  padding: 0 10px;
 }
 
-.expandButton,
-.closeButton {
-  width: 34px;
-  padding: 0;
-}
-
-/* Hover & Active States */
-.filterButton:hover,
-.expandButton:hover,
-.closeButton:hover {
-  background: rgba(30, 41, 59, 0.8);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: #f8fafc;
-  transform: translateY(-1px);
-}
-
-.filterButtonActive {
-  background: rgba(30, 41, 59, 0.9);
-  border-color: #3b82f6; /* Accent subtil bleu */
-  color: #ffffff;
-  box-shadow: 0 0 12px rgba(59, 130, 246, 0.15);
-}
-
-/* --- Nouveau Badge / Counter Fini le vert Néon --- */
-.filterButton b {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 18px;
-  padding: 0 7px;
-  border-radius: 999px;
-
-  background: rgba(255, 255, 255, 0.08);
-  color: #38bdf8; /* Bleuté élégant ou neutre */
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-
-  transition:
-    background 0.2s ease,
-    color 0.2s ease;
-}
-
-.filterButton:hover b,
-.filterButtonActive b {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
-}
 .expandButton,
 .closeButton {
   width: 32px;
   padding: 0;
 }
 
+.filterButton:hover,
+.expandButton:hover,
+.closeButton:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f8fafc;
+  transform: translateY(-1px);
+}
+
+.filterButtonActive {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.4);
+  color: #ffffff;
+}
+
+/* Counter Badge */
+.filterButton b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+
+  background: rgba(255, 255, 255, 0.08);
+  color: #38bdf8;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Popovers & Menus --- */
 .popover {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
   z-index: 30;
   padding: 8px;
-  border: 1px solid rgba(72, 128, 198, 0.54);
-  border-radius: 8px;
-  background:
-    linear-gradient(180deg, rgba(10, 31, 56, 0.98), rgba(4, 17, 32, 0.99)),
-    #061629;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(11, 20, 36, 0.95);
+  backdrop-filter: blur(16px);
   box-shadow:
-    0 22px 54px rgba(0, 0, 0, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    0 20px 40px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .rangePopover {
-  width: 190px;
+  width: 180px;
 }
 
 .automationPopover {
-  width: min(308px, calc(100vw - 48px));
+  width: min(290px, calc(100vw - 48px));
 }
 
 .menuOption {
   width: 100%;
-  min-height: 34px;
-  display: grid;
-  grid-template-columns: 1fr 16px;
+  min-height: 32px;
+  display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 9px;
+  justify-content: space-between;
+  padding: 0 10px;
   border: 0;
-  border-radius: 7px;
-  color: #b8c9e4;
+  border-radius: 6px;
+  color: #94a3b8;
   background: transparent;
   cursor: pointer;
   font-size: 12px;
-  font-weight: 750;
-  text-align: left;
+  font-weight: 500;
+  transition: all 0.15s ease;
 }
 
 .menuOption:hover,
 .menuOptionActive {
   color: #ffffff;
-  background: rgba(50, 116, 255, 0.16);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .popoverHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 4px 4px 8px;
-  border-bottom: 1px solid rgba(123, 158, 205, 0.14);
+  padding: 4px 6px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .popoverHeader span {
-  color: #ffffff;
+  color: #f8fafc;
   font-size: 12px;
-  font-weight: 850;
+  font-weight: 600;
 }
 
 .popoverHeader strong {
-  color: #7af7a1;
+  color: #38bdf8;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .quickActions {
@@ -219,52 +197,54 @@
 
 .quickActions button {
   flex: 1;
-  height: 28px;
-  border: 1px solid rgba(88, 137, 202, 0.32);
-  border-radius: 7px;
-  color: #a8ccff;
-  background: rgba(12, 34, 60, 0.82);
+  height: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
+  transition: all 0.15s ease;
 }
 
 .quickActions button:hover {
   color: #ffffff;
-  border-color: rgba(88, 156, 255, 0.62);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
 }
 
 .scenarioList {
-  max-height: 238px;
+  max-height: 220px;
   overflow-y: auto;
-  padding-right: 3px;
+  padding-right: 2px;
 }
 
 .scenarioList::-webkit-scrollbar,
 .tooltipRows::-webkit-scrollbar {
-  width: 5px;
+  width: 4px;
 }
 
 .scenarioList::-webkit-scrollbar-thumb,
 .tooltipRows::-webkit-scrollbar-thumb {
   border-radius: 999px;
-  background: rgba(98, 143, 200, 0.44);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .scenarioOption {
-  min-height: 34px;
+  min-height: 32px;
   position: relative;
-  display: grid;
-  grid-template-columns: 18px 10px minmax(0, 1fr);
+  display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 6px;
-  border-radius: 7px;
+  border-radius: 6px;
   cursor: pointer;
+  transition: background 0.15s ease;
 }
 
 .scenarioOption:hover {
-  background: rgba(65, 117, 193, 0.14);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .scenarioOption input {
@@ -274,36 +254,37 @@
 }
 
 .checkBox {
-  width: 16px;
-  height: 16px;
-  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(126, 164, 215, 0.48);
-  border-radius: 5px;
-  color: #051323;
-  background: rgba(5, 18, 34, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  color: #000;
+  background: transparent;
+  transition: all 0.15s ease;
 }
 
 .checkBoxActive {
-  border-color: rgba(70, 237, 139, 0.78);
-  color: #04101d;
-  background: #38e881;
+  border-color: #38bdf8;
+  background: #38bdf8;
+  color: #0f172a;
 }
 
 .scenarioSwatch {
-  width: 9px;
-  height: 9px;
-  border-radius: 3px;
-  box-shadow: 0 0 12px currentColor;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .scenarioName {
   min-width: 0;
   overflow: hidden;
-  color: #d7e7ff;
+  color: #cbd5e1;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -311,9 +292,9 @@
 .emptyText,
 .statusText {
   margin: 0;
-  color: #93a4bf;
+  color: #64748b;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .emptyText {
@@ -324,40 +305,42 @@
   display: grid;
   place-items: center;
   flex: 1;
-  min-height: 164px;
+  min-height: 160px;
   text-align: center;
 }
 
+/* --- Graphique SVG & Axes --- */
 .chartArea {
   position: relative;
   flex: 1;
-  min-height: 166px;
-  margin-top: 8px;
+  min-height: 170px;
+  margin-top: 12px;
 }
 
 .chart {
   width: 100%;
-  height: 178px;
+  height: 180px;
   overflow: visible;
 }
 
 .chartAreaLarge {
-  min-height: 440px;
+  min-height: 420px;
   margin-top: 14px;
 }
 
 .chartLarge {
-  height: 430px;
+  height: 420px;
 }
 
 .chart text {
-  fill: #7893b5;
+  fill: #64748b;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .chart line {
-  stroke: rgba(132, 160, 198, 0.14);
+  stroke: rgba(255, 255, 255, 0.05);
   stroke-width: 1;
 }
 
@@ -365,38 +348,33 @@
   text-anchor: middle;
 }
 
-.lineGlow,
+.areaFill {
+  opacity: 0.12;
+  transition: opacity 0.2s ease;
+}
+
 .line {
   fill: none;
+  stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.lineGlow {
-  stroke-width: 5;
-  opacity: 0.13;
-}
-
-.line {
-  stroke-width: 2.2;
-}
-
 .dot {
-  stroke: rgba(180, 207, 255, 0.7);
+  stroke: rgba(15, 23, 42, 0.8);
   stroke-width: 1.5;
-  filter: drop-shadow(0 0 5px currentColor);
 }
 
 .activeGuide {
-  stroke: rgba(169, 199, 245, 0.32);
-  stroke-dasharray: 4 5;
-  stroke-width: 1.2;
+  stroke: rgba(255, 255, 255, 0.2);
+  stroke-dasharray: 4 4;
+  stroke-width: 1;
 }
 
 .activeDot {
-  stroke: #f4f8ff;
+  stroke: #ffffff;
   stroke-width: 2;
-  filter: drop-shadow(0 0 8px currentColor);
+  filter: drop-shadow(0 0 6px currentColor);
 }
 
 .hoverZone {
@@ -405,20 +383,18 @@
   cursor: crosshair;
 }
 
+/* --- Tooltip --- */
 .tooltip {
   position: absolute;
-  bottom: 16px;
-  width: 220px;
+  bottom: 20px;
+  width: 210px;
   max-width: calc(100% - 12px);
-  padding: 11px 11px 10px;
-  border: 1px solid rgba(79, 142, 218, 0.62);
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
-  background:
-    linear-gradient(180deg, rgba(11, 35, 64, 0.98), rgba(5, 18, 34, 0.99)),
-    #07182c;
-  box-shadow:
-    0 20px 46px rgba(0, 0, 0, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: rgba(15, 23, 42, 0.92);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
   pointer-events: none;
   transform: translateX(-50%);
   z-index: 5;
@@ -426,39 +402,37 @@
 
 .tooltip strong {
   display: block;
-  margin-bottom: 8px;
-  color: #ffffff;
+  margin-bottom: 6px;
+  color: #f8fafc;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 700;
 }
 
 .tooltipRows {
-  max-height: 154px;
+  max-height: 140px;
   overflow-y: auto;
-  padding-right: 3px;
 }
 
 .tooltipRow {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 8px 1fr auto;
   align-items: center;
-  gap: 7px;
-  min-height: 22px;
+  gap: 8px;
+  min-height: 20px;
 }
 
 .tooltipRow span {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
 }
 
 .tooltipRow p {
-  min-width: 0;
   margin: 0;
   overflow: hidden;
-  color: #b9c7d9;
+  color: #94a3b8;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -466,9 +440,11 @@
 .tooltipRow b {
   color: #ffffff;
   font-size: 10px;
-  font-weight: 900;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
+/* --- Modal Overlay --- */
 .modalOverlay {
   position: fixed;
   inset: 0;
@@ -476,44 +452,33 @@
   display: grid;
   place-items: center;
   padding: 20px;
-  background: rgba(2, 8, 18, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(2, 6, 18, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .modalPanel {
   width: min(1080px, calc(100vw - 40px));
   max-height: calc(100vh - 40px);
   overflow: auto;
-  padding: 18px;
-  border: 1px solid rgba(67, 127, 201, 0.56);
-  border-radius: 10px;
-  color: #dbe9ff;
-  background:
-    linear-gradient(180deg, rgba(9, 31, 56, 0.98), rgba(4, 15, 29, 0.99)),
-    #061629;
-  box-shadow:
-    0 34px 90px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  color: #f8fafc;
+  background: rgba(15, 25, 42, 0.95);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6);
 }
 
 .modalHeader {
   align-items: center;
-  margin-bottom: 12px;
-}
-
-.modalPanel > .headerActions {
-  justify-content: flex-start;
+  margin-bottom: 16px;
 }
 
 @media (max-width: 720px) {
   .header,
   .modalHeader {
     flex-direction: column;
-  }
-
-  .header h2 {
-    max-width: none;
+    align-items: flex-start;
   }
 
   .headerActions {
@@ -522,7 +487,7 @@
   }
 
   .filterGroup {
-    flex: 1 1 150px;
+    flex: 1 1 140px;
   }
 
   .filterButton {
@@ -532,24 +497,5 @@
   .popover {
     right: auto;
     left: 0;
-  }
-
-  .rangePopover {
-    width: min(220px, calc(100vw - 48px));
-  }
-
-  .tooltip {
-    bottom: 12px;
-    width: 210px;
-  }
-
-  .modalOverlay {
-    padding: 12px;
-  }
-
-  .modalPanel {
-    width: calc(100vw - 24px);
-    max-height: calc(100vh - 24px);
-    padding: 14px;
   }
 }
