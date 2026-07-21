@@ -1,6 +1,6 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(142px, 1fr));
+  grid-template-columns: repeat(6, minmax(142px, 1fr));
   gap: 10px;
 }
 
@@ -185,6 +185,14 @@
   --tone-line: #38e881;
   --tone-shadow: rgba(24, 202, 112, 0.34);
   --tone-aura: rgba(24, 202, 112, 0.18);
+}
+
+.rose {
+  --tone: #e11d48;
+  --tone-light: #f43f5e;
+  --tone-line: #fb7185;
+  --tone-shadow: rgba(225, 29, 72, 0.34);
+  --tone-aura: rgba(225, 29, 72, 0.18);
 }
 
 .indigo {

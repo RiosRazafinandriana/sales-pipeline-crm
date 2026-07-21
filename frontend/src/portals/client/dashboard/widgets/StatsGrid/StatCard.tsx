@@ -8,7 +8,8 @@ type StatTone =
   | "blue"
   | "cyan"
   | "emerald"
-  | "indigo";
+  | "indigo"
+  | "rose";
 
 export interface StatCardProps {
   title: string;
