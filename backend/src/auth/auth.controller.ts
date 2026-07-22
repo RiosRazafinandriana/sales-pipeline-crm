@@ -4,6 +4,7 @@ import { CurrentUser } from './current-user.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
 import { RegisterDto } from './dto/register.dto';
+import { RegisterCommercialDto } from './dto/register-commercial.dto';
 import type { AuthenticatedUser } from './interfaces/jwt-payload.interface';
 import { Public } from './public.decorator';
 
@@ -15,6 +16,13 @@ export class AuthController {
   @Post('register')
   async register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
+  }
+
+  // TODO: reverrouiller avec @Roles('admin') + RolesGuard avant la prod.
+  @Public()
+  @Post('register/commercial')
+  async registerCommercial(@Body() dto: RegisterCommercialDto) {
+    return this.authService.registerCommercial(dto);
   }
 
   @Public()
