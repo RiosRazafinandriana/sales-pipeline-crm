@@ -2,41 +2,83 @@
   display: flex;
   height: 100vh;
   overflow: hidden;
-  /* Fond principal aligné sur le bleu nuit du dashboard */
-  background: #070a12;
-  color: #e2e8f0;
-  font-family: var(
-    --font-sans,
-    "Inter",
+  color: #e8ecf1;
+  background: #080b0c;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
     -apple-system,
     BlinkMacSystemFont,
-    sans-serif
-  );
+    "Segoe UI",
+    sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 .sidebar {
-  width: 240px;
-  min-width: 240px;
-  flex: 0 0 240px;
+  --sidebar-width: 270px;
+  --sidebar-collapsed-width: 72px;
+  --accent: #087dff;
+  --accent-hover: #00bfef;
+  --accent-strong: #014bd0;
 
+  --accent-soft: rgba(8, 125, 255, 0.12);
+  --accent-border: rgba(8, 125, 255, 0.24);
+  --accent-glow: rgba(0, 191, 239, 0.22);
+
+  --warning: #f6c425;
+  --warning-soft: rgba(246, 196, 37, 0.12);
+  --warning-border: rgba(246, 196, 37, 0.25);
+
+  position: relative;
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  flex: 0 0 var(--sidebar-width);
+  height: 100%;
   display: flex;
   flex-direction: column;
-  height: 100%;
-  padding: 16px 12px;
-  /* Fond teinté bleu nuit très sombre, cohérent avec les cartes du dashboard */
-  background: #090e1a;
-  /* Bordure bleutée subtile au lieu du gris/noir */
-  border-right: 1px solid rgba(30, 41, 59, 0.7);
-  box-sizing: border-box;
+  overflow: hidden;
+  color: #d4d9df;
+  background: #090d0e;
+  border-right: 1px solid #1b2022;
+  transition:
+    width 200ms ease,
+    min-width 200ms ease,
+    flex-basis 200ms ease;
 }
 
-/* En-tête / Logo */
+.sidebarCollapsed {
+  width: var(--sidebar-collapsed-width);
+  min-width: var(--sidebar-collapsed-width);
+  flex-basis: var(--sidebar-collapsed-width);
+}
+
 .brand {
+  min-height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 12px 12px 16px;
+  border-bottom: 1px solid #171c1e;
+}
+
+.brandIdentity {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 8px 12px;
-  margin-bottom: 8px;
+}
+
+.logoContainer {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #252b2d;
+  border-radius: 9px;
+  background: #101516;
 }
 
 .logo {
@@ -45,180 +87,481 @@
   object-fit: contain;
 }
 
-.brandName {
-  margin: 0;
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.brandCopy {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
-/* Sections & En-têtes */
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+.brandName {
+  margin: 0;
+  color: #f5f7f8;
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+
+.brandMeta {
+  display: block;
+  margin-top: 2px;
+  color: #747d82;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.collapseButton,
+.workspaceTrigger,
+.tenantButton,
+.logoutBtn {
+  font: inherit;
+}
+
+.collapseButton {
+  width: 31px;
+  height: 31px;
+  flex: 0 0 31px;
+  display: grid;
+  place-items: center;
+  color: #7d858a;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  transition: 150ms ease;
+}
+
+.collapseButton:hover {
+  color: #f1f4f5;
+  border-color: #262d30;
+  background: #121719;
+}
+
+.sidebarScrollArea {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 12px 12px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: #2b3235 transparent;
+}
+
+.sidebarScrollArea::-webkit-scrollbar {
+  width: 4px;
+}
+
+.sidebarScrollArea::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #2b3235;
+}
+
+.workspaceSection {
   margin-bottom: 20px;
 }
 
-.sectionHeader {
-  padding: 4px 8px;
-  color: #64748b; /* Bleu-gris discret */
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
+.workspaceTrigger {
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  color: #dbe0e3;
+  cursor: pointer;
+  text-align: left;
+  border: 1px solid #23292c;
+  border-radius: 9px;
+  background: #0d1213;
+  transition: 150ms ease;
+}
+
+.workspaceTrigger:hover {
+  border-color: #323a3d;
+  background: #111718;
+}
+
+.workspaceMark,
+.tenantInitial {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #101406;
+  font-weight: 750;
+  background: var(--accent);
+}
+
+.workspaceMark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 11px;
+}
+
+.workspaceCopy {
+  min-width: 0;
+  flex: 1;
+}
+
+.workspaceCopy strong,
+.workspaceLabel {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workspaceLabel {
+  margin-bottom: 2px;
+  color: #687176;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
   text-transform: uppercase;
+}
+
+.workspaceCopy strong {
+  color: #edf0f2;
+  font-size: 11.5px;
+  font-weight: 580;
+}
+
+.workspaceChevron {
+  flex: 0 0 auto;
+  color: #687176;
+  transition: transform 150ms ease;
+}
+
+.workspaceChevronOpen {
+  transform: rotate(180deg);
+}
+
+.projectList {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  padding-left: 8px;
+  border-left: 1px solid #202628;
 }
 
 .tenantButton {
   width: 100%;
+  min-height: 38px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid #182238;
-  background: #0f172a;
-  color: #8fa0b8;
+  gap: 9px;
+  padding: 5px 7px;
+  color: #8f989d;
   cursor: pointer;
   text-align: left;
-  transition:
-    background-color 0.12s ease,
-    border-color 0.12s ease;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  transition: 150ms ease;
 }
 
 .tenantButton:hover {
-  background: #131b2e;
-  border-color: #233152;
-  color: #f1f5f9;
-}
-.tenantButtonActive {
-  color: #ffffff;
-  background: #1a2744;
-  border-color: #2b3d66;
+  color: #e6e9eb;
+  background: #111719;
 }
 
-.tenantButtonActive .tenantInitial {
-  background: #2563eb;
-  color: #ffffff;
-  border: none;
+.tenantButtonActive {
+  color: #f3f5f6;
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.tenantInitial {
+  width: 25px;
+  height: 25px;
+  border-radius: 7px;
+  font-size: 9px;
+}
+
+.tenantButton:not(.tenantButtonActive) .tenantInitial {
+  color: #aab1b5;
+  border: 1px solid #2b3235;
+  background: #151b1d;
 }
 
 .tenantText {
-  flex: 1;
   min-width: 0;
+  flex: 1;
 }
 
 .tenantText strong {
   display: block;
   overflow: hidden;
+  color: inherit;
+  font-size: 11px;
+  font-weight: 560;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  font-weight: 500;
-  color: #e2e8f0;
 }
 
 .chevron {
-  color: #475569;
+  margin-left: auto;
+  color: #50585c;
 }
 
-/* Navigation principale */
+.sectionHeader {
+  padding: 0 9px 7px;
+  overflow: hidden;
+  color: #5f686d;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .nav {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  flex: 1;
 }
 
 .navItem {
+  position: relative;
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  color: #8fa0b8; /* Texte neutre */
-  font-size: 13px;
-  font-weight: 500;
+  padding: 0 10px;
+  color: #929a9f;
+  font-size: 12px;
+  font-weight: 520;
   text-decoration: none;
-  transition:
-    background-color 0.12s ease,
-    color 0.12s ease;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: 150ms ease;
 }
+
 .navItem:hover {
-  color: #f1f5f9;
-  background: #131b2e;
+  color: #eef1f2;
+  background: #111719;
+}
+
+.navIcon {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  display: grid;
+  place-items: center;
+  color: #70797e;
+  transition: 150ms ease;
+}
+
+.navItem:hover .navIcon {
+  color: #c3c9cc;
 }
 
 .navItemActive {
-  color: #ffffff !important;
-  background: #1a2744; /* Bleuté uni et mat */
-  border: 1px solid #2b3d66; /* Bordure nette, aucune ombre */
-  font-weight: 500;
+  color: #ffffff;
+  background: linear-gradient(
+    90deg,
+    rgba(1, 75, 208, 0.24),
+    rgba(0, 191, 239, 0.08)
+  );
+  border-color: var(--accent-border);
+  box-shadow:
+    inset 3px 0 0 var(--accent),
+    0 0 20px var(--accent-glow);
 }
 
-.navItemActive svg {
-  color: #ffffff; /* Icône blanche unie */
+.navItemActive::before {
+  position: absolute;
+  left: -1px;
+  width: 2px;
+  height: 18px;
+  content: "";
+  border-radius: 999px;
+  background: var(--accent);
 }
-/* Profil utilisateur en bas */
+
+.navItemActive .navIcon {
+  color: var(--accent);
+}
+
 .profile {
+  min-height: 68px;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 8px 4px;
-  margin-top: auto;
-  border-top: 1px solid rgba(30, 41, 59, 0.7);
+  gap: 9px;
+  padding: 11px 12px;
+  border-top: 1px solid #171c1e;
+  background: #090d0e;
 }
 
 .avatar {
-  width: 28px;
-  height: 28px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #1e293b;
-  color: #94a3b8;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  display: grid;
+  place-items: center;
+  color: #141705;
   font-size: 10px;
-  font-weight: 600;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-weight: 800;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .profileInfo {
-  flex: 1;
   min-width: 0;
+  flex: 1;
 }
 
-.profileInfo strong {
+.profileInfo strong,
+.profileInfo span {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 12px;
-  font-weight: 500;
-  color: #e2e8f0;
+}
+
+.profileInfo strong {
+  color: #dfe3e5;
+  font-size: 10.5px;
+  font-weight: 580;
 }
 
 .profileInfo span {
-  display: block;
-  font-size: 11px;
-  color: #64748b;
+  margin-top: 2px;
+  color: #626b70;
+  font-size: 9px;
+  text-transform: capitalize;
 }
 
 .logoutBtn {
-  background: none;
-  border: none;
-  color: #64748b;
+  width: 29px;
+  height: 29px;
+  flex: 0 0 29px;
+  display: grid;
+  place-items: center;
+  color: #697277;
   cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  transition: color 0.15s;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  transition: 150ms ease;
 }
 
 .logoutBtn:hover {
-  color: #ef4444;
+  color: #ff8b8b;
+  border-color: rgba(255, 107, 107, 0.16);
+  background: rgba(255, 107, 107, 0.08);
+}
+
+.sidebarCollapsed .brand {
+  justify-content: center;
+  padding-inline: 10px;
+}
+
+.sidebarCollapsed .brandIdentity {
+  gap: 0;
+}
+
+.sidebarCollapsed .brandCopy,
+.sidebarCollapsed .workspaceCopy,
+.sidebarCollapsed .workspaceChevron,
+.sidebarCollapsed .projectList,
+.sidebarCollapsed .sectionHeader,
+.sidebarCollapsed .itemLabel,
+.sidebarCollapsed .profileInfo,
+.sidebarCollapsed .logoutBtn {
+  display: none;
+}
+
+.sidebarCollapsed .collapseButton {
+  position: absolute;
+  top: 51px;
+  left: 50%;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  transform: translateX(-50%);
+  border-color: #252b2d;
+  background: #101516;
+}
+
+.sidebarCollapsed .sidebarScrollArea {
+  padding: 20px 9px 16px;
+}
+
+.sidebarCollapsed .workspaceTrigger,
+.sidebarCollapsed .navItem {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.sidebarCollapsed .workspaceTrigger {
+  min-height: 42px;
+}
+
+.sidebarCollapsed .navItemActive::before {
+  display: none;
+}
+
+.sidebarCollapsed .profile {
+  justify-content: center;
+  padding-inline: 8px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 0 24px;
+  border-bottom: 1px solid #1a2022;
+  background: rgba(9, 13, 14, 0.84);
+  backdrop-filter: blur(14px);
+}
+
+.headerTitle {
+  margin: 0;
+  color: #f3f5f6;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.headerMeta {
+  padding: 4px 9px;
+  color: #8e979b;
+  font-size: 10px;
+  font-weight: 550;
+  border: 1px solid #252c2e;
+  border-radius: 999px;
+  background: #0e1314;
+}
+
+.content {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.main {
+  flex: 1;
+  overflow: auto;
+  scroll-behavior: smooth;
+}
+
+.main::-webkit-scrollbar {
+  width: 6px;
+}
+
+.main::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: #2b3235;
+}
+
+@media (max-width: 960px) {
+  .sidebar {
+    --sidebar-width: 250px;
+  }
 }

@@ -1,16 +1,15 @@
-/* ─── Panel ────────────────────────────────────────────────────────────────── */
 .panel {
   margin-top: 12px;
-  border: 1px solid rgba(82, 116, 168, 0.24);
+  border: 1px solid var(--border-default);
   border-radius: 9px;
   overflow: hidden;
-  color: #dbe5f6;
+  color: var(--text-primary);
   background:
-    linear-gradient(180deg, rgba(7, 21, 40, 0.96), rgba(4, 13, 27, 0.98)),
-    #061222;
+    linear-gradient(180deg, rgba(10, 20, 34, 0.97), rgba(7, 15, 27, 0.99)),
+    var(--surface-1);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 16px 32px rgba(0, 0, 0, 0.16);
+    inset 0 1px 0 rgba(255, 255, 255, 0.025),
+    var(--shadow-md);
 }
 
 /* ─── Header ───────────────────────────────────────────────────────────────── */
@@ -32,7 +31,7 @@
 
 .titleGroup h2 {
   margin: 0;
-  color: #f3f7ff;
+  color: var(--text-primary);
   font-size: 18px;
   font-weight: 850;
 }
@@ -44,8 +43,8 @@
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  color: #9fb0ca;
-  background: rgba(112, 139, 181, 0.14);
+  color: var(--text-secondary);
+  background: rgba(115, 160, 210, 0.1);
   font-size: 11px;
   font-weight: 850;
 }
@@ -66,10 +65,10 @@
 .addButton,
 .pageSize {
   height: 32px;
-  border: 1px solid rgba(82, 116, 168, 0.28);
+  border: 1px solid var(--border-default);
   border-radius: 7px;
-  color: #b9c6dc;
-  background: rgba(2, 10, 21, 0.78);
+  color: var(--text-secondary);
+  background: rgba(5, 12, 22, 0.78);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
   font-size: 11px;
   font-weight: 750;
@@ -89,7 +88,7 @@
 }
 
 .searchBox svg {
-  color: #7f90ab;
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -98,13 +97,13 @@
   min-width: 0;
   border: 0;
   outline: 0;
-  color: #dce7fa;
+  color: var(--text-primary);
   background: transparent;
   font: inherit;
 }
 
 .searchBox input::placeholder {
-  color: #657895;
+  color: var(--text-muted);
 }
 
 .filterButton,
@@ -118,14 +117,19 @@
 }
 
 .filterButton {
-  color: #c2cee1;
+  color: var(--text-secondary);
 }
 
 .addButton {
-  border-color: rgba(35, 100, 255, 0.72);
+  border-color: var(--accent-border);
   color: #ffffff;
-  background: linear-gradient(135deg, #236dff, #0e45f5);
-  box-shadow: 0 10px 22px rgba(24, 85, 255, 0.28);
+  background: linear-gradient(
+    135deg,
+    var(--brand-blue-deep),
+    var(--brand-blue) 58%,
+    var(--brand-cyan)
+  );
+  box-shadow: var(--shadow-accent);
 }
 
 /* ─── Table shell ──────────────────────────────────────────────────────────── */
@@ -140,7 +144,7 @@
 }
 
 .table thead {
-  background: rgba(20, 39, 64, 0.86);
+  background: rgba(16, 32, 56, 0.9);
 }
 
 .table th,
@@ -151,25 +155,25 @@
 }
 
 .table th {
-  color: #9eacc3;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 800;
 }
 
 .table td {
-  border-bottom: 1px solid rgba(82, 116, 168, 0.12);
-  color: #c9d5e8;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
   font-size: 12px;
   font-weight: 650;
 }
 
 .row {
-  background: rgba(5, 16, 31, 0.12);
+  background: rgba(5, 12, 22, 0.12);
   transition: background 0.16s ease;
 }
 
 .row:hover {
-  background: rgba(19, 44, 78, 0.34);
+  background: rgba(8, 125, 255, 0.055);
 }
 
 /* ─── Client cell ──────────────────────────────────────────────────────────── */
@@ -215,13 +219,13 @@
 }
 
 .clientInfo strong {
-  color: #eef4ff;
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 850;
 }
 
 .clientInfo small {
-  color: #71839e;
+  color: var(--text-muted);
   font-size: 10px;
   font-weight: 700;
 }
@@ -253,34 +257,34 @@
 
 /* Nouveau lead — ambre */
 .statusNouveauLead {
-  color: #ffb82e;
-  background: rgba(255, 170, 30, 0.12);
-  border: 1px solid rgba(255, 184, 46, 0.28);
+  color: var(--warning);
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-border);
 }
 .dotAmber {
-  background: #ffb82e;
+  background: var(--warning);
   box-shadow: 0 0 5px rgba(255, 184, 46, 0.7);
 }
 
 /* Devis envoyé — bleu */
 .statusDevisEnvoye {
-  color: #4d9fff;
-  background: rgba(40, 110, 255, 0.13);
-  border: 1px solid rgba(77, 159, 255, 0.32);
+  color: var(--brand-blue);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
 }
 .dotBlue {
-  background: #4d9fff;
+  background: var(--brand-blue);
   box-shadow: 0 0 5px rgba(77, 159, 255, 0.7);
 }
 
 /* Devis signé — vert */
 .statusDevisSigne {
-  color: #27f090;
-  background: rgba(23, 197, 99, 0.13);
-  border: 1px solid rgba(39, 240, 144, 0.32);
+  color: var(--success);
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
 }
 .dotGreen {
-  background: #27f090;
+  background: var(--success);
   box-shadow: 0 0 5px rgba(39, 240, 144, 0.7);
 }
 
@@ -299,7 +303,7 @@
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(154, 173, 196, 0.09);
 }
 
 .scoreFill {
@@ -311,17 +315,17 @@
 }
 
 .scoreLabelHigh .scoreFill {
-  background: #27f181;
+  background: var(--success);
   box-shadow: 0 0 8px rgba(39, 241, 129, 0.55);
 }
 
 .scoreLabelMedium .scoreFill {
-  background: #ffb11f;
+  background: var(--warning);
   box-shadow: 0 0 8px rgba(255, 177, 31, 0.5);
 }
 
 .scoreLabelLow .scoreFill {
-  background: #ff5c72;
+  background: var(--danger);
   box-shadow: 0 0 8px rgba(255, 92, 114, 0.5);
 }
 
@@ -339,19 +343,19 @@
 }
 
 .scoreNum small {
-  color: #7e8798;
+  color: var(--text-muted);
   font-size: 9px;
   font-weight: 700;
 }
 
 .scoreLabelHigh .scoreNum {
-  color: #27f181;
+  color: var(--success);
 }
 .scoreLabelMedium .scoreNum {
-  color: #ffb11f;
+  color: var(--warning);
 }
 .scoreLabelLow .scoreNum {
-  color: #ff5c72;
+  color: var(--danger);
 }
 
 /* ─── Qualification badge ──────────────────────────────────────────────────── */
@@ -374,29 +378,29 @@
 
 /* Chaud 🔥 */
 .qualifChaud {
-  color: #ff7043;
+  color: #ff7a4d;
   background: rgba(255, 90, 40, 0.13);
   border: 1px solid rgba(255, 112, 67, 0.32);
 }
 
 /* Tiède 〜 */
 .qualifTiede {
-  color: #ffb11f;
+  color: var(--warning);
   background: rgba(255, 166, 20, 0.12);
   border: 1px solid rgba(255, 177, 31, 0.28);
 }
 
 /* Froid ❄ */
 .qualifFroid {
-  color: #4db8ff;
+  color: var(--brand-cyan-soft);
   background: rgba(40, 140, 255, 0.12);
   border: 1px solid rgba(77, 184, 255, 0.28);
 }
 
 .qualifDefault {
-  color: #8da0bb;
-  background: rgba(100, 120, 160, 0.1);
-  border: 1px solid rgba(100, 120, 160, 0.2);
+  color: var(--text-secondary);
+  background: rgba(115, 160, 210, 0.08);
+  border: 1px solid var(--border-subtle);
 }
 
 /* ─── Source ───────────────────────────────────────────────────────────────── */
@@ -445,9 +449,9 @@
 .iconButton,
 .pageButton,
 .pageButtonActive {
-  border: 1px solid rgba(82, 116, 168, 0.26);
-  color: #c5d1e5;
-  background: rgba(2, 10, 21, 0.62);
+  border: 1px solid var(--border-default);
+  color: var(--text-secondary);
+  background: rgba(5, 12, 22, 0.62);
   cursor: pointer;
   font-size: 11px;
   font-weight: 800;
@@ -464,7 +468,7 @@
   padding: 0;
   border-color: transparent;
   background: transparent;
-  color: #8fa0bb;
+  color: var(--text-muted);
 }
 
 /* ─── Pagination ───────────────────────────────────────────────────────────── */
@@ -479,7 +483,7 @@
 
 .pagination p {
   margin: 0;
-  color: #8da0bb;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 700;
 }
@@ -488,7 +492,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  color: #8799b5;
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 800;
 }
@@ -510,9 +514,9 @@
 }
 
 .pageButtonActive {
-  border-color: #246fff;
+  border-color: var(--accent);
   color: #ffffff;
-  background: rgba(35, 100, 255, 0.18);
+  background: rgba(8, 125, 255, 0.18);
 }
 
 .pageSize {
@@ -520,7 +524,7 @@
 }
 
 .pageIndicator {
-  color: #8799b5;
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 800;
 }
@@ -566,10 +570,10 @@
   align-items: center;
   gap: 6px;
   padding: 0 12px;
-  border: 1px solid rgba(35, 100, 255, 0.5);
+  border: 1px solid var(--accent-border);
   border-radius: 7px;
-  color: #7eaaff;
-  background: rgba(35, 100, 255, 0.1);
+  color: var(--brand-cyan-soft);
+  background: var(--accent-soft);
   cursor: pointer;
   font-size: 11px;
   font-weight: 750;
@@ -579,9 +583,9 @@
     border-color 0.15s;
 }
 .searchApplyButton:hover {
-  background: rgba(35, 100, 255, 0.18);
-  border-color: rgba(35, 100, 255, 0.7);
-  color: #aac8ff;
+  background: rgba(8, 125, 255, 0.18);
+  border-color: var(--border-active);
+  color: var(--brand-cyan-soft);
 }
 
 /* ─── Clear search ─────────────────────────────────────────────────────────── */
@@ -594,14 +598,14 @@
   flex-shrink: 0;
   border: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
-  color: #8fa0bb;
+  background: rgba(154, 173, 196, 0.09);
+  color: var(--text-muted);
   cursor: pointer;
   padding: 0;
 }
 .clearSearch:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #c5d1e5;
+  background: rgba(154, 173, 196, 0.16);
+  color: var(--text-secondary);
 }
 
 /* ─── Filter button ────────────────────────────────────────────────────────── */
@@ -615,10 +619,10 @@
   align-items: center;
   gap: 6px;
   padding: 0 11px;
-  border: 1px solid rgba(82, 116, 168, 0.28);
+  border: 1px solid var(--border-default);
   border-radius: 7px;
-  color: #b9c6dc;
-  background: rgba(2, 10, 21, 0.78);
+  color: var(--text-secondary);
+  background: rgba(5, 12, 22, 0.78);
   cursor: pointer;
   font-size: 11px;
   font-weight: 750;
@@ -628,17 +632,17 @@
     border-color 0.15s;
 }
 .filterButton:hover {
-  background: rgba(19, 44, 78, 0.5);
-  border-color: rgba(82, 116, 168, 0.5);
+  background: rgba(18, 38, 64, 0.72);
+  border-color: var(--border-strong);
 }
 .filterButtonActive {
-  border-color: rgba(82, 116, 168, 0.6);
-  color: #dce7fa;
-  background: rgba(19, 44, 78, 0.4);
+  border-color: var(--border-active);
+  color: var(--text-primary);
+  background: rgba(8, 125, 255, 0.09);
 }
 
 .filterChevron {
-  color: #657895;
+  color: var(--text-muted);
   transition: transform 0.2s ease;
 }
 
@@ -649,7 +653,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  background: rgba(35, 100, 255, 0.7);
+  background: var(--accent);
   color: #fff;
   font-size: 10px;
   font-weight: 800;
@@ -663,9 +667,9 @@
   right: 0;
   z-index: 100;
   width: 300px;
-  border: 1px solid rgba(82, 116, 168, 0.3);
+  border: 1px solid var(--border-default);
   border-radius: 10px;
-  background: rgba(6, 17, 35, 0.98);
+  background: rgba(8, 17, 30, 0.985);
   box-shadow:
     0 8px 32px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.04);
@@ -677,8 +681,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px 10px;
-  border-bottom: 1px solid rgba(82, 116, 168, 0.15);
-  color: #c8d6ec;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 800;
 }
@@ -689,7 +693,7 @@
   gap: 4px;
   border: none;
   background: transparent;
-  color: #6b84a2;
+  color: var(--text-muted);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -697,7 +701,7 @@
   transition: color 0.15s;
 }
 .resetLink:hover {
-  color: #ff6b6b;
+  color: var(--danger);
 }
 
 .filtersDropdownBody {
@@ -714,7 +718,7 @@
 }
 
 .filterFieldLabel {
-  color: #8da0bb;
+  color: var(--text-secondary);
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
@@ -732,10 +736,10 @@
   flex: 1;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid rgba(82, 116, 168, 0.28);
+  border: 1px solid var(--border-default);
   border-radius: 7px;
-  color: #dce7fa;
-  background: rgba(2, 10, 21, 0.6);
+  color: var(--text-primary);
+  background: rgba(5, 12, 22, 0.72);
   font-size: 12px;
   font-weight: 700;
   outline: none;
@@ -743,10 +747,10 @@
   transition: border-color 0.15s;
 }
 .priceInput::placeholder {
-  color: #4a607a;
+  color: var(--text-disabled);
 }
 .priceInput:focus {
-  border-color: rgba(35, 100, 255, 0.5);
+  border-color: var(--accent-border);
 }
 .priceInput::-webkit-inner-spin-button,
 .priceInput::-webkit-outer-spin-button {
@@ -755,7 +759,7 @@
 }
 
 .priceSep {
-  color: #4a607a;
+  color: var(--text-disabled);
   font-size: 12px;
   flex-shrink: 0;
 }
@@ -770,10 +774,10 @@
 .devisStatusChip {
   height: 26px;
   padding: 0 10px;
-  border: 1px solid rgba(82, 116, 168, 0.25);
+  border: 1px solid var(--border-default);
   border-radius: 6px;
-  color: #8da0bb;
-  background: rgba(2, 10, 21, 0.5);
+  color: var(--text-secondary);
+  background: rgba(5, 12, 22, 0.56);
   font-size: 11px;
   font-weight: 750;
   cursor: pointer;
@@ -781,20 +785,20 @@
   white-space: nowrap;
 }
 .devisStatusChip:hover {
-  border-color: rgba(82, 116, 168, 0.5);
-  color: #c5d1e5;
-  background: rgba(19, 44, 78, 0.3);
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+  background: rgba(18, 38, 64, 0.5);
 }
 .devisStatusChipActive {
-  border-color: rgba(35, 100, 255, 0.6);
-  color: #7eaaff;
-  background: rgba(35, 100, 255, 0.15);
+  border-color: var(--border-active);
+  color: var(--brand-cyan-soft);
+  background: var(--accent-soft);
 }
 
 /* ─── Dropdown footer ──────────────────────────────────────────────────────── */
 .filtersDropdownFooter {
   padding: 10px 14px 12px;
-  border-top: 1px solid rgba(82, 116, 168, 0.15);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .applyButton {
@@ -804,7 +808,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border: 1px solid rgba(35, 100, 255, 0.55);
+  border: 1px solid var(--accent-border);
   border-radius: 7px;
   color: #fff;
   background: linear-gradient(
@@ -819,4 +823,30 @@
 }
 .applyButton:hover {
   opacity: 0.88;
+}
+
+/* ─── Cohérence avec le thème global Monetiq Flow ─────────────────────────── */
+.statusSelect:focus,
+.pageSize:focus,
+.priceInput:focus,
+.searchBox:focus-within {
+  border-color: var(--border-active);
+  box-shadow: 0 0 0 3px rgba(0, 200, 232, 0.07);
+}
+
+.filterButton:hover,
+.actions button:hover,
+.iconButton:hover,
+.pageButton:hover {
+  color: var(--text-primary);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.addButton:hover,
+.applyButton:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    0 12px 28px rgba(1, 75, 208, 0.3),
+    0 0 16px rgba(0, 200, 232, 0.08);
 }
