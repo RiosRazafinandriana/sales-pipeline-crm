@@ -1,0 +1,44 @@
+import type {
+  CommercialLead,
+  KanbanStage,
+} from "../commercialDashboard.types";
+import { LeadCard } from "./LeadCard";
+import styles from "../CommercialDashboardPage.module.css";
+
+type KanbanColumnProps = {
+  stage: KanbanStage;
+  leads: CommercialLead[];
+  onOpenLead: (lead: CommercialLead) => void;
+};
+
+export function KanbanColumn({
+  stage,
+  leads,
+  onOpenLead,
+}: KanbanColumnProps) {
+  return (
+    <section
+      className={`${styles.kanbanColumn} ${
+        stage.tone === "success"
+          ? styles.kanbanColumnSuccess
+          : styles.kanbanColumnWarning
+      }`}
+      aria-labelledby={`stage-${stage.id}`}
+    >
+      <header className={styles.columnHeader}>
+        <h2 id={`stage-${stage.id}`}>{stage.label}</h2>
+        <span>{leads.length}</span>
+      </header>
+
+      <div className={styles.columnCards}>
+        {leads.length > 0 ? (
+          leads.map((lead) => (
+            <LeadCard key={lead.id} lead={lead} onOpen={onOpenLead} />
+          ))
+        ) : (
+          <div className={styles.emptyColumn}>Aucun lead pour ces filtres.</div>
+        )}
+      </div>
+    </section>
+  );
+}

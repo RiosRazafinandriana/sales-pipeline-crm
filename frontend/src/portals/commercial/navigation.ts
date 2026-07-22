@@ -16,7 +16,11 @@ export type CommercialNavigationItem = {
 };
 
 export const commercialNavigation: CommercialNavigationItem[] = [
-  { label: "Dashboard", to: "/commercial/dashboard", icon: BarChart3 },
+  {
+    label: "Actions commerciales",
+    to: "/commercial/dashboard",
+    icon: BarChart3,
+  },
   {
     label: "Leads",
     to: "/commercial/leads",

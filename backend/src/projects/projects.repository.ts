@@ -25,4 +25,32 @@ export class ProjectsRepository {
 
     return data ?? [];
   }
+
+  async findActiveByCommercialId(
+    commercialId: string,
+  ): Promise<ProjectRecord[]> {
+    const { data, error } = await this.supabase
+      .from('commercial_projects')
+      .select(
+        'projects!inner(id, account_id, project_name, project_slug, status)',
+      )
+      .eq('commercial_id', commercialId)
+      .eq('projects.status', 'active');
+
+    if (error) {
+      throw new Error(
+        `[ProjectsRepository] findActiveByCommercialId: ${error.message}`,
+      );
+    }
+
+    return (data ?? [])
+      .flatMap((assignment) => {
+        const relation = assignment.projects;
+        const project = Array.isArray(relation) ? relation[0] : relation;
+        return project ? [project as ProjectRecord] : [];
+      })
+      .sort((left, right) =>
+        left.project_name.localeCompare(right.project_name, 'fr'),
+      );
+  }
 }

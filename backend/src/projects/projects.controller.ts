@@ -6,14 +6,17 @@ import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface
 import { ProjectsService } from './projects.service';
 
 @Controller('api/projects')
-@Roles('client')
+@Roles('client', 'commercial')
 @UseGuards(RolesGuard)
 export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Get()
   async findMine(@CurrentUser() user: AuthenticatedUser) {
-    const data = await this.projectsService.findCurrentClientProjects(user.id);
+    const data = await this.projectsService.findAccessibleProjects(
+      user.id,
+      user.role,
+    );
     return { success: true, data };
   }
 }

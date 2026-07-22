@@ -49,7 +49,10 @@ export function ProjectProvider({ children }: ProjectProviderProps) {
   useEffect(() => {
     let cancelled = false;
 
-    if (!user || user.role !== ROLES.client) {
+    const hasProjectAccess =
+      user?.role === ROLES.client || user?.role === ROLES.commercial;
+
+    if (!user || !hasProjectAccess) {
       if (!user && previousUserId.current) {
         clearStoredProjectId(previousUserId.current);
       }
@@ -122,13 +125,14 @@ export function ProjectProvider({ children }: ProjectProviderProps) {
     const projects = belongsToCurrentUser ? state.projects : [];
     const currentProject =
       projects.find((project) => project.id === state.selectedProjectId) ?? null;
-    const isClient = user?.role === ROLES.client;
+    const hasProjectAccess =
+      user?.role === ROLES.client || user?.role === ROLES.commercial;
 
     return {
       projects,
       currentProject,
       loading:
-        isClient && (!belongsToCurrentUser || state.loading),
+        hasProjectAccess && (!belongsToCurrentUser || state.loading),
       error: belongsToCurrentUser ? state.error : null,
       selectProject: (projectId: string) => {
         if (!user || !projects.some((project) => project.id === projectId)) {

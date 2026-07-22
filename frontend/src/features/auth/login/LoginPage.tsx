@@ -43,22 +43,24 @@ export default function LoginPage() {
     selectProject,
   } = useProject();
 
-  const clientHasNoProject =
+  const hasProjectAccess =
+    user?.role === ROLES.client || user?.role === ROLES.commercial;
+  const userHasNoProject =
     isAuthenticated &&
-    user?.role === ROLES.client &&
+    hasProjectAccess &&
     !projectsLoading &&
     !projectsError &&
     projects.length === 0;
   const showProjectSelection =
     isAuthenticated &&
-    user?.role === ROLES.client &&
+    hasProjectAccess &&
     !projectsLoading &&
     projects.length > 1 &&
     !currentProject;
   const displayedError =
     formError ||
     projectsError ||
-    (clientHasNoProject
+    (userHasNoProject
       ? "Aucun projet actif n'est associé à ce compte."
       : null) ||
     (!isAuthenticated ? authError : null);
@@ -70,19 +72,19 @@ export default function LoginPage() {
   useEffect(() => {
     if (authLoading || !isAuthenticated || !user) return;
 
-    if (user.role === ROLES.client) {
+    if (user.role === ROLES.client || user.role === ROLES.commercial) {
       if (projectsLoading || !currentProject) return;
-      navigate(routes.clientDashboard, { replace: true });
+      navigate(
+        user.role === ROLES.client
+          ? routes.clientDashboard
+          : routes.commercialDashboard,
+        { replace: true },
+      );
       return;
     }
 
     if (user.role === ROLES.admin) {
       navigate(routes.adminDashboard, { replace: true });
-      return;
-    }
-
-    if (user.role === ROLES.commercial) {
-      navigate(routes.commercialDashboard, { replace: true });
       return;
     }
 

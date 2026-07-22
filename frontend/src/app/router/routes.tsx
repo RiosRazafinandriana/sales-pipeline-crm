@@ -20,10 +20,9 @@ export const appRoutes = [
       { path: "/admin", element: <Navigate to={routes.adminDashboard} replace /> },
       {
         element: <ProjectGuard />,
-        children: [clientRoutes],
+        children: [clientRoutes, commercialRoutes],
       },
       adminRoutes,
-      commercialRoutes,
     ],
   },
   { path: "*", element: <Navigate to="/" replace /> },

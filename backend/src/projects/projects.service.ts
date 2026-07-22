@@ -6,9 +6,14 @@ import { ProjectsRepository } from './projects.repository';
 export class ProjectsService {
   constructor(private readonly projectsRepository: ProjectsRepository) {}
 
-  async findCurrentClientProjects(clientId: string): Promise<ProjectDto[]> {
+  async findAccessibleProjects(
+    userId: string,
+    role?: string,
+  ): Promise<ProjectDto[]> {
     const projects =
-      await this.projectsRepository.findActiveByAccountId(clientId);
+      role === 'commercial'
+        ? await this.projectsRepository.findActiveByCommercialId(userId)
+        : await this.projectsRepository.findActiveByAccountId(userId);
 
     return projects.map((project) => new ProjectDto(project));
   }
