@@ -105,6 +105,24 @@ export class AuthRepository {
     }
   }
 
+  async createCommercialAccount(
+    userId: string,
+    firstName: string,
+    lastName: string,
+  ): Promise<void> {
+    const { error } = await this.supabase.from('commercial_accounts').insert({
+      id: userId,
+      first_name: firstName,
+      last_name: lastName,
+    });
+
+    if (error) {
+      throw new Error(
+        `[AuthRepository] createCommercialAccount: ${error.message}`,
+      );
+    }
+  }
+
   // Compensation si la création du profil échoue après l'insertion du user
   // (pas de transaction cross-tables via supabase-js — voir note dans le service).
   async deleteUser(userId: string): Promise<void> {

@@ -2,12 +2,12 @@
 -- TABLES
 -- =============================================================================
 
--- juste créer une table commercial_accounts avec la même logique (1-1)
 CREATE TABLE IF NOT EXISTS "roles" (
 	"id" SERIAL PRIMARY KEY,
 	"role_name" TEXT NOT NULL UNIQUE
 );
 
+-- juste créer une table <nom_role>_accounts avec la même logique (1-1)
 CREATE TABLE IF NOT EXISTS "users" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"email" TEXT NOT NULL UNIQUE,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacte, devis_envoye, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacté, intéressé, devis_envoyé, en_attente_reponse, acquis, perdu
 	"scoring" INTEGER,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
 	"custom_fields_value" JSONB,
@@ -82,6 +82,13 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"stripe_payment_link" TEXT,
 	"pdf_url" TEXT,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "reponses" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"devis_id" UUID NOT NULL REFERENCES "devis"("id") ON DELETE CASCADE,
+	"canal" TEXT, -- valeurs : gmail, whatsapp, ...
+	"received_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW() 
 );
 
 CREATE TABLE IF NOT EXISTS "relances" (
@@ -143,6 +150,9 @@ CREATE TABLE IF NOT EXISTS automation_logs (
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
+CREATE INDEX IF NOT EXISTS idx_reponses_devis_id ON reponses (devis_id);
+CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_reponses_devis_received ON reponses (devis_id, received_at DESC);
 
 
 -- Index pour accélérer les recherches par ID Make ou statut

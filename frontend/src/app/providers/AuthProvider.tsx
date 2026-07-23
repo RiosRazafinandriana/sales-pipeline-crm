@@ -29,12 +29,16 @@ type AuthProviderProps = {
 };
 
 function getErrorMessage(error: unknown): string {
-  if (isAxiosError<{ message?: string }>(error)) {
+  if (isAxiosError<{ error?: string; message?: string }>(error)) {
     if (!error.response) {
       return "Impossible de contacter le serveur. Vérifiez votre connexion.";
     }
 
-    return error.response?.data?.message ?? error.message;
+    return (
+      error.response.data?.error ??
+      error.response.data?.message ??
+      error.message
+    );
   }
 
   return error instanceof Error ? error.message : "Une erreur est survenue";

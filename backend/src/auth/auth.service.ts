@@ -8,12 +8,20 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { AuthRepository, UserRecord } from './auth.repository';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
+import { RegisterClientDto } from './dto/register-client.dto';
+import { RegisterCommercialDto } from './dto/register-commercial.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
 
 export interface AuthTokens {
   access_token: string;
   refresh_token: string;
+}
+
+// Compte créé par un admin : pas de tokens, l'utilisateur se connecte via /login.
+export interface CreatedAccount {
+  id: string;
+  email: string;
+  role: string;
 }
 
 const BCRYPT_ROUNDS = 10;
@@ -44,7 +52,9 @@ export class AuthService {
     return this.issueAndPersistTokens(user.id, user.email);
   }
 
-  async register(dto: RegisterDto): Promise<AuthTokens> {
+  // Réservé à l'admin. Ne renvoie pas de tokens : l'utilisateur créé se
+  // connectera ensuite via /login.
+  async registerClient(dto: RegisterClientDto): Promise<CreatedAccount> {
     const existing = await this.authRepository.findByEmail(dto.email);
     if (existing) {
       throw new ConflictException('Un compte existe déjà avec cet email');
@@ -73,7 +83,37 @@ export class AuthService {
       throw err;
     }
 
-    return this.issueAndPersistTokens(user.id, user.email);
+    return { id: user.id, email: user.email, role: 'client' };
+  }
+
+  // Réservé à l'admin. Ne renvoie pas de tokens (voir register).
+  async registerCommercial(dto: RegisterCommercialDto): Promise<CreatedAccount> {
+    const existing = await this.authRepository.findByEmail(dto.email);
+    if (existing) {
+      throw new ConflictException('Un compte existe déjà avec cet email');
+    }
+
+    const roleId = await this.authRepository.getRoleIdByName('commercial');
+    const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
+    const user = await this.authRepository.createUser(
+      dto.email,
+      passwordHash,
+      roleId,
+    );
+
+    // Même compensation que pour le client : pas de transaction cross-tables.
+    try {
+      await this.authRepository.createCommercialAccount(
+        user.id,
+        dto.first_name,
+        dto.last_name,
+      );
+    } catch (err) {
+      await this.authRepository.deleteUser(user.id);
+      throw err;
+    }
+
+    return { id: user.id, email: user.email, role: 'commercial' };
   }
 
   async refresh(refreshToken: string): Promise<AuthTokens> {

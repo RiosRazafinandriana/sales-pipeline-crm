@@ -1,8 +1,6 @@
 import {
   Controller,
   Get,
-  HttpException,
-  HttpStatus,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -19,43 +17,19 @@ export class DevisController {
 
   @Get()
   async getDashboard() {
-    try {
-      const data = await this.devisService.getDevisDashboard();
-      return { success: true, data };
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new HttpException(
-        { success: false, error: message },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.devisService.getDevisDashboard();
+    return { success: true, data };
   }
 
   @Get('/pipeline')
   async getPipeline(@Query() query: GetPipelineQueryDto) {
-    try {
-      const data = await this.devisService.getPipeline(query.projectId);
-      return { success: true, data };
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new HttpException(
-        { success: false, error: message },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.devisService.getPipeline(query.projectId);
+    return { success: true, data };
   }
 
   @Get('/stats')
   async getStatsParStatut() {
-    try {
-      const data = await this.devisService.getStatsParStatus();
-      return { success: true, data };
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new HttpException(
-        { success: false, error: message },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.devisService.getStatsParStatus();
+    return { success: true, data };
   }
 }

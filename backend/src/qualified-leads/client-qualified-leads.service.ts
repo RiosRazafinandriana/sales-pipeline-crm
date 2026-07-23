@@ -1,10 +1,10 @@
-import { Injectable } from "node_modules/@nestjs/common";
+import { Injectable } from "@nestjs/common";
 import { QualifiedLeadsRepository } from "./qualified-leads.repository";
 import { QualifiedLeadDashboardDto } from "./dto/qualified-lead-dashboard.dto";
 import { PaginatedDashboardResponseDto } from "./dto/paginated-dashboard-response.dto";
 
 @Injectable()
-export class QualifiedLeadsService {
+export class ClientQualifiedLeadsService {
     constructor(private readonly qualifiedRepository: QualifiedLeadsRepository){}
 
     async getQualifiedLeads(){
