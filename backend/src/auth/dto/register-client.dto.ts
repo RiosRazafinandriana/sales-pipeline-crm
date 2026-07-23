@@ -1,9 +1,8 @@
 import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 
-// Inscription d'un compte client (miroir de l'ancien trigger handle_new_user,
-// branche 'client'). Les rôles admin/commercial sont créés en interne, pas via
-// cette route publique.
-export class RegisterDto {
+// Création d'un compte client (branche 'client'). Route réservée à l'admin
+// (@Roles('admin')) : pas d'auto-inscription publique.
+export class RegisterClientDto {
   @IsEmail()
   email!: string;
 

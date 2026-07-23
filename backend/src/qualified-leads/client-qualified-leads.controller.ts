@@ -1,14 +1,14 @@
-import { Controller, Get, HttpException, HttpStatus, UseGuards, Query } from "node_modules/@nestjs/common";
-import { QualifiedLeadsService } from "./qualified-leads.service";
+import { Controller, Get, HttpException, HttpStatus, UseGuards, Query } from "@nestjs/common";
+import { ClientQualifiedLeadsService } from "./client-qualified-leads.service";
 import { RolesGuard } from "src/auth/roles.guard";
 import { Roles } from "src/auth/roles.decorator";
 import { GetDashboardQueryDto } from "./dto/get-dashboard-query.dto";
 
 @UseGuards(RolesGuard)
 @Roles('client')
-@Controller('api/qualifiedleads')
-export class QualifiedLeadsController {
-    constructor(private readonly qualifiedLeadsService: QualifiedLeadsService){}
+@Controller('api/client/qualifiedleads')
+export class ClientQualifiedLeadsController {
+    constructor(private readonly qualifiedLeadsService: ClientQualifiedLeadsService){}
 
     @Get()
     async getQualifiedLeads() {
