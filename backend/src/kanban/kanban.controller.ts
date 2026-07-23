@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put, Query, UseFilters, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Put, Query, UseGuards } from '@nestjs/common';
 import { KanbanService } from './kanban.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
