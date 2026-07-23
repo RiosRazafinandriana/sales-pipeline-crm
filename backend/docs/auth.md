@@ -1,0 +1,3 @@
+- endpoints /register accessibles uniquement via le rôle admin
+- ne pas oublier de seeder un compte admin via scripts/seed-admin.ts
+- trois rôles : admin, client, commercial
