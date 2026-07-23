@@ -31,7 +31,7 @@ export async function getQualifiedLeadsDashboard(
   search?: string,
 ): Promise<QualifiedLeadsDashboardPage> {
   const response = await apiClient.get<QualifiedLeadsDashboardApiResponse>(
-    "/api/qualifiedleads/dashboard",
+    "/api/client/qualifiedleads/dashboard",
     {
       params: {
         projectId,
