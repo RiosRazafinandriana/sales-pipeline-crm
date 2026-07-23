@@ -2,12 +2,12 @@
 -- TABLES
 -- =============================================================================
 
--- juste créer une table commercial_accounts avec la même logique (1-1)
 CREATE TABLE IF NOT EXISTS "roles" (
 	"id" SERIAL PRIMARY KEY,
 	"role_name" TEXT NOT NULL UNIQUE
 );
 
+-- juste créer une table <nom_role>_accounts avec la même logique (1-1)
 CREATE TABLE IF NOT EXISTS "users" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"email" TEXT NOT NULL UNIQUE,
@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacte, devis_envoye, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacté, devis_envoyé, acquis, perdu
 	"scoring" INTEGER,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
 	"custom_fields_value" JSONB,
