@@ -1,0 +1,29 @@
+import { Transform } from "class-transformer"
+import { IsArray, IsOptional, IsString } from "class-validator"
+
+const STATUS_MAP: Record<string, string[]> = {
+    a_contacter: ['nouveau'],
+    a_preparer: ['intéressé'],
+    a_envoyer: ['devis_envoyé'],
+    a_relancer: ['a_relancer'],
+    a_repondu: ['a_repondu'],
+    en_attente_reponse: ['en_attente_reponse']
+}
+
+export class GetLeadsStatusQueryDto {
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    @Transform(({ value }) => {
+        if (!value) {
+            return undefined
+        }
+
+        if (STATUS_MAP[value]) {
+            return STATUS_MAP[value]
+        }
+
+        return Array.isArray(value) ? value : [value]
+    })
+    statuses?: string[]
+}

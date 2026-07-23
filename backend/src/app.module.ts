@@ -12,6 +12,7 @@ import { AutomationLogsModule } from './automation/automation-logs.module';
 import { QualifiedLeadsModule } from './qualified-leads/qualified-leads.module';
 import { ProjectsModule } from './projects/projects.module';
 import { KpiModule } from './kpi/kpi.module';
+import { KanbanModule } from './kanban/kanban.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 @Module({
@@ -25,6 +26,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     QualifiedLeadsModule,
     ProjectsModule,
     KpiModule,
+    KanbanModule,
   ],
   controllers: [AppController],
   providers: [
