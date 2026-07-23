@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
-import { QualifiedLeadsController } from './qualified-leads.controller';
+import { ClientQualifiedLeadsController } from './client-qualified-leads.controller';
 import { QualifiedLeadsRepository } from './qualified-leads.repository';
-import { QualifiedLeadsService } from './qualified-leads.service';
+import { ClientQualifiedLeadsService } from './client-qualified-leads.service';
+import { CommercialQualifiedLeadsController } from './commercial-qualified-leads.controller';
+import { CommercialQualifiedLeadsService } from './commercial-qualified-leads.service';
 
 @Module({
-    controllers: [QualifiedLeadsController],
-    providers: [QualifiedLeadsRepository, QualifiedLeadsService],
-    exports: [QualifiedLeadsService],
+    controllers: [ClientQualifiedLeadsController, CommercialQualifiedLeadsController],
+    providers: [QualifiedLeadsRepository, ClientQualifiedLeadsService, CommercialQualifiedLeadsService],
+    exports: [ClientQualifiedLeadsService, CommercialQualifiedLeadsService],
 })
 export class QualifiedLeadsModule {}

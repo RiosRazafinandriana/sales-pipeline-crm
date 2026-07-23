@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "node_modules/@nestjs/common";
+import { Inject, Injectable } from "@nestjs/common";
 import { SUPABASE_CLIENT } from "src/config/supabase.providers";
 import { SupabaseClient } from '@supabase/supabase-js';
 

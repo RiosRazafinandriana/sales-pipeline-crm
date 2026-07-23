@@ -1,25 +1,37 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { CurrentUser } from './current-user.decorator';
 import { LoginDto } from './dto/login.dto';
 import { RefreshDto } from './dto/refresh.dto';
-import { RegisterDto } from './dto/register.dto';
+import { RegisterClientDto } from './dto/register-client.dto';
 import { RegisterCommercialDto } from './dto/register-commercial.dto';
 import type { AuthenticatedUser } from './interfaces/jwt-payload.interface';
 import { Public } from './public.decorator';
+import { Roles } from './roles.decorator';
+import { RolesGuard } from './roles.guard';
 
 @Controller('api/auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
-  @Public()
-  @Post('register')
-  async register(@Body() dto: RegisterDto) {
-    return this.authService.register(dto);
+  // Création de comptes réservée à l'admin (pas d'auto-inscription publique).
+  @UseGuards(RolesGuard)
+  @Roles('admin')
+  @Post('register/client')
+  async register(@Body() dto: RegisterClientDto) {
+    return this.authService.registerClient(dto);
   }
 
-  // TODO: reverrouiller avec @Roles('admin') + RolesGuard avant la prod.
-  @Public()
+  @UseGuards(RolesGuard)
+  @Roles('admin')
   @Post('register/commercial')
   async registerCommercial(@Body() dto: RegisterCommercialDto) {
     return this.authService.registerCommercial(dto);
