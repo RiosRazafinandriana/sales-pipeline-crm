@@ -6,12 +6,13 @@ import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 import { SupabaseModule } from './config/supabase.module';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './auth/auth.guard';
 import { AutomationLogsModule } from './automation/automation-logs.module';
 import { QualifiedLeadsModule } from './qualified-leads/qualified-leads.module';
 import { ProjectsModule } from './projects/projects.module';
 import { KpiModule } from './kpi/kpi.module';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 
 @Module({
   imports: [
@@ -32,6 +33,10 @@ import { KpiModule } from './kpi/kpi.module';
       provide: APP_GUARD,
       useClass: AuthGuard,
     },
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter
+    }
   ],
 })
 export class AppModule {}
