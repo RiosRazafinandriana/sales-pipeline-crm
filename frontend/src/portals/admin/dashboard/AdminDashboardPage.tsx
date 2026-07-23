@@ -1,14 +1,16 @@
-import styles from "@/portals/client/dashboard/ClientDashboardPage.module.css";
+import { ShieldCheck } from "lucide-react";
+import { ModulePage } from "@/shared/ui/ModulePage/ModulePage";
 
 export default function AdminDashboardPage() {
   return (
-    <section className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1>Administration</h1>
-          <p>Vue globale des clients, utilisateurs et permissions.</p>
-        </div>
-      </header>
-    </section>
+    <ModulePage
+      eyebrow="Pilotage de la plateforme"
+      title="Administration"
+      description="Vue globale des clients, utilisateurs et permissions."
+      emptyTitle="Votre console d’administration"
+      emptyDescription="Les indicateurs de gouvernance apparaîtront ici dès que les sources correspondantes seront connectées."
+      icon={ShieldCheck}
+      tone="blue"
+    />
   );
 }

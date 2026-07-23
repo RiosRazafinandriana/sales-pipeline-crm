@@ -1,25 +1,40 @@
 import {
   Activity,
   ArrowRight,
+  Bell,
   CalendarDays,
+  Check,
+  ChevronDown,
+  ChevronUp,
   Clock3,
+  FileText,
   Filter,
+  History,
+  LockKeyhole,
+  Mail,
+  MessageCircle,
+  Mic,
+  Pin,
+  Phone,
   RotateCcw,
   Search,
+  Send,
+  Star,
+  UserRoundCheck,
   UsersRound,
+  Zap,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { CSSProperties, FormEvent } from "react";
+import { useAuth } from "@/features/auth/session/useAuth";
 import { KanbanColumn } from "./components/KanbanColumn";
 import { MetricCard } from "./components/MetricCard";
 import {
   KANBAN_STAGES,
   MOCK_COMMERCIAL_LEADS,
 } from "./commercialDashboard.mock";
-import type {
-  CommercialLead,
-  LeadStage,
-} from "./commercialDashboard.types";
+import type { CommercialLead, LeadStage } from "./commercialDashboard.types";
 import styles from "./CommercialDashboardPage.module.css";
 
 const ALL_FILTERS = "all";
@@ -109,7 +124,91 @@ const STAGE_LABELS = Object.fromEntries(
   KANBAN_STAGES.map((stage) => [stage.id, stage.label]),
 ) as Record<LeadStage, string>;
 
+function formatArrivalDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date inconnue";
+  }
+
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "medium",
+  }).format(date);
+}
+
+function formatReminderDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Date inconnue";
+  }
+
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function formatCommentDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "À l’instant";
+  }
+
+  return new Intl.DateTimeFormat("fr-FR", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+function getUserDisplayName(email?: string) {
+  if (!email) {
+    return "Utilisateur connecté";
+  }
+
+  const localPart = email.split("@")[0] ?? "";
+  const parts = localPart.split(/[._-]+/).filter(Boolean);
+
+  if (parts.length < 2) {
+    return localPart || "Utilisateur connecté";
+  }
+
+  return parts
+    .slice(0, 2)
+    .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
+    .join(" ");
+}
+
+function getInitials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
+function getReminderInputValues(value?: string) {
+  const date = value ? new Date(value) : new Date();
+
+  if (!value) {
+    date.setDate(date.getDate() + 1);
+    date.setHours(9, 0, 0, 0);
+  }
+
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+
+  return {
+    date: localDate.toISOString().slice(0, 10),
+    time: localDate.toISOString().slice(11, 16),
+  };
+}
+
 export default function CommercialDashboardPage() {
+  const { user } = useAuth();
   const [leads, setLeads] = useState(MOCK_COMMERCIAL_LEADS);
   const [search, setSearch] = useState("");
   const [source, setSource] = useState(ALL_FILTERS);
@@ -117,6 +216,14 @@ export default function CommercialDashboardPage() {
   const [owner, setOwner] = useState(ALL_FILTERS);
   const [filtersVisible, setFiltersVisible] = useState(true);
   const [selectedLead, setSelectedLead] = useState<CommercialLead | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [reminderDate, setReminderDate] = useState("");
+  const [reminderTime, setReminderTime] = useState("");
+  const [newComment, setNewComment] = useState("");
+
+  const currentUserId = user?.id ?? "local-user";
+  const currentUserName = getUserDisplayName(user?.email);
 
   const sources = useMemo(
     () => [...new Set(leads.map((lead) => lead.source))].sort(),
@@ -140,7 +247,7 @@ export default function CommercialDashboardPage() {
       return (
         matchesSearch &&
         (source === ALL_FILTERS || lead.source === source) &&
-        (priority === ALL_FILTERS || lead.priority === priority) &&
+        (priority === ALL_FILTERS || lead.isPriority) &&
         (owner === ALL_FILTERS || lead.owner === owner)
       );
     });
@@ -157,23 +264,125 @@ export default function CommercialDashboardPage() {
     setOwner(ALL_FILTERS);
   };
 
-  const performAction = (leadId: string, action: LeadAction) => {
+  useEffect(() => {
+    if (!selectedLead) {
+      return;
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedLead(null);
+        setHistoryOpen(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [selectedLead]);
+
+  const openLead = (lead: CommercialLead) => {
+    const reminderValues = getReminderInputValues(lead.appointmentAt);
+
+    setHistoryOpen(false);
+    setReminderOpen(false);
+    setReminderDate(reminderValues.date);
+    setReminderTime(reminderValues.time);
+    setNewComment("");
+    setSelectedLead(lead);
+  };
+
+  const closeLead = () => {
+    setSelectedLead(null);
+    setHistoryOpen(false);
+    setReminderOpen(false);
+    setNewComment("");
+  };
+
+  const updateLead = (leadId: string, updates: Partial<CommercialLead>) => {
     setLeads((currentLeads) =>
       currentLeads.map((lead) =>
-        lead.id === leadId
-          ? {
-              ...lead,
-              stage: action.targetStage,
-              action: action.nextAction,
-              responseLabel:
-                action.targetStage === "replied"
-                  ? "Réponse reçue à l'instant"
-                  : undefined,
-            }
-          : lead,
+        lead.id === leadId ? { ...lead, ...updates } : lead,
       ),
     );
-    setSelectedLead(null);
+    setSelectedLead((currentLead) =>
+      currentLead?.id === leadId ? { ...currentLead, ...updates } : currentLead,
+    );
+  };
+
+  const performAction = (leadId: string, action: LeadAction) => {
+    updateLead(leadId, {
+      stage: action.targetStage,
+      action: action.nextAction,
+      responseLabel:
+        action.targetStage === "replied"
+          ? "Réponse reçue à l'instant"
+          : undefined,
+    });
+  };
+
+  const togglePriority = (lead: CommercialLead) => {
+    updateLead(lead.id, { isPriority: !lead.isPriority });
+  };
+
+  const scheduleReminder = (
+    event: FormEvent<HTMLFormElement>,
+    leadId: string,
+  ) => {
+    event.preventDefault();
+    const nextReminder = new Date(`${reminderDate}T${reminderTime}`);
+
+    if (Number.isNaN(nextReminder.getTime())) {
+      return;
+    }
+
+    updateLead(leadId, { appointmentAt: nextReminder.toISOString() });
+    setReminderOpen(false);
+  };
+
+  const toggleTreatment = (lead: CommercialLead) => {
+    if (!lead.treatment) {
+      updateLead(lead.id, {
+        treatment: {
+          userId: currentUserId,
+          userName: currentUserName,
+          startedAt: new Date().toISOString(),
+        },
+      });
+      return;
+    }
+
+    if (lead.treatment.userId === currentUserId) {
+      updateLead(lead.id, { treatment: undefined });
+    }
+  };
+
+  const addComment = (
+    event: FormEvent<HTMLFormElement>,
+    lead: CommercialLead,
+  ) => {
+    event.preventDefault();
+    const content = newComment.trim();
+
+    if (!content) {
+      return;
+    }
+
+    updateLead(lead.id, {
+      comments: [
+        ...lead.comments,
+        {
+          id: `comment-${lead.id}-${Date.now()}`,
+          authorId: currentUserId,
+          authorName: currentUserName,
+          content,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    setNewComment("");
   };
 
   return (
@@ -240,7 +449,10 @@ export default function CommercialDashboardPage() {
           <div className={styles.filterOptions}>
             <label>
               <span>Commercial</span>
-              <select value={owner} onChange={(event) => setOwner(event.target.value)}>
+              <select
+                value={owner}
+                onChange={(event) => setOwner(event.target.value)}
+              >
                 <option value={ALL_FILTERS}>Tous</option>
                 {owners.map((item) => (
                   <option key={item} value={item}>
@@ -270,9 +482,7 @@ export default function CommercialDashboardPage() {
                 onChange={(event) => setPriority(event.target.value)}
               >
                 <option value={ALL_FILTERS}>Toutes</option>
-                <option value="Haute">Haute</option>
-                <option value="Moyenne">Moyenne</option>
-                <option value="Basse">Basse</option>
+                <option value="priority">En priorité</option>
               </select>
             </label>
           </div>
@@ -303,7 +513,7 @@ export default function CommercialDashboardPage() {
               key={stage.id}
               stage={stage}
               leads={filteredLeads.filter((lead) => lead.stage === stage.id)}
-              onOpenLead={setSelectedLead}
+              onOpenLead={openLead}
             />
           ))}
         </div>
@@ -312,77 +522,508 @@ export default function CommercialDashboardPage() {
       {selectedLead && (
         <>
           <button
-            className={styles.drawerBackdrop}
+            className={styles.modalBackdrop}
             type="button"
             aria-label="Fermer la fiche lead"
-            onClick={() => setSelectedLead(null)}
+            onClick={closeLead}
           />
-          <aside className={styles.leadDrawer} aria-label="Détail du lead">
-            <div className={styles.drawerHeader}>
-              <div>
-                <span>Fiche opportunité</span>
-                <h2>{selectedLead.company}</h2>
+          <section
+            className={styles.leadModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lead-modal-title"
+          >
+            <header className={styles.modalHeader}>
+              <div className={styles.modalHeading}>
+                <div className={styles.modalTitleRow}>
+                  <h2 id="lead-modal-title">{selectedLead.company}</h2>
+                  <span className={styles.stageBadge}>
+                    {STAGE_LABELS[selectedLead.stage]}
+                  </span>
+                </div>
+                <div className={styles.modalMeta}>
+                  <span>
+                    <CalendarDays size={14} aria-hidden="true" />
+                    Arrivé le {formatArrivalDate(selectedLead.createdAt)}
+                  </span>
+                  <span>
+                    <Zap size={14} aria-hidden="true" />
+                    Source : {selectedLead.source}
+                  </span>
+                </div>
               </div>
+              <div className={styles.modalHeaderActions}>
+                <button
+                  type="button"
+                  className={`${styles.treatmentButton} ${
+                    selectedLead.treatment
+                      ? selectedLead.treatment.userId === currentUserId
+                        ? styles.treatmentButtonMine
+                        : styles.treatmentButtonLocked
+                      : ""
+                  }`}
+                  aria-pressed={
+                    selectedLead.treatment?.userId === currentUserId
+                  }
+                  disabled={
+                    Boolean(selectedLead.treatment) &&
+                    selectedLead.treatment?.userId !== currentUserId
+                  }
+                  title={
+                    selectedLead.treatment &&
+                    selectedLead.treatment.userId !== currentUserId
+                      ? `Cette fiche est traitée par ${selectedLead.treatment.userName}`
+                      : selectedLead.treatment
+                        ? "Cliquer pour libérer la fiche"
+                        : "Indiquer que vous traitez cette fiche"
+                  }
+                  onClick={() => toggleTreatment(selectedLead)}
+                >
+                  {selectedLead.treatment &&
+                  selectedLead.treatment.userId !== currentUserId ? (
+                    <LockKeyhole size={16} aria-hidden="true" />
+                  ) : (
+                    <UserRoundCheck size={16} aria-hidden="true" />
+                  )}
+                  <span>
+                    {selectedLead.treatment
+                      ? selectedLead.treatment.userId === currentUserId
+                        ? "En traitement par vous"
+                        : `Traité par ${selectedLead.treatment.userName}`
+                      : "Prendre en charge"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className={`${styles.priorityToggle} ${
+                    selectedLead.isPriority
+                      ? styles.priorityToggleActive
+                      : ""
+                  }`}
+                  aria-pressed={selectedLead.isPriority}
+                  onClick={() => togglePriority(selectedLead)}
+                >
+                  <Star
+                    size={15}
+                    fill={selectedLead.isPriority ? "currentColor" : "none"}
+                    aria-hidden="true"
+                  />
+                  {selectedLead.isPriority
+                    ? "En priorité"
+                    : "Marquer en priorité"}
+                </button>
+                <button
+                  className={styles.modalClose}
+                  type="button"
+                  onClick={closeLead}
+                  aria-label="Fermer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+            </header>
+
+            <div className={styles.modalBody}>
+              <div className={styles.modalMain}>
+                <section
+                  className={`${styles.modalSection} ${styles.descriptionSection}`}
+                >
+                  <div className={styles.sectionTitle}>
+                    <FileText size={17} aria-hidden="true" />
+                    <div>
+                      <span className={styles.importantLabel}>
+                        Information clé
+                      </span>
+                      <h3>Description du besoin</h3>
+                    </div>
+                  </div>
+                  <p className={styles.leadDescription}>
+                    {selectedLead.description}
+                  </p>
+                </section>
+
+                <section
+                  className={`${styles.modalSection} ${styles.commentsSection}`}
+                  aria-labelledby="lead-comments-title"
+                >
+                  <div className={styles.commentsHeader}>
+                    <div className={styles.sectionTitle}>
+                      <MessageCircle size={17} aria-hidden="true" />
+                      <h3 id="lead-comments-title">Commentaires</h3>
+                    </div>
+                    <span>
+                      {selectedLead.comments.length} échange
+                      {selectedLead.comments.length > 1 ? "s" : ""}
+                    </span>
+                  </div>
+
+                  <div className={styles.commentsList} aria-live="polite">
+                    {selectedLead.comments.length > 0 ? (
+                      selectedLead.comments.map((comment) => (
+                        <article
+                          key={comment.id}
+                          className={styles.commentItem}
+                        >
+                          <span
+                            className={styles.commentAvatar}
+                            aria-hidden="true"
+                          >
+                            {getInitials(comment.authorName)}
+                          </span>
+                          <div>
+                            <header>
+                              <strong>{comment.authorName}</strong>
+                              <time dateTime={comment.createdAt}>
+                                {formatCommentDate(comment.createdAt)}
+                              </time>
+                            </header>
+                            <p>{comment.content}</p>
+                          </div>
+                        </article>
+                      ))
+                    ) : (
+                      <div className={styles.emptyComments}>
+                        <MessageCircle size={20} aria-hidden="true" />
+                        <p>Aucun commentaire pour le moment.</p>
+                        <span>
+                          Partagez une information utile avec toute l’équipe.
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  <form
+                    className={styles.commentComposer}
+                    onSubmit={(event) => addComment(event, selectedLead)}
+                  >
+                    <label htmlFor="lead-comment">Ajouter un commentaire</label>
+                    <div>
+                      <textarea
+                        id="lead-comment"
+                        value={newComment}
+                        rows={2}
+                        maxLength={500}
+                        placeholder="Écrire une information utile à l’équipe…"
+                        onChange={(event) => setNewComment(event.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        disabled={!newComment.trim()}
+                        aria-label="Publier le commentaire"
+                      >
+                        <Send size={17} aria-hidden="true" />
+                        Publier
+                      </button>
+                    </div>
+                  </form>
+                </section>
+
+              </div>
+
+              <aside className={styles.modalAside}>
+                <section className={styles.modalScoreCard}>
+                  <div>
+                    <span>Score</span>
+                    <small>Potentiel commercial</small>
+                  </div>
+                  <div className={styles.modalScoreVisual}>
+                    <span
+                      className={`${styles.scoreRing} ${styles.modalScoreRing}`}
+                      style={
+                        {
+                          "--lead-score": `${selectedLead.score * 3.6}deg`,
+                        } as CSSProperties
+                      }
+                      aria-label={`Score ${selectedLead.score} sur 100`}
+                    >
+                      <strong>{selectedLead.score}</strong>
+                    </span>
+                    <small>/100</small>
+                  </div>
+                </section>
+
+                <section className={styles.reminderCard}>
+                  <button
+                    type="button"
+                    className={`${styles.reminderLauncher} ${
+                      selectedLead.appointmentAt
+                        ? styles.reminderLauncherActive
+                        : ""
+                    }`}
+                    aria-expanded={reminderOpen}
+                    onClick={() => {
+                      const reminderValues = getReminderInputValues(
+                        selectedLead.appointmentAt,
+                      );
+                      setReminderDate(reminderValues.date);
+                      setReminderTime(reminderValues.time);
+                      setReminderOpen((value) => !value);
+                    }}
+                  >
+                    <span className={styles.reminderPin}>
+                      <Pin
+                        size={17}
+                        fill={
+                          selectedLead.appointmentAt ? "currentColor" : "none"
+                        }
+                        aria-hidden="true"
+                      />
+                    </span>
+                    <span>
+                      <strong>
+                        {selectedLead.appointmentAt
+                          ? "Rappel épinglé"
+                          : "Créer un rappel"}
+                      </strong>
+                      <small>
+                        {selectedLead.appointmentAt
+                          ? formatReminderDate(selectedLead.appointmentAt)
+                          : "Choisir une date et une heure"}
+                      </small>
+                    </span>
+                    <ChevronDown
+                      size={17}
+                      className={reminderOpen ? styles.chevronOpen : ""}
+                      aria-hidden="true"
+                    />
+                  </button>
+
+                  {reminderOpen && (
+                    <form
+                      className={styles.reminderForm}
+                      onSubmit={(event) =>
+                        scheduleReminder(event, selectedLead.id)
+                      }
+                    >
+                      <div className={styles.reminderFields}>
+                        <label>
+                          <span>Date</span>
+                          <input
+                            type="date"
+                            value={reminderDate}
+                            min={new Date().toISOString().slice(0, 10)}
+                            required
+                            onChange={(event) =>
+                              setReminderDate(event.target.value)
+                            }
+                          />
+                        </label>
+                        <label>
+                          <span>Heure</span>
+                          <input
+                            type="time"
+                            value={reminderTime}
+                            required
+                            onChange={(event) =>
+                              setReminderTime(event.target.value)
+                            }
+                          />
+                        </label>
+                      </div>
+                      <div className={styles.reminderFormActions}>
+                        {selectedLead.appointmentAt && (
+                          <button
+                            type="button"
+                            className={styles.reminderRemove}
+                            onClick={() => {
+                              updateLead(selectedLead.id, {
+                                appointmentAt: undefined,
+                              });
+                              setReminderOpen(false);
+                            }}
+                          >
+                            Retirer
+                          </button>
+                        )}
+                        <button type="submit" className={styles.reminderSave}>
+                          <Check size={15} aria-hidden="true" />
+                          Enregistrer
+                        </button>
+                      </div>
+                    </form>
+                  )}
+                </section>
+
+                <section className={styles.contactCard}>
+                  <h3>Coordonnées</h3>
+                  <a
+                    href={`tel:${selectedLead.phone.replace(/\s/g, "")}`}
+                  >
+                    <Phone size={18} aria-hidden="true" />
+                    <span>
+                      <small>Numéro</small>
+                      <strong>{selectedLead.phone}</strong>
+                    </span>
+                  </a>
+                  <a
+                    href={`mailto:${selectedLead.email}`}
+                  >
+                    <Mail size={18} aria-hidden="true" />
+                    <span>
+                      <small>E-mail</small>
+                      <strong>{selectedLead.email}</strong>
+                    </span>
+                  </a>
+                </section>
+
+                {selectedLead.treatment && (
+                  <section
+                    className={`${styles.treatmentNotice} ${
+                      selectedLead.treatment.userId === currentUserId
+                        ? styles.treatmentNoticeMine
+                        : ""
+                    }`}
+                  >
+                    {selectedLead.treatment.userId === currentUserId ? (
+                      <UserRoundCheck size={18} aria-hidden="true" />
+                    ) : (
+                      <LockKeyhole size={18} aria-hidden="true" />
+                    )}
+                    <div>
+                      <strong>
+                        {selectedLead.treatment.userId === currentUserId
+                          ? "Vous traitez cette fiche"
+                          : `Traitée par ${selectedLead.treatment.userName}`}
+                      </strong>
+                      <small>
+                        Depuis{" "}
+                        {formatCommentDate(selectedLead.treatment.startedAt)}
+                      </small>
+                    </div>
+                  </section>
+                )}
+              </aside>
+            </div>
+
+            <section className={styles.historySection}>
               <button
+                className={styles.historyToggle}
                 type="button"
-                onClick={() => setSelectedLead(null)}
-                aria-label="Fermer"
+                aria-expanded={historyOpen}
+                onClick={() => setHistoryOpen((value) => !value)}
               >
-                <X size={18} />
+                <span>
+                  <History size={17} aria-hidden="true" />
+                  <span>
+                    <strong>Historique</strong>
+                    <small>Interactions et activité du lead</small>
+                  </span>
+                </span>
+                {historyOpen ? (
+                  <ChevronUp size={17} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={17} aria-hidden="true" />
+                )}
               </button>
-            </div>
-            <div className={styles.drawerScore}>
-              <span>Score commercial</span>
-              <strong>{selectedLead.score}/100</strong>
-              <div>
-                <span style={{ width: `${selectedLead.score}%` }} />
-              </div>
-            </div>
-            <dl className={styles.drawerDetails}>
-              <div>
-                <dt>Pays</dt>
-                <dd>{selectedLead.country}</dd>
-              </div>
-              <div>
-                <dt>Source</dt>
-                <dd>{selectedLead.source}</dd>
-              </div>
-              <div>
-                <dt>Priorité</dt>
-                <dd>{selectedLead.priority}</dd>
-              </div>
-              <div>
-                <dt>Commercial</dt>
-                <dd>{selectedLead.owner}</dd>
-              </div>
-              <div>
-                <dt>Prochaine action</dt>
-                <dd>{selectedLead.action}</dd>
-              </div>
-            </dl>
-            <section
-              className={styles.drawerActions}
+
+              {historyOpen && (
+                <div className={styles.historyList}>
+                  <div>
+                    <CalendarDays size={16} aria-hidden="true" />
+                    <span>
+                      <strong>Lead ajouté</strong>
+                      <small>
+                        {formatArrivalDate(selectedLead.createdAt)}
+                      </small>
+                    </span>
+                  </div>
+                  {selectedLead.callCount > 0 && (
+                    <div>
+                      <Phone size={16} aria-hidden="true" />
+                      <span>
+                        <strong>
+                          {selectedLead.callCount} appel
+                          {selectedLead.callCount > 1 ? "s" : ""}
+                        </strong>
+                        <small>Historique téléphonique disponible</small>
+                      </span>
+                    </div>
+                  )}
+                  {selectedLead.messageCount > 0 && (
+                    <div>
+                      <Mail size={16} aria-hidden="true" />
+                      <span>
+                        <strong>
+                          {selectedLead.messageCount} message
+                          {selectedLead.messageCount > 1 ? "s" : ""}
+                        </strong>
+                        <small>Échanges enregistrés</small>
+                      </span>
+                    </div>
+                  )}
+                  {selectedLead.appointmentAt && (
+                    <div>
+                      <Bell size={16} aria-hidden="true" />
+                      <span>
+                        <strong>Rappel planifié</strong>
+                        <small>
+                          {formatReminderDate(selectedLead.appointmentAt)}
+                        </small>
+                      </span>
+                    </div>
+                  )}
+                  {selectedLead.hasCallSummary && (
+                    <div>
+                      <FileText size={16} aria-hidden="true" />
+                      <span>
+                        <strong>Résumé d’appel disponible</strong>
+                        <small>Compte-rendu ajouté à la fiche</small>
+                      </span>
+                    </div>
+                  )}
+                  {selectedLead.hasCallRecording && (
+                    <div>
+                      <Mic size={16} aria-hidden="true" />
+                      <span>
+                        <strong>Enregistrement disponible</strong>
+                        <small>Audio ajouté à l’historique</small>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+
+            <footer
+              className={styles.modalActionBar}
               aria-labelledby="lead-actions-title"
             >
-              <div className={styles.drawerActionsHeading}>
-                <h3 id="lead-actions-title">Actions disponibles</h3>
-                <p>L’action choisie déplacera la carte automatiquement.</p>
+              <div className={styles.actionBarHeading}>
+                <span className={styles.actionStep}>Dernière étape</span>
+                <strong id="lead-actions-title">Finaliser cette action</strong>
+                <small>
+                  {selectedLead.treatment &&
+                  selectedLead.treatment.userId !== currentUserId
+                    ? `Seul ${selectedLead.treatment.userName} peut faire avancer cette fiche.`
+                    : "Choisissez le résultat pour faire avancer la fiche."}
+                </small>
               </div>
-              {LEAD_ACTIONS[selectedLead.stage].map((action) => (
-                <button
-                  key={`${action.label}-${action.targetStage}`}
-                  type="button"
-                  onClick={() => performAction(selectedLead.id, action)}
-                >
-                  <span>
-                    <strong>{action.label}</strong>
-                    <small>Vers « {STAGE_LABELS[action.targetStage]} »</small>
-                  </span>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </button>
-              ))}
-            </section>
-          </aside>
+              <div className={styles.availableActions}>
+                {LEAD_ACTIONS[selectedLead.stage].map((action) => (
+                  <button
+                    key={`${action.label}-${action.targetStage}`}
+                    type="button"
+                    disabled={
+                      Boolean(selectedLead.treatment) &&
+                      selectedLead.treatment?.userId !== currentUserId
+                    }
+                    onClick={() => performAction(selectedLead.id, action)}
+                  >
+                    <span>
+                      <strong>{action.label}</strong>
+                      <small>Vers « {STAGE_LABELS[action.targetStage]} »</small>
+                    </span>
+                    {selectedLead.treatment &&
+                    selectedLead.treatment.userId !== currentUserId ? (
+                      <LockKeyhole size={16} aria-hidden="true" />
+                    ) : (
+                      <ArrowRight size={16} aria-hidden="true" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </footer>
+          </section>
         </>
       )}
     </section>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Bell, Search } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/features/auth/session/useAuth";
+import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "../portalLayout.module.css";
 
 const routeHeadings = {
@@ -49,6 +50,7 @@ export function CommercialHeader() {
       </div>
 
       <div className={styles.headerActions}>
+        <ThemeToggle compact />
         {routeKey === "dashboard" && (
           <button
             className={styles.headerIconButton}

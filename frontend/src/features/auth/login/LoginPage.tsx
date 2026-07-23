@@ -3,12 +3,15 @@ import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   AlertCircle,
+  ArrowUpRight,
   Eye,
   EyeOff,
   LoaderCircle,
   LockKeyhole,
   Mail,
   ShieldCheck,
+  TrendingUp,
+  Workflow,
 } from "lucide-react";
 import { useProject } from "@/app/providers/useProject";
 import { clearStoredProjectId } from "@/entities/project/lib/projectSelectionStorage";
@@ -16,6 +19,7 @@ import { useAuth } from "@/features/auth/session/useAuth";
 import { ProjectSelectionModal } from "@/features/project-selection/ProjectSelectionModal";
 import { ROLES } from "@/shared/constants/roles";
 import { routes } from "@/shared/constants/routes";
+import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "./LoginPage.module.css";
 import logo from "/monetiq_flow_logo.png";
 
@@ -130,161 +134,70 @@ export default function LoginPage() {
 
   return (
     <main className={styles.screen}>
-      <div className={styles.flowBackground} aria-hidden="true">
-        <span className={styles.flowGrid} />
-        <span className={styles.flowVignette} />
-        <span className={`${styles.flowGlow} ${styles.flowGlowPrimary}`} />
-        <span className={`${styles.flowGlow} ${styles.flowGlowSecondary}`} />
-
-        <svg
-          className={styles.flowNetwork}
-          viewBox="0 0 1600 1000"
-          preserveAspectRatio="xMidYMid slice"
-          focusable="false"
-        >
-          <defs>
-            <linearGradient id="flow-cyan" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0" stopColor="#0878d8" stopOpacity="0" />
-              <stop offset="0.38" stopColor="#08a8f4" stopOpacity="0.72" />
-              <stop offset="0.7" stopColor="#20d6d0" stopOpacity="0.82" />
-              <stop offset="1" stopColor="#73f4d8" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="flow-gold" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0" stopColor="#f7b72d" stopOpacity="0" />
-              <stop offset="0.5" stopColor="#ffd36b" stopOpacity="0.78" />
-              <stop offset="1" stopColor="#20d6d0" stopOpacity="0" />
-            </linearGradient>
-            <radialGradient id="flow-node" cx="50%" cy="50%" r="50%">
-              <stop offset="0" stopColor="#e8fffb" />
-              <stop offset="0.32" stopColor="#20d6d0" />
-              <stop offset="1" stopColor="#08a8f4" stopOpacity="0" />
-            </radialGradient>
-            <filter id="flow-packet-glow" x="-300%" y="-300%" width="700%" height="700%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-
-          <g className={styles.flowRails}>
-            <path
-              className={`${styles.flowRail} ${styles.flowRailCore}`}
-              d="M-120 930 C165 755 330 890 555 740 C795 580 845 470 1055 440 C1280 408 1385 150 1730 118"
-            />
-            <path
-              className={`${styles.flowRail} ${styles.flowRailSecondary}`}
-              d="M-110 1000 C170 820 365 840 575 690 C810 522 900 555 1090 414 C1280 272 1460 410 1740 238"
-            />
-            <path
-              className={`${styles.flowRail} ${styles.flowRailSoft}`}
-              d="M-140 785 C150 680 340 850 615 690 C830 565 1000 688 1200 566 C1425 430 1515 250 1740 298"
-            />
-            <path
-              className={`${styles.flowRail} ${styles.flowRailFine}`}
-              d="M-90 650 C210 540 380 735 660 625 C900 530 1030 370 1250 390 C1455 410 1570 250 1740 180"
-            />
-          </g>
-
-          <g className={styles.flowNodes}>
-            <g className={styles.flowNode} transform="translate(555 740)">
-              <circle className={styles.flowNodeHalo} r="24" />
-              <circle className={styles.flowNodeRing} r="10" />
-              <circle className={styles.flowNodeCore} r="4" />
-            </g>
-            <g
-              className={`${styles.flowNode} ${styles.flowNodeDelayed}`}
-              transform="translate(1055 440)"
-            >
-              <circle className={styles.flowNodeHalo} r="28" />
-              <circle className={styles.flowNodeRing} r="11" />
-              <circle className={styles.flowNodeCore} r="4" />
-            </g>
-            <g
-              className={`${styles.flowNode} ${styles.flowNodeGold}`}
-              transform="translate(1280 272)"
-            >
-              <circle className={styles.flowNodeHalo} r="19" />
-              <circle className={styles.flowNodeRing} r="8" />
-              <circle className={styles.flowNodeCore} r="3.5" />
-            </g>
-          </g>
-
-          <g className={styles.valuePackets} filter="url(#flow-packet-glow)">
-            <circle className={styles.valuePacket} r="4.5">
-              <animateMotion
-                dur="9s"
-                repeatCount="indefinite"
-                path="M-120 930 C165 755 330 890 555 740 C795 580 845 470 1055 440 C1280 408 1385 150 1730 118"
-              />
-            </circle>
-            <circle className={styles.valuePacket} r="3.5">
-              <animateMotion
-                begin="-4.8s"
-                dur="11.5s"
-                repeatCount="indefinite"
-                path="M-110 1000 C170 820 365 840 575 690 C810 522 900 555 1090 414 C1280 272 1460 410 1740 238"
-              />
-            </circle>
-            <circle className={`${styles.valuePacket} ${styles.valuePacketGold}`} r="4">
-              <animateMotion
-                begin="-2.4s"
-                dur="12.5s"
-                repeatCount="indefinite"
-                path="M-140 785 C150 680 340 850 615 690 C830 565 1000 688 1200 566 C1425 430 1515 250 1740 298"
-              />
-            </circle>
-            <circle className={styles.valuePacket} r="2.8">
-              <animateMotion
-                begin="-7.2s"
-                dur="14s"
-                repeatCount="indefinite"
-                path="M-90 650 C210 540 380 735 660 625 C900 530 1030 370 1250 390 C1455 410 1570 250 1740 180"
-              />
-            </circle>
-          </g>
-        </svg>
+      <div className={styles.themeControl}>
+        <ThemeToggle />
       </div>
 
-      <section className={styles.marketing} aria-label="Monetiq Flow">
-        <div className={styles.brandLockup}>
-          <span className={styles.brandLogoFrame} aria-hidden="true">
-            <img src={logo} alt="" className={styles.brandLogo} />
-          </span>
-          <p className={styles.brandName}>
-            Monetiq <span>Flow</span>
-          </p>
-        </div>
+      <section className={styles.brandPanel} aria-label="Monetiq Flow">
+        <div className={styles.brandContent}>
+          <div className={styles.brandLockup}>
+            <span className={styles.brandLogoFrame}>
+              <img src={logo} alt="" className={styles.brandLogo} />
+            </span>
+            <div>
+              <p className={styles.brandName}>
+                Monetiq <span>Flow</span>
+              </p>
+              <small>Centre de pilotage commercial</small>
+            </div>
+          </div>
 
-        <div className={styles.welcome}>
-          <h1>
-            Bienvenue sur
-            <span>Monetiq Flow</span>
-          </h1>
-          <hr className={styles.accentLine} />
-          <p>
-            Pilotez la performance. Fluidifiez vos opérations.
-            <br />
-            Prenez des décisions éclairées, chaque jour.
-          </p>
+          <div className={styles.heroCopy}>
+            <span className={styles.eyebrow}>
+              <TrendingUp size={15} aria-hidden="true" />
+              Performance commerciale
+            </span>
+            <h1>
+              Transformez chaque opportunité en
+              <span> prochaine action.</span>
+            </h1>
+            <p>
+              Priorisez vos prospects, orchestrez vos relances et pilotez votre
+              croissance depuis un espace unique.
+            </p>
+          </div>
+
+          <div className={styles.benefits}>
+            <div>
+              <Workflow size={20} aria-hidden="true" />
+              <span>
+                <strong>Flux organisé</strong>
+                Une vue claire de chaque étape commerciale.
+              </span>
+            </div>
+            <div>
+              <ArrowUpRight size={20} aria-hidden="true" />
+              <span>
+                <strong>Priorités visibles</strong>
+                Les actions à fort impact remontent immédiatement.
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section className={styles.loginCard} aria-labelledby="login-title">
+      <section className={styles.loginPanel} aria-labelledby="login-title">
         <div className={styles.formPanel}>
-          <span className={styles.cardLogoFrame}>
-            <img
-              src={logo}
-              alt="Monetiq Flow"
-              className={styles.cardLogo}
-            />
-          </span>
+          <div className={styles.mobileBrand}>
+            <img src={logo} alt="" />
+            <span>Monetiq Flow</span>
+          </div>
 
-          <h2 id="login-title">
-            Connectez-vous à votre
-            <span>espace de travail</span>
-          </h2>
+          <span className={styles.formEyebrow}>Bienvenue</span>
+          <h2 id="login-title">Connectez-vous à votre espace de travail</h2>
+          <p className={styles.formIntro}>
+            Retrouvez votre activité et vos prochaines actions commerciales.
+          </p>
 
           <form
             className={styles.form}
@@ -298,7 +211,7 @@ export default function LoginPage() {
                   credentialsInvalid ? styles.inputShellError : ""
                 }`}
               >
-                <Mail size={25} aria-hidden="true" />
+                <Mail size={19} aria-hidden="true" />
                 <input
                   id="email"
                   name="email"
@@ -317,13 +230,18 @@ export default function LoginPage() {
             </div>
 
             <div className={styles.field}>
-              <label htmlFor="password">Mot de passe</label>
+              <div className={styles.labelRow}>
+                <label htmlFor="password">Mot de passe</label>
+                <button type="button" onClick={handleForgotPassword}>
+                  Mot de passe oublié ?
+                </button>
+              </div>
               <div
                 className={`${styles.inputShell} ${
                   credentialsInvalid ? styles.inputShellError : ""
                 }`}
               >
-                <LockKeyhole size={25} aria-hidden="true" />
+                <LockKeyhole size={19} aria-hidden="true" />
                 <input
                   id="password"
                   name="password"
@@ -350,18 +268,12 @@ export default function LoginPage() {
                   aria-pressed={showPassword}
                 >
                   {showPassword ? (
-                    <EyeOff size={25} aria-hidden="true" />
+                    <EyeOff size={19} aria-hidden="true" />
                   ) : (
-                    <Eye size={25} aria-hidden="true" />
+                    <Eye size={19} aria-hidden="true" />
                   )}
                 </button>
               </div>
-            </div>
-
-            <div className={styles.forgotRow}>
-              <button type="button" onClick={handleForgotPassword}>
-                Mot de passe oublié ?
-              </button>
             </div>
 
             {displayedError && (
@@ -373,7 +285,7 @@ export default function LoginPage() {
                 aria-live="assertive"
                 tabIndex={-1}
               >
-                <AlertCircle size={19} aria-hidden="true" />
+                <AlertCircle size={18} aria-hidden="true" />
                 <span>{displayedError}</span>
               </div>
             )}
@@ -386,7 +298,7 @@ export default function LoginPage() {
               {loading && (
                 <LoaderCircle
                   className={styles.spinner}
-                  size={23}
+                  size={20}
                   aria-hidden="true"
                 />
               )}
@@ -397,21 +309,19 @@ export default function LoginPage() {
                     ? "Connexion…"
                     : "Se connecter"}
               </span>
+              {!loading && <ArrowUpRight size={18} aria-hidden="true" />}
             </button>
 
             <div className={styles.secureNote}>
-              <ShieldCheck size={25} aria-hidden="true" />
-              <span>Connexion sécurisée</span>
+              <ShieldCheck size={18} aria-hidden="true" />
+              <span>Connexion sécurisée et données protégées</span>
             </div>
           </form>
         </div>
       </section>
 
       {showProjectSelection && (
-        <ProjectSelectionModal
-          projects={projects}
-          onSelect={selectProject}
-        />
+        <ProjectSelectionModal projects={projects} onSelect={selectProject} />
       )}
     </main>
   );

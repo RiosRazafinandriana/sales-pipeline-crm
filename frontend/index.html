@@ -1,14 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="../frontend/public/monetiq_flow_logo.png"
-    />
+    <link rel="icon" type="image/png" href="/monetiq_flow_logo.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="theme-color"
+      content="#050d18"
+      media="(prefers-color-scheme: dark)"
+    />
+    <meta
+      name="theme-color"
+      content="#f3f6f9"
+      media="(prefers-color-scheme: light)"
+    />
     <title>Monetiq Flow</title>
+    <script>
+      (() => {
+        const savedTheme = localStorage.getItem("monetiq-theme");
+        document.documentElement.dataset.theme =
+          savedTheme === "light" || savedTheme === "dark"
+            ? savedTheme
+            : "dark";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

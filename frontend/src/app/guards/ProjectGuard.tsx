@@ -14,7 +14,7 @@ export function ProjectGuard({ children }: ProjectGuardProps) {
   if (loading) {
     return (
       <div className="loaderOverlay">
-        <ScaleLoader color="#f5bc18" />
+        <ScaleLoader color="var(--brand-gold-light)" />
       </div>
     );
   }

@@ -22,14 +22,14 @@ const RANGE_OPTIONS: { value: RangeValue; label: string }[] = [
 ];
 
 const PALETTE = [
-  "#3b82f6",
-  "#06b6d4",
-  "#f59e0b",
-  "#10b981",
-  "#ef4444",
-  "#8b5cf6",
-  "#ec4899",
-  "#38bdf8",
+  "var(--brand-green-light)",
+  "var(--status-progress)",
+  "var(--status-warning)",
+  "var(--status-success)",
+  "var(--status-danger)",
+  "var(--status-todo)",
+  "var(--status-priority)",
+  "var(--status-new)",
 ];
 
 type ColoredSeries = AutomationSeries & { color: string };
@@ -616,9 +616,14 @@ export default function ActivityChart() {
           <div
             className={styles.modalPanel}
             onClick={(event) => event.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="activity-modal-title"
           >
             <header className={styles.modalHeader}>
-              <h2>Activité récente des automatisations</h2>
+              <h2 id="activity-modal-title">
+                Activité récente des automatisations
+              </h2>
               <button
                 type="button"
                 className={styles.closeButton}

@@ -17,21 +17,21 @@ export default function ClientDashboardPage() {
     <section className={styles.page}>
       {loading && (
         <div className={styles.loaderOverlay}>
-          <ScaleLoader color="#f5bc18" />
+          <ScaleLoader color="var(--brand-gold)" />
         </div>
       )}
 
       <div className={loading ? styles.blurredContent : ""}>
-        <header className={styles.header}>
+        <div className={styles.contextBar}>
           <div>
-            <h1>Tableau de bord</h1>
-            <p>Vue d'ensemble de vos performances commerciales</p>
+            <span>Vue d’ensemble</span>
+            <p>Les indicateurs clés de votre activité commerciale.</p>
           </div>
 
           <button className={styles.reportButton} type="button">
-            Report
+            Générer un rapport
           </button>
-        </header>
+        </div>
 
         <StatsGrid onLoadingChange={setStatsLoading} />
         <LeadsTable onLoadingChange={setLeadsLoading} />

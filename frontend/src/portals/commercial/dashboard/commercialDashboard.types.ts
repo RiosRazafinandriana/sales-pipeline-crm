@@ -10,17 +10,43 @@ export type LeadStage =
 
 export type StageTone = "warning" | "success";
 
+export interface LeadComment {
+  id: string;
+  authorId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+export interface LeadTreatment {
+  userId: string;
+  userName: string;
+  startedAt: string;
+}
+
 export interface CommercialLead {
   id: string;
   company: string;
+  createdAt: string;
+  description: string;
+  email: string;
+  phone: string;
   country: string;
   countryCode: string;
   source: string;
   action: string;
   score: number;
+  callCount: number;
+  messageCount: number;
+  appointmentAt?: string;
+  hasCallSummary: boolean;
+  hasCallRecording: boolean;
+  isPriority: boolean;
   priority: LeadPriority;
   owner: string;
   stage: LeadStage;
+  comments: LeadComment[];
+  treatment?: LeadTreatment;
   responseLabel?: string;
   overdue?: boolean;
   dueToday?: boolean;

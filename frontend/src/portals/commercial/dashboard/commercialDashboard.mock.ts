@@ -12,10 +12,24 @@ export const KANBAN_STAGES: KanbanStage[] = [
   { id: "waiting", label: "En attente de réponse", tone: "success" },
 ];
 
-export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
+const MOCK_COMMERCIAL_LEAD_SEEDS: Omit<
+  CommercialLead,
+  | "createdAt"
+  | "description"
+  | "callCount"
+  | "messageCount"
+  | "appointmentAt"
+  | "hasCallSummary"
+  | "hasCallRecording"
+  | "isPriority"
+  | "comments"
+  | "treatment"
+>[] = [
   {
     id: "lead-01",
     company: "Société Alpine",
+    email: "contact@alpine.fr",
+    phone: "+33 6 12 34 56 01",
     country: "France",
     countryCode: "FR",
     source: "Solution IA",
@@ -29,6 +43,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-02",
     company: "TechNova SARL",
+    email: "hello@technova.fr",
+    phone: "+33 6 12 34 56 02",
     country: "France",
     countryCode: "FR",
     source: "CRM Entreprise",
@@ -42,6 +58,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-03",
     company: "Sunrise Solutions",
+    email: "contact@sunrise-solutions.be",
+    phone: "+32 470 12 34 03",
     country: "Belgique",
     countryCode: "BE",
     source: "Automatisation",
@@ -54,6 +72,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-04",
     company: "Global Trade Corp",
+    email: "sales@globaltrade.de",
+    phone: "+49 151 234 5604",
     country: "Allemagne",
     countryCode: "DE",
     source: "ERP Cloud",
@@ -67,6 +87,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-05",
     company: "Innova Group",
+    email: "contact@innova-group.fr",
+    phone: "+33 6 12 34 56 05",
     country: "France",
     countryCode: "FR",
     source: "Business Intelligence",
@@ -79,6 +101,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-06",
     company: "Maroc Industrie",
+    email: "contact@maroc-industrie.ma",
+    phone: "+212 6 12 34 56 06",
     country: "Maroc",
     countryCode: "MA",
     source: "Maintenance prédictive",
@@ -91,6 +115,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-07",
     company: "Atlantique Pêche",
+    email: "contact@atlantique-peche.fr",
+    phone: "+33 6 12 34 56 07",
     country: "France",
     countryCode: "FR",
     source: "Solution IA",
@@ -104,6 +130,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-08",
     company: "Pharma Plus",
+    email: "contact@pharmaplus.ch",
+    phone: "+41 79 123 45 08",
     country: "Suisse",
     countryCode: "CH",
     source: "CRM Pharma",
@@ -117,6 +145,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-09",
     company: "GreenTech SA",
+    email: "hello@greentech.be",
+    phone: "+32 470 12 34 09",
     country: "Belgique",
     countryCode: "BE",
     source: "Reporting ESG",
@@ -129,6 +159,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-10",
     company: "BatiPro Construction",
+    email: "contact@batipro.fr",
+    phone: "+33 6 12 34 56 10",
     country: "France",
     countryCode: "FR",
     source: "ERP BTP",
@@ -142,6 +174,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-11",
     company: "LogiTrans",
+    email: "ventas@logitrans.es",
+    phone: "+34 612 345 611",
     country: "Espagne",
     countryCode: "ES",
     source: "TMS Logistique",
@@ -155,6 +189,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-12",
     company: "Énergie Durable",
+    email: "contact@energie-durable.fr",
+    phone: "+33 6 12 34 56 12",
     country: "France",
     countryCode: "FR",
     source: "Pilotage énergétique",
@@ -167,6 +203,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-13",
     company: "NeoBank",
+    email: "partenaires@neobank.fr",
+    phone: "+33 6 12 34 56 13",
     country: "France",
     countryCode: "FR",
     source: "Plateforme CRM",
@@ -181,6 +219,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-14",
     company: "Retail & Co",
+    email: "contact@retailandco.be",
+    phone: "+32 470 12 34 14",
     country: "Belgique",
     countryCode: "BE",
     source: "POS Retail",
@@ -194,6 +234,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-15",
     company: "EduSmart",
+    email: "bonjour@edusmart.fr",
+    phone: "+33 6 12 34 56 15",
     country: "France",
     countryCode: "FR",
     source: "LMS Plateforme",
@@ -207,6 +249,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-16",
     company: "AquaPure",
+    email: "contact@aquapure.tn",
+    phone: "+216 22 345 616",
     country: "Tunisie",
     countryCode: "TN",
     source: "Traitement de l'eau",
@@ -220,6 +264,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-17",
     company: "Delta Services",
+    email: "contact@delta-services.fr",
+    phone: "+33 6 12 34 56 17",
     country: "France",
     countryCode: "FR",
     source: "IT Services",
@@ -234,6 +280,8 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
   {
     id: "lead-18",
     company: "Céramika SA",
+    email: "contact@ceramika.ma",
+    phone: "+212 6 12 34 56 18",
     country: "Maroc",
     countryCode: "MA",
     source: "Production",
@@ -246,3 +294,50 @@ export const MOCK_COMMERCIAL_LEADS: CommercialLead[] = [
     noRecentActivity: true,
   },
 ];
+
+const MOCK_START_DATE = new Date("2026-07-23T09:15:00+02:00");
+
+export const MOCK_COMMERCIAL_LEADS: CommercialLead[] =
+  MOCK_COMMERCIAL_LEAD_SEEDS.map((lead, index) => {
+    const createdAt = new Date(MOCK_START_DATE);
+    createdAt.setDate(createdAt.getDate() - index);
+    const callCount = index % 4;
+    const messageCount = (index + 2) % 3;
+    const appointmentAt = new Date(MOCK_START_DATE);
+    appointmentAt.setDate(appointmentAt.getDate() + (index % 5) + 1);
+    appointmentAt.setHours(9 + (index % 7), index % 2 === 0 ? 30 : 0, 0, 0);
+
+    return {
+      ...lead,
+      createdAt: createdAt.toISOString(),
+      description: `${lead.company} souhaite avancer sur son besoin « ${lead.source} ». La prochaine étape recommandée est : ${lead.action.toLocaleLowerCase("fr")}. Le contact est basé en ${lead.country} et attend un suivi personnalisé de l’équipe commerciale.`,
+      callCount,
+      messageCount,
+      appointmentAt:
+        index % 3 === 0 ? appointmentAt.toISOString() : undefined,
+      hasCallSummary: callCount > 0 && index % 2 === 0,
+      hasCallRecording: callCount > 1 && index % 3 === 2,
+      isPriority: lead.priority === "Haute",
+      comments:
+        index === 0
+          ? [
+              {
+                id: "comment-lead-01-1",
+                authorId: "sarah-martin",
+                authorName: "Sarah Martin",
+                content:
+                  "Le besoin principal a été confirmé. Le client préfère être rappelé en fin de matinée.",
+                createdAt: "2026-07-23T08:35:00+02:00",
+              },
+            ]
+          : [],
+      treatment:
+        index === 3
+          ? {
+              userId: "sarah-martin",
+              userName: "Sarah Martin",
+              startedAt: "2026-07-23T09:40:00+02:00",
+            }
+          : undefined,
+    };
+  });

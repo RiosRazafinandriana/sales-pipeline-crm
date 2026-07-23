@@ -1,24 +1,13 @@
-/* --- Conteneur Panel & Headers --- */
 .panel {
   min-height: 230px;
   position: relative;
   display: flex;
   flex-direction: column;
   padding: 18px 20px;
-  border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-
-  background: linear-gradient(
-    180deg,
-    rgba(15, 25, 42, 0.85),
-    rgba(8, 15, 28, 0.95)
-  );
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-
-  box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-sm);
 }
 
 .header,
@@ -37,11 +26,10 @@
 .header h2,
 .modalHeader h2 {
   margin: 0;
-  color: #f8fafc;
+  color: var(--text-primary);
+  font-family: var(--font-heading);
   font-size: 14px;
   font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
 }
 
 .headerActions {
@@ -57,27 +45,26 @@
   position: relative;
 }
 
-/* --- Boutons d'action / Filtres --- */
 .filterButton,
 .expandButton,
 .closeButton {
-  height: 32px;
+  min-height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-
-  color: #94a3b8;
-  font-size: 12px;
+  gap: 7px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  background: var(--bg-surface);
+  cursor: pointer;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
-
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    background var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard);
 }
 
 .filterButton {
@@ -86,26 +73,24 @@
 
 .expandButton,
 .closeButton {
-  width: 32px;
+  width: 34px;
   padding: 0;
 }
 
 .filterButton:hover,
 .expandButton:hover,
 .closeButton:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.16);
-  color: #f8fafc;
-  transform: translateY(-1px);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .filterButtonActive {
-  background: rgba(59, 130, 246, 0.12);
-  border-color: rgba(59, 130, 246, 0.4);
-  color: #ffffff;
+  border-color: var(--accent-border);
+  color: var(--brand-green-light);
+  background: var(--accent-soft);
 }
 
-/* Counter Badge */
 .filterButton b {
   display: inline-flex;
   align-items: center;
@@ -113,79 +98,75 @@
   height: 18px;
   padding: 0 6px;
   border-radius: 999px;
-
-  background: rgba(255, 255, 255, 0.08);
-  color: #38bdf8;
-  font-size: 11px;
-  font-weight: 600;
+  color: var(--brand-green-light);
+  background: var(--accent-soft);
+  font-size: 10px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Popovers & Menus --- */
 .popover {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
   z-index: 30;
   padding: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  background: rgba(11, 20, 36, 0.95);
-  backdrop-filter: blur(16px);
-  box-shadow:
-    0 20px 40px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  background: var(--bg-card-elevated);
+  box-shadow: var(--shadow-lg);
 }
 
 .rangePopover {
-  width: 180px;
+  width: 184px;
 }
 
 .automationPopover {
-  width: min(290px, calc(100vw - 48px));
+  width: min(292px, calc(100vw - 48px));
 }
 
 .menuOption {
   width: 100%;
-  min-height: 32px;
+  min-height: 34px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
-  color: #94a3b8;
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
   background: transparent;
   cursor: pointer;
   font-size: 12px;
-  font-weight: 500;
-  transition: all 0.15s ease;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
 }
 
 .menuOption:hover,
 .menuOptionActive {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .popoverHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 6px 8px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 5px 6px 9px;
+  border-bottom: 1px solid var(--border-subtle);
 }
 
 .popoverHeader span {
-  color: #f8fafc;
+  color: var(--text-primary);
+  font-family: var(--font-heading);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .popoverHeader strong {
-  color: #38bdf8;
+  color: var(--brand-green-light);
   font-size: 11px;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -197,21 +178,19 @@
 
 .quickActions button {
   flex: 1;
-  height: 26px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  color: #94a3b8;
-  background: rgba(255, 255, 255, 0.03);
+  min-height: 30px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
+  background: var(--bg-surface);
   cursor: pointer;
   font-size: 11px;
-  font-weight: 600;
-  transition: all 0.15s ease;
 }
 
 .quickActions button:hover {
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.16);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .scenarioList {
@@ -220,31 +199,21 @@
   padding-right: 2px;
 }
 
-.scenarioList::-webkit-scrollbar,
-.tooltipRows::-webkit-scrollbar {
-  width: 4px;
-}
-
-.scenarioList::-webkit-scrollbar-thumb,
-.tooltipRows::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-}
-
 .scenarioOption {
-  min-height: 32px;
-  position: relative;
-  display: flex;
+  min-height: 34px;
+  display: grid;
+  grid-template-columns: 18px 8px minmax(0, 1fr);
   align-items: center;
   gap: 8px;
-  padding: 0 6px;
-  border-radius: 6px;
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
+  color: var(--text-secondary);
   cursor: pointer;
-  transition: background 0.15s ease;
 }
 
 .scenarioOption:hover {
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-primary);
+  background: var(--bg-hover);
 }
 
 .scenarioOption input {
@@ -254,93 +223,79 @@
 }
 
 .checkBox {
-  width: 15px;
-  height: 15px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 4px;
-  color: #000;
-  background: transparent;
-  transition: all 0.15s ease;
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  color: var(--text-inverted);
+  background: var(--bg-surface);
 }
 
 .checkBoxActive {
-  border-color: #38bdf8;
-  background: #38bdf8;
-  color: #0f172a;
+  border-color: var(--brand-green-light);
+  background: var(--brand-green-light);
 }
 
 .scenarioSwatch {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  flex-shrink: 0;
 }
 
 .scenarioName {
-  min-width: 0;
   overflow: hidden;
-  color: #cbd5e1;
   font-size: 11px;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .emptyText,
 .statusText {
-  margin: 0;
-  color: #64748b;
+  color: var(--text-muted);
   font-size: 12px;
-  font-weight: 500;
-}
-
-.emptyText {
-  padding: 12px 6px 6px;
-}
-
-.statusText {
-  display: grid;
-  place-items: center;
-  flex: 1;
-  min-height: 160px;
   text-align: center;
 }
 
-/* --- Graphique SVG & Axes --- */
+.emptyText {
+  margin: 12px 0;
+}
+
+.statusText {
+  margin: auto;
+}
+
 .chartArea {
   position: relative;
   flex: 1;
-  min-height: 200px; /* Augmenté de 170px à 200px */
+  min-height: 180px;
   margin-top: 8px;
+}
+
+.chartAreaLarge {
+  min-height: 390px;
 }
 
 .chart {
   width: 100%;
-  height: 210px; /* Augmenté pour étirer les courbes */
+  height: 100%;
+  min-height: 180px;
   overflow: visible;
 }
 
-.chartAreaLarge {
-  min-height: 420px;
-  margin-top: 14px;
-}
-
 .chartLarge {
-  height: 420px;
+  min-height: 390px;
 }
 
 .chart text {
-  fill: #64748b;
-  font-size: 10px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  fill: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: 9px;
 }
 
 .chart line {
-  stroke: rgba(255, 255, 255, 0.05);
+  stroke: var(--border-subtle);
   stroke-width: 1;
 }
 
@@ -348,137 +303,139 @@
   text-anchor: middle;
 }
 
-.areaFill {
-  opacity: 0.12;
-  transition: opacity 0.2s ease;
-}
-
 .line {
   fill: none;
-  stroke-width: 2;
+  stroke-width: 2.2;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
+.areaFill {
+  pointer-events: none;
+}
+
 .dot {
-  stroke: rgba(15, 23, 42, 0.8);
+  stroke: var(--bg-card);
   stroke-width: 1.5;
 }
 
 .activeGuide {
-  stroke: rgba(255, 255, 255, 0.2);
+  stroke: var(--border-strong) !important;
   stroke-dasharray: 4 4;
-  stroke-width: 1;
 }
 
 .activeDot {
-  stroke: #ffffff;
+  stroke: var(--color-white);
   stroke-width: 2;
-  filter: drop-shadow(0 0 6px currentColor);
+  filter: drop-shadow(0 0 4px currentColor);
 }
 
 .hoverZone {
   fill: transparent;
-  pointer-events: all;
   cursor: crosshair;
+  outline: none;
 }
 
-/* --- Tooltip --- */
+.hoverZone:focus-visible {
+  fill: color-mix(in srgb, var(--brand-green-light) 5%, transparent);
+}
+
 .tooltip {
   position: absolute;
-  bottom: 20px;
-  width: 210px;
-  max-width: calc(100% - 12px);
-  padding: 10px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  background: rgba(15, 23, 42, 0.92);
-  backdrop-filter: blur(12px);
-  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
+  top: 18px;
+  z-index: 8;
+  width: 220px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  background: var(--bg-card-elevated);
+  box-shadow: var(--shadow-lg);
   pointer-events: none;
   transform: translateX(-50%);
-  z-index: 5;
 }
 
-.tooltip strong {
+.tooltip > strong {
   display: block;
-  margin-bottom: 6px;
-  color: #f8fafc;
-  font-size: 11px;
-  font-weight: 700;
+  margin-bottom: 8px;
+  font-family: var(--font-heading);
+  font-size: 12px;
 }
 
 .tooltipRows {
-  max-height: 140px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .tooltipRow {
   display: grid;
-  grid-template-columns: 8px 1fr auto;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  min-height: 20px;
+  gap: 7px;
 }
 
-.tooltipRow span {
-  width: 6px;
-  height: 6px;
+.tooltipRow > span {
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
 }
 
 .tooltipRow p {
-  margin: 0;
   overflow: hidden;
-  color: #94a3b8;
+  margin: 0;
+  color: var(--text-secondary);
   font-size: 10px;
-  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tooltipRow b {
-  color: #ffffff;
   font-size: 10px;
-  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Modal Overlay --- */
 .modalOverlay {
   position: fixed;
   inset: 0;
-  z-index: 80;
+  z-index: 1000;
   display: grid;
   place-items: center;
-  padding: 20px;
-  background: rgba(2, 6, 18, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: 24px;
+  background: var(--bg-overlay);
 }
 
 .modalPanel {
-  width: min(1080px, calc(100vw - 40px));
-  max-height: calc(100vh - 40px);
+  width: min(980px, 100%);
+  max-height: calc(100vh - 48px);
   overflow: auto;
-  padding: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  color: #f8fafc;
-  background: rgba(15, 25, 42, 0.95);
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6);
+  padding: 22px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card-elevated);
+  box-shadow: var(--shadow-lg);
 }
 
 .modalHeader {
-  align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
-@media (max-width: 720px) {
+.modalPanel > .headerActions {
+  margin-bottom: 14px;
+}
+
+@media (max-width: 760px) {
+  .panel {
+    padding: 15px;
+  }
+
   .header,
   .modalHeader {
-    flex-direction: column;
     align-items: flex-start;
+  }
+
+  .header {
+    flex-direction: column;
   }
 
   .headerActions {
@@ -486,16 +443,24 @@
     justify-content: flex-start;
   }
 
-  .filterGroup {
-    flex: 1 1 140px;
+  .filterButton span {
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .filterButton {
-    width: 100%;
+  .modalOverlay {
+    padding: 10px;
   }
 
-  .popover {
-    right: auto;
-    left: 0;
+  .modalPanel {
+    max-height: calc(100vh - 20px);
+    padding: 16px;
+    border-radius: var(--radius-lg);
+  }
+
+  .chartArea,
+  .chart {
+    min-height: 220px;
   }
 }

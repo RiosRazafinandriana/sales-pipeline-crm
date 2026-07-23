@@ -1,14 +1,16 @@
-import styles from "@/portals/client/dashboard/ClientDashboardPage.module.css";
+import { ReceiptText } from "lucide-react";
+import { ModulePage } from "@/shared/ui/ModulePage/ModulePage";
 
 export default function DevisDetailsPage() {
   return (
-    <section className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1>Détail devis</h1>
-          <p>Vue détaillée du devis sélectionné.</p>
-        </div>
-      </header>
-    </section>
+    <ModulePage
+      eyebrow="Détail financier"
+      title="Détail du devis"
+      description="Vue détaillée de la proposition commerciale sélectionnée."
+      emptyTitle="Données du devis"
+      emptyDescription="Les montants, échéances et événements du devis seront présentés ici lorsqu’ils seront disponibles."
+      icon={ReceiptText}
+      tone="gold"
+    />
   );
 }

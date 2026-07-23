@@ -1,3 +1,4 @@
+import { Circle, Flame, Minus, Snowflake } from "lucide-react";
 import styles from "./LeadsTable.module.css";
 
 type SourceTone = "facebook" | "instagram" | "google";
@@ -72,17 +73,17 @@ function getQualifClass(q: string): string {
   }
 }
 
-function getQualifIcon(q: string): string {
+function renderQualifIcon(q: string) {
   switch (q?.toLowerCase()) {
     case "chaud":
-      return "🔥";
+      return <Flame size={12} strokeWidth={2.2} aria-hidden="true" />;
     case "tiede":
     case "tiède":
-      return "〜";
+      return <Minus size={12} strokeWidth={2.2} aria-hidden="true" />;
     case "froid":
-      return "❄";
+      return <Snowflake size={12} strokeWidth={2.2} aria-hidden="true" />;
     default:
-      return "•";
+      return <Circle size={12} strokeWidth={2.2} aria-hidden="true" />;
   }
 }
 
@@ -142,7 +143,7 @@ export default function LeadsRow({ lead }: LeadsRowProps) {
           className={`${styles.qualifBadge} ${getQualifClass(lead.qualification)}`}
         >
           <span className={styles.qualifIcon}>
-            {getQualifIcon(lead.qualification)}
+            {renderQualifIcon(lead.qualification)}
           </span>
           {lead.qualification}
         </span>

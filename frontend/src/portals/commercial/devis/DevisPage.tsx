@@ -1,14 +1,16 @@
-import styles from "@/portals/client/dashboard/ClientDashboardPage.module.css";
+import { FileText } from "lucide-react";
+import { ModulePage } from "@/shared/ui/ModulePage/ModulePage";
 
 export default function DevisPage() {
   return (
-    <section className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1>Devis</h1>
-          <p>Suivi des devis commerciaux.</p>
-        </div>
-      </header>
-    </section>
+    <ModulePage
+      eyebrow="Performance financière"
+      title="Devis"
+      description="Suivi des propositions et de leur progression commerciale."
+      emptyTitle="Centralisez vos propositions"
+      emptyDescription="Les devis envoyés, consultés et acceptés seront regroupés dans cet espace."
+      icon={FileText}
+      tone="gold"
+    />
   );
 }

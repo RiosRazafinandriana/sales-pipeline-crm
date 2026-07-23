@@ -4,7 +4,7 @@ import { usePipeline } from "./pipeline.queries";
 import type { PipelineData } from "./pipeline.types";
 import styles from "./PipelineChart.module.css";
 
-const EMPTY_DONUT_COLOR = "rgba(255, 255, 255, 0.08)";
+const EMPTY_DONUT_COLOR = "var(--border-default)";
 
 type PipelineItem = {
   label: string;
@@ -16,10 +16,10 @@ function buildItems(data: PipelineData): PipelineItem[] {
   const { chaud, tiede, froid, aRelancer } = data.parQualification;
 
   return [
-    { label: "Chaud", value: chaud, color: "#ef4444" },
-    { label: "Tiède", value: tiede, color: "#f59e0b" },
-    { label: "Froid", value: froid, color: "#3b82f6" },
-    { label: "À relancer", value: aRelancer, color: "#d946ef" },
+    { label: "Chaud", value: chaud, color: "var(--status-danger)" },
+    { label: "Tiède", value: tiede, color: "var(--status-warning)" },
+    { label: "Froid", value: froid, color: "var(--status-new)" },
+    { label: "À relancer", value: aRelancer, color: "var(--status-todo)" },
   ];
 }
 
@@ -98,7 +98,7 @@ export default function PipelineChart() {
                   r={radius}
                   fill="none"
                   stroke={
-                    total <= 0 ? EMPTY_DONUT_COLOR : "rgba(255, 255, 255, 0.03)"
+                    total <= 0 ? EMPTY_DONUT_COLOR : "var(--border-subtle)"
                   }
                   strokeWidth={strokeWidth}
                 />

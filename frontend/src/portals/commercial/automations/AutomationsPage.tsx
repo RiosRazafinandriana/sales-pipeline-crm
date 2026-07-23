@@ -1,14 +1,15 @@
-import styles from "@/portals/client/dashboard/ClientDashboardPage.module.css";
+import { Bot } from "lucide-react";
+import { ModulePage } from "@/shared/ui/ModulePage/ModulePage";
 
 export default function AutomationsPage() {
   return (
-    <section className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <h1>Automatisations</h1>
-          <p>Suivi des automatisations liées aux leads commerciaux.</p>
-        </div>
-      </header>
-    </section>
+    <ModulePage
+      eyebrow="Orchestration"
+      title="Automatisations"
+      description="Suivi des automatisations liées aux leads commerciaux."
+      emptyTitle="Vos scénarios apparaîtront ici"
+      emptyDescription="Cette vue accueillera les relances, déclencheurs et résultats de vos automatisations commerciales."
+      icon={Bot}
+    />
   );
 }

@@ -151,6 +151,13 @@ export default function LeadsTable({ onLoadingChange }: LeadsTableProps) {
             {leads.map((lead, index) => (
               <LeadsRow key={`${lead.email}-${index}`} lead={lead} />
             ))}
+            {leads.length === 0 && (
+              <tr>
+                <td className={styles.emptyRow} colSpan={7}>
+                  Aucun lead ne correspond à votre recherche.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
