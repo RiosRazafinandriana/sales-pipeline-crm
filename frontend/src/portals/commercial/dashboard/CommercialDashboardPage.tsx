@@ -28,15 +28,16 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { useAuth } from "@/features/auth/session/useAuth";
+
 import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { KanbanColumn } from "./components/KanbanColumn";
 import { MetricCard } from "./components/MetricCard";
-import {
-  KANBAN_STAGES,
-  MOCK_COMMERCIAL_LEADS,
-} from "./commercialDashboard.mock";
+import { KANBAN_STAGES } from "./commercialDashboard.constants";
+
 import type { CommercialLead, LeadStage } from "./commercialDashboard.types";
 import styles from "./CommercialDashboardPage.module.css";
+import { useProject } from "@/app/providers/useProject";
+import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 
 const ALL_FILTERS = "all";
 
@@ -200,7 +201,9 @@ function getReminderInputValues(value?: string) {
     date.setHours(9, 0, 0, 0);
   }
 
-  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  const localDate = new Date(
+    date.getTime() - date.getTimezoneOffset() * 60_000,
+  );
 
   return {
     date: localDate.toISOString().slice(0, 10),
@@ -210,7 +213,31 @@ function getReminderInputValues(value?: string) {
 
 export default function CommercialDashboardPage() {
   const { user } = useAuth();
-  const [leads, setLeads] = useState(MOCK_COMMERCIAL_LEADS);
+  const { currentProject } = useProject();
+  const projectId = currentProject?.id;
+
+  const {
+    data: fetchedLeads,
+    isLoading: isLeadsLoading,
+    isError: isLeadsError,
+    refetch: refetchLeads,
+  } = useCommercialKanbanLeads(projectId);
+
+  // Copie locale modifiable (actions rapides, drag&drop, commentaires...)
+  // resynchronisée à chaque nouveau fetch réussi. On ajuste le state pendant
+  // le rendu plutôt que dans un effect, pour éviter un rendu en cascade
+  // (voir https://react.dev/learn/you-might-not-need-an-effect).
+  const [leads, setLeads] = useState<CommercialLead[]>([]);
+  const [syncedFetchedLeads, setSyncedFetchedLeads] = useState<
+    CommercialLead[] | undefined
+  >(undefined);
+
+  if (fetchedLeads && fetchedLeads !== syncedFetchedLeads) {
+    setSyncedFetchedLeads(fetchedLeads);
+    setLeads(fetchedLeads);
+    console.log(fetchedLeads);
+  }
+
   const [search, setSearch] = useState("");
   const [source, setSource] = useState(ALL_FILTERS);
   const [priority, setPriority] = useState(ALL_FILTERS);
@@ -226,6 +253,16 @@ export default function CommercialDashboardPage() {
 
   const currentUserId = user?.id ?? "local-user";
   const currentUserName = getUserDisplayName(user?.email);
+
+  const metrics = useMemo(
+    () => ({
+      total: leads.length,
+      overdue: leads.filter((lead) => lead.overdue).length,
+      dueToday: leads.filter((lead) => lead.dueToday).length,
+      noRecentActivity: leads.filter((lead) => lead.noRecentActivity).length,
+    }),
+    [leads],
+  );
 
   const sources = useMemo(
     () => [...new Set(leads.map((lead) => lead.source))].sort(),
@@ -392,28 +429,28 @@ export default function CommercialDashboardPage() {
       <div className={styles.metricsGrid}>
         <MetricCard
           label="À traiter"
-          value={48}
+          value={metrics.total}
           caption="Leads à prendre en charge"
           icon={UsersRound}
           tone="blue"
         />
         <MetricCard
           label="En retard"
-          value={12}
+          value={metrics.overdue}
           caption="Actions dépassées"
           icon={Clock3}
           tone="amber"
         />
         <MetricCard
           label="Aujourd'hui"
-          value={25}
+          value={metrics.dueToday}
           caption="Actions prévues aujourd'hui"
           icon={CalendarDays}
           tone="cyan"
         />
         <MetricCard
           label="Sans activité"
-          value={31}
+          value={metrics.noRecentActivity}
           caption="Leads sans activité récente"
           icon={Activity}
           tone="teal"
@@ -434,64 +471,6 @@ export default function CommercialDashboardPage() {
 
         <button
           type="button"
-          className={`${styles.toolbarButton} ${
-            activeFilters > 0 ? styles.toolbarButtonActive : ""
-          }`}
-          onClick={() => setFiltersVisible((value) => !value)}
-          aria-expanded={filtersVisible}
-        >
-          <Filter size={16} />
-          Filtres
-          {activeFilters > 0 && (
-            <span className={styles.filterCount}>{activeFilters}</span>
-          )}
-        </button>
-
-        {filtersVisible && (
-          <div className={styles.filterOptions}>
-            <label>
-              <span>Commercial</span>
-              <select
-                value={owner}
-                onChange={(event) => setOwner(event.target.value)}
-              >
-                <option value={ALL_FILTERS}>Tous</option>
-                {owners.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Source</span>
-              <select
-                value={source}
-                onChange={(event) => setSource(event.target.value)}
-              >
-                <option value={ALL_FILTERS}>Toutes</option>
-                {sources.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span>Priorité</span>
-              <select
-                value={priority}
-                onChange={(event) => setPriority(event.target.value)}
-              >
-                <option value={ALL_FILTERS}>Toutes</option>
-                <option value="priority">En priorité</option>
-              </select>
-            </label>
-          </div>
-        )}
-
-        <button
-          type="button"
           className={styles.resetButton}
           onClick={resetFilters}
           disabled={!search && activeFilters === 0}
@@ -508,19 +487,34 @@ export default function CommercialDashboardPage() {
         </span>
       </div>
 
-      <div className={styles.boardScroll}>
-        <div className={styles.kanbanBoard}>
-          {KANBAN_STAGES.map((stage) => (
-            <KanbanColumn
-              key={stage.id}
-              stage={stage}
-              leads={filteredLeads.filter((lead) => lead.stage === stage.id)}
-              onOpenLead={openLead}
-              onCallLead={setRingoverLead}
-            />
-          ))}
+      {isLeadsLoading && (
+        <div className={styles.boardMeta}>Chargement des leads...</div>
+      )}
+
+      {isLeadsError && !isLeadsLoading && (
+        <div className={styles.boardMeta}>
+          Impossible de charger les leads.{" "}
+          <button type="button" onClick={() => refetchLeads()}>
+            Réessayer
+          </button>
         </div>
-      </div>
+      )}
+
+      {!isLeadsLoading && !isLeadsError && (
+        <div className={styles.boardScroll}>
+          <div className={styles.kanbanBoard}>
+            {KANBAN_STAGES.map((stage) => (
+              <KanbanColumn
+                key={stage.id}
+                stage={stage}
+                leads={filteredLeads.filter((lead) => lead.stage === stage.id)}
+                onOpenLead={openLead}
+                onCallLead={setRingoverLead}
+              />
+            ))}
+          </div>
+        </div>
+      )}
 
       {ringoverLead && (
         <RingoverDialer
@@ -607,9 +601,7 @@ export default function CommercialDashboardPage() {
                 <button
                   type="button"
                   className={`${styles.priorityToggle} ${
-                    selectedLead.isPriority
-                      ? styles.priorityToggleActive
-                      : ""
+                    selectedLead.isPriority ? styles.priorityToggleActive : ""
                   }`}
                   aria-pressed={selectedLead.isPriority}
                   onClick={() => togglePriority(selectedLead)}
@@ -728,7 +720,6 @@ export default function CommercialDashboardPage() {
                     </div>
                   </form>
                 </section>
-
               </div>
 
               <aside className={styles.modalAside}>
@@ -868,9 +859,7 @@ export default function CommercialDashboardPage() {
                       <strong>{selectedLead.phone}</strong>
                     </span>
                   </button>
-                  <a
-                    href={`mailto:${selectedLead.email}`}
-                  >
+                  <a href={`mailto:${selectedLead.email}`}>
                     <Mail size={18} aria-hidden="true" />
                     <span>
                       <small>E-mail</small>
@@ -935,9 +924,7 @@ export default function CommercialDashboardPage() {
                     <CalendarDays size={16} aria-hidden="true" />
                     <span>
                       <strong>Lead ajouté</strong>
-                      <small>
-                        {formatArrivalDate(selectedLead.createdAt)}
-                      </small>
+                      <small>{formatArrivalDate(selectedLead.createdAt)}</small>
                     </span>
                   </div>
                   {selectedLead.callCount > 0 && (
