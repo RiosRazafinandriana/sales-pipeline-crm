@@ -10,6 +10,4 @@ export interface JwtPayload {
 export interface AuthenticatedUser {
   id: string;
   email: string;
-  // Ajouté par RolesGuard après vérification du rôle en base.
-  role?: string;
 }

@@ -28,6 +28,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { useAuth } from "@/features/auth/session/useAuth";
+import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { KanbanColumn } from "./components/KanbanColumn";
 import { MetricCard } from "./components/MetricCard";
 import {
@@ -216,6 +217,7 @@ export default function CommercialDashboardPage() {
   const [owner, setOwner] = useState(ALL_FILTERS);
   const [filtersVisible, setFiltersVisible] = useState(true);
   const [selectedLead, setSelectedLead] = useState<CommercialLead | null>(null);
+  const [ringoverLead, setRingoverLead] = useState<CommercialLead | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [reminderDate, setReminderDate] = useState("");
@@ -514,10 +516,19 @@ export default function CommercialDashboardPage() {
               stage={stage}
               leads={filteredLeads.filter((lead) => lead.stage === stage.id)}
               onOpenLead={openLead}
+              onCallLead={setRingoverLead}
             />
           ))}
         </div>
       </div>
+
+      {ringoverLead && (
+        <RingoverDialer
+          contactName={ringoverLead.company}
+          phone={ringoverLead.phone}
+          onClose={() => setRingoverLead(null)}
+        />
+      )}
 
       {selectedLead && (
         <>
@@ -846,15 +857,17 @@ export default function CommercialDashboardPage() {
 
                 <section className={styles.contactCard}>
                   <h3>Coordonnées</h3>
-                  <a
-                    href={`tel:${selectedLead.phone.replace(/\s/g, "")}`}
+                  <button
+                    type="button"
+                    aria-label={`Appeler ${selectedLead.company} avec Ringover`}
+                    onClick={() => setRingoverLead(selectedLead)}
                   >
                     <Phone size={18} aria-hidden="true" />
                     <span>
                       <small>Numéro</small>
                       <strong>{selectedLead.phone}</strong>
                     </span>
-                  </a>
+                  </button>
                   <a
                     href={`mailto:${selectedLead.email}`}
                   >
