@@ -15,6 +15,7 @@ import styles from "../CommercialDashboardPage.module.css";
 type LeadCardProps = {
   lead: CommercialLead;
   onOpen: (lead: CommercialLead) => void;
+  onCall: (lead: CommercialLead) => void;
 };
 
 function formatArrivalDate(value: string) {
@@ -31,7 +32,7 @@ function formatArrivalDate(value: string) {
   }).format(date);
 }
 
-export function LeadCard({ lead, onOpen }: LeadCardProps) {
+export function LeadCard({ lead, onOpen, onCall }: LeadCardProps) {
   const stopCardOpen = (event: MouseEvent<HTMLElement>) => {
     event.stopPropagation();
   };
@@ -111,14 +112,17 @@ export function LeadCard({ lead, onOpen }: LeadCardProps) {
         </span>
 
         <span className={styles.quickActions} aria-label="Actions rapides">
-          <a
+          <button
+            type="button"
             className={`${styles.quickAction} ${
               lead.callCount > 0 ? styles.quickActionActive : ""
             }`}
-            href={`tel:${lead.phone.replace(/\s/g, "")}`}
             aria-label={`Appeler ${lead.company}`}
-            title="Appeler"
-            onClick={stopCardOpen}
+            title="Appeler avec Ringover"
+            onClick={(event) => {
+              stopCardOpen(event);
+              onCall(lead);
+            }}
           >
             <span className={styles.quickActionIcon}>
               <Phone size={17} />
@@ -128,7 +132,7 @@ export function LeadCard({ lead, onOpen }: LeadCardProps) {
                 </span>
               )}
             </span>
-          </a>
+          </button>
           <a
             className={`${styles.quickAction} ${
               lead.messageCount > 0 ? styles.quickActionActive : ""

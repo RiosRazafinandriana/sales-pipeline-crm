@@ -87,7 +87,6 @@ export class RolesGuard implements CanActivate {
         throw new ForbiddenException(`Accès interdit pour le rôle '${userRole}'`);
       }
 
-      user.role = userRole;
       console.log('✅ [ROLES GUARD] Rôle validé, accès autorisé.');
       return true;
     } catch (err) {

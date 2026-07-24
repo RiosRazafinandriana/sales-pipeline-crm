@@ -1,4 +1,12 @@
-import { Body, Controller, Get, Param, Put, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { KanbanService } from './kanban.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
@@ -12,19 +20,19 @@ export class KanbanController {
   constructor(private readonly kanbanService: KanbanService) {}
 
   @Get('leads')
-  async getLeadsByStatus(@Query() query: GetLeadsStatusQueryDto ) {
-    const statuses = query.statuses ?? []
-    const data = await this.kanbanService.getLeadsByStatus(statuses)
+  async getLeadsByStatus(@Query() query: GetLeadsStatusQueryDto) {
+    const statuses = query.statuses ?? [];
+    const data = await this.kanbanService.getLeadsByStatus(statuses);
 
-    return { success: true, data: data }
+    return { success: true, data: data };
   }
 
   @Put('lead/:id')
   async updateLeadStatus(
     @Param('id') id: string,
-    @Body() body: UpdateLeadsStatusDto
-  ){
-    await this.kanbanService.updateLeadStatus(id, body.newStatus)
+    @Body() body: UpdateLeadsStatusDto,
+  ) {
+    await this.kanbanService.updateLeadStatus(id, body.newStatus);
     return { success: true, message: 'Statut mis à jour avec succès' };
   }
 }

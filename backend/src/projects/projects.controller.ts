@@ -13,10 +13,7 @@ export class ProjectsController {
 
   @Get()
   async findMine(@CurrentUser() user: AuthenticatedUser) {
-    const data = await this.projectsService.findAccessibleProjects(
-      user.id,
-      user.role,
-    );
+    const data = await this.projectsService.findAccessibleProjects(user.id);
     return { success: true, data };
   }
 }
