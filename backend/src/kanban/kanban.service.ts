@@ -5,8 +5,8 @@ import { KanbanRepository } from './kanban.repository';
 export class KanbanService {
     constructor(private readonly kanbanRepository: KanbanRepository){}
 
-    async getLeadsByStatus(status: string[], projectId: string){
-        const leads = await this.kanbanRepository.getLeadsByStatus(status, projectId)
+    async getLeadsByStatus(status: string[], projectId: string, search?: string){
+        const leads = await this.kanbanRepository.getLeadsByStatus(status, projectId, search)
 
         return leads
     }

@@ -62,12 +62,26 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacté, intéressé, devis_envoyé, en_attente_reponse, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacté, intéressé, a_recontacter, devis_envoyé, en_attente_reponse, acquis, perdu
 	"scoring" INTEGER,
+	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
 	"custom_fields_value" JSONB,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- table d'association "Interactions" pour suivre les interactions entre commercial et lead (commentaires, appels, messages), la clé étrangère vers commercial doit être nullable pour ne pas se limiter aux actions commerciales
+CREATE TABLE IF NOT EXISTS "interactions" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
+	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
+	"type" TEXT NOT NULL, -- ex: commentaire, appel, message, changement_statut
+	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
+	"contenu" TEXT,
+	"duree_appel" INT,
+	"statut_communication" -- ex: décroché, messagerie, envoyé, nrp
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+)
 
 CREATE TABLE IF NOT EXISTS "devis" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -161,6 +175,14 @@ CREATE INDEX idx_make_automations_status ON public.make_automations(last_status)
 CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
 CREATE INDEX IF NOT EXISTS "idx_qualified_leads_project_status" ON "qualified_leads"("project_id", "lead_status");
+
+-- Index trigram pour accélérer la recherche par nom/email (ILIKE '%terme%') du kanban
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX IF NOT EXISTS idx_qualified_leads_full_name_trgm ON qualified_leads USING gin (full_name gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS idx_qualified_leads_email_trgm ON qualified_leads USING gin (email gin_trgm_ops);
+
+CREATE INDEX idx_interaction_lead_created ON interactions(lead_id, created_at DESC);
+CREATE INDEX idx_interaction_type ON interactions(type);
 
 -- =============================================================================
 -- FONCTIONS

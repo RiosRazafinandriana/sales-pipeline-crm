@@ -1,9 +1,11 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { SUPABASE_CLIENT } from "src/config/supabase.providers";
 import { SupabaseClient } from '@supabase/supabase-js';
 
 @Injectable()
 export class QualifiedLeadsRepository{
+    private readonly logger = new Logger(QualifiedLeadsRepository.name);
+
     constructor(
         @Inject (SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
     ){}
@@ -18,7 +20,7 @@ export class QualifiedLeadsRepository{
             )
 
         if (error) {
-            console.error('Erreur lors de la requête', error);
+            this.logger.error('Erreur lors de la requête', error);
             throw new Error(error.message);
         }
 
@@ -34,7 +36,7 @@ export class QualifiedLeadsRepository{
             .gte('created_at', threeDaysAgo)
 
         if (error) {
-            console.error('Erreur lors de la requête', error);
+            this.logger.error('Erreur lors de la requête', error);
             throw new Error(error.message);
         }
 
@@ -78,7 +80,7 @@ export class QualifiedLeadsRepository{
             .range(offset, offset + limit - 1)
 
         if (error) {
-            console.error('Erreur lors de la requête', error);
+            this.logger.error('Erreur lors de la requête', error);
             throw new Error(error.message);
         }
 

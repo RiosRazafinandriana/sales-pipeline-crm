@@ -30,4 +30,17 @@ export class GetLeadsStatusQueryDto {
         return Array.isArray(value) ? value : [value]
     })
     statuses?: string[]
+
+    // Terme de recherche (nom ou email). Normalisé : trim, et undefined si vide.
+    @IsOptional()
+    @IsString()
+    @Transform(({ value }) => {
+        if (typeof value !== 'string') {
+            return undefined
+        }
+
+        const trimmed = value.trim()
+        return trimmed.length > 0 ? trimmed : undefined
+    })
+    search?: string
 }

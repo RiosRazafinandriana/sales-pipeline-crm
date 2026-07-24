@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
 
@@ -13,6 +13,8 @@ export interface DevisKpiRow {
 
 @Injectable()
 export class KpiRepository {
+  private readonly logger = new Logger(KpiRepository.name);
+
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
@@ -37,7 +39,7 @@ export class KpiRepository {
       .eq('qualified_leads.project_id', projectId);
 
     if (error) {
-      console.error('Erreur lors de la requête devis KPI', error);
+      this.logger.error('Erreur lors de la requête devis KPI', error);
       throw new Error(error.message);
     }
 
@@ -58,7 +60,7 @@ export class KpiRepository {
       .gte('created_at', sinceIso);
 
     if (error) {
-      console.error('Erreur lors de la requête leads KPI', error);
+      this.logger.error('Erreur lors de la requête leads KPI', error);
       throw new Error(error.message);
     }
 
@@ -77,7 +79,7 @@ export class KpiRepository {
       .eq('commercial_accounts.is_active', true);
 
     if (error) {
-      console.error('Erreur lors du comptage des commerciaux', error);
+      this.logger.error('Erreur lors du comptage des commerciaux', error);
       throw new Error(error.message);
     }
 

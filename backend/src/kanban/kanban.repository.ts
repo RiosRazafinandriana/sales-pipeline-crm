@@ -31,17 +31,34 @@ export class KanbanRepository {
         }
     }
 
+    // Neutralise les caractères qui ont une signification dans la syntaxe des
+    // filtres PostgREST (.or(), ilike) afin d'éviter toute injection de filtre.
+    private sanitizeSearchTerm(search: string): string {
+        return search.replace(/[,()%*\\:]/g, ' ').trim();
+    }
+
     async getLeadsByStatus(
         status: string[],
         projectId: string,
+        search?: string,
     ) {
-        const { data, error } = await this.supabase
+        let query = this.supabase
             .from('qualified_leads')
             .select(`
                 *
             `)
             .eq('project_id', projectId)
             .in('lead_status', status)
+
+        if (search) {
+            const term = this.sanitizeSearchTerm(search)
+
+            if (term.length > 0) {
+                query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`)
+            }
+        }
+
+        const { data, error } = await query
 
         if (error) {
             this.handleError('getLeadsByStatus', error, 'Erreur lors de la récupération des leads.');
