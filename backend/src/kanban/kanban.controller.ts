@@ -14,7 +14,7 @@ export class KanbanController {
   @Get('leads')
   async getLeadsByStatus(@Query() query: GetLeadsStatusQueryDto ) {
     const statuses = query.statuses ?? []
-    const data = await this.kanbanService.getLeadsByStatus(statuses)
+    const data = await this.kanbanService.getLeadsByStatus(statuses, query.projectId)
 
     return { success: true, data: data }
   }

@@ -33,12 +33,14 @@ export class KanbanRepository {
 
     async getLeadsByStatus(
         status: string[],
+        projectId: string,
     ) {
         const { data, error } = await this.supabase
             .from('qualified_leads')
             .select(`
                 *
             `)
+            .eq('project_id', projectId)
             .in('lead_status', status)
 
         if (error) {
