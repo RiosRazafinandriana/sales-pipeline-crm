@@ -48,13 +48,6 @@ type LeadAction = {
   newStatusLead?: string;
 };
 
-// a_contacter: ['nouveau'],
-//   a_preparer: ['intéressé'],
-//   a_envoyer: ['devis_envoyé'],
-//   a_relancer: ['a_relancer'],
-//   a_repondu: ['a_repondu'],
-//   en_attente_reponse: ['en_attente_reponse']
-
 const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
   "to-contact": [
     {
@@ -242,7 +235,8 @@ export default function CommercialDashboardPage() {
   const currentUserId = user?.id ?? "local-user";
   const currentUserName = getUserDisplayName(user?.email);
 
-  const { mutate, isPending } = useUpdateLeadStatus();
+  // const { mutate, isPending } = useUpdateLeadStatus();
+  const { mutate } = useUpdateLeadStatus();
 
   const metrics = useMemo(
     () => ({
