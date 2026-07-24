@@ -43,14 +43,10 @@ export class ProjectsRepository {
       );
     }
 
-    return (data ?? [])
-      .flatMap((assignment) => {
-        const relation = assignment.projects;
-        const project = Array.isArray(relation) ? relation[0] : relation;
-        return project ? [project as ProjectRecord] : [];
-      })
-      .sort((left, right) =>
-        left.project_name.localeCompare(right.project_name, 'fr'),
-      );
+    return (data ?? []).flatMap((assignment) => {
+      const relation = assignment.projects;
+      const project = Array.isArray(relation) ? relation[0] : relation;
+      return project ? [project] : [];
+    });
   }
 }

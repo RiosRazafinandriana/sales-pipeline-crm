@@ -1,7 +1,4 @@
-import type {
-  CommercialLead,
-  KanbanStage,
-} from "../commercialDashboard.types";
+import type { CommercialLead, KanbanStage } from "../commercialDashboard.types";
 import { LeadCard } from "./LeadCard";
 import styles from "../CommercialDashboardPage.module.css";
 
@@ -9,12 +6,14 @@ type KanbanColumnProps = {
   stage: KanbanStage;
   leads: CommercialLead[];
   onOpenLead: (lead: CommercialLead) => void;
+  onCallLead: (lead: CommercialLead) => void;
 };
 
 export function KanbanColumn({
   stage,
   leads,
   onOpenLead,
+  onCallLead,
 }: KanbanColumnProps) {
   return (
     <section
@@ -33,7 +32,12 @@ export function KanbanColumn({
       <div className={styles.columnCards}>
         {leads.length > 0 ? (
           leads.map((lead) => (
-            <LeadCard key={lead.id} lead={lead} onOpen={onOpenLead} />
+            <LeadCard
+              key={lead.id}
+              lead={lead}
+              onOpen={onOpenLead}
+              onCall={onCallLead}
+            />
           ))
         ) : (
           <div className={styles.emptyColumn}>Aucun lead pour ces filtres.</div>

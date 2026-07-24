@@ -1,8 +1,10 @@
 import { AlertCircle, ArrowRight, Mail, Phone, Users } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
 import { useLeads } from "@/entities/lead/api/lead.queries";
 import type { LeadQualification } from "@/entities/lead/model/lead.types";
+import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import styles from "./LeadsPage.module.css";
 
 const qualificationLabels: Record<LeadQualification, string> = {
@@ -32,6 +34,10 @@ function formatAmount(value: number | undefined) {
 export default function LeadsPage() {
   const { currentProject } = useProject();
   const { data, isLoading, error } = useLeads(currentProject?.id);
+  const [ringoverContact, setRingoverContact] = useState<{
+    name: string;
+    phone: string;
+  } | null>(null);
 
   return (
     <section className={styles.page}>
@@ -116,10 +122,19 @@ export default function LeadsPage() {
                         </a>
                       )}
                       {lead.phone && (
-                        <a href={`tel:${lead.phone.replace(/\s/g, "")}`}>
+                        <button
+                          type="button"
+                          aria-label={`Appeler ${lead.fullName} avec Ringover`}
+                          onClick={() =>
+                            setRingoverContact({
+                              name: lead.fullName,
+                              phone: lead.phone ?? "",
+                            })
+                          }
+                        >
                           <Phone size={13} aria-hidden="true" />
                           {lead.phone}
-                        </a>
+                        </button>
                       )}
                     </div>
                   </td>
@@ -156,6 +171,14 @@ export default function LeadsPage() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {ringoverContact && (
+        <RingoverDialer
+          contactName={ringoverContact.name}
+          phone={ringoverContact.phone}
+          onClose={() => setRingoverContact(null)}
+        />
       )}
     </section>
   );
