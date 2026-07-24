@@ -160,6 +160,7 @@ CREATE INDEX idx_make_automations_scenario_id ON public.make_automations(scenari
 CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
+CREATE INDEX IF NOT EXISTS "idx_qualified_leads_project_status" ON "qualified_leads"("project_id", "lead_status");
 
 -- =============================================================================
 -- FONCTIONS

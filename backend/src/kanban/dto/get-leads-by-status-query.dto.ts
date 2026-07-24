@@ -1,5 +1,5 @@
 import { Transform } from "class-transformer"
-import { IsArray, IsOptional, IsString } from "class-validator"
+import { IsArray, IsOptional, IsString, IsUUID } from "class-validator"
 
 const STATUS_MAP: Record<string, string[]> = {
     a_contacter: ['nouveau'],
@@ -11,6 +11,10 @@ const STATUS_MAP: Record<string, string[]> = {
 }
 
 export class GetLeadsStatusQueryDto {
+    // Projet (tenant) sur lequel filtrer les leads du kanban.
+    @IsUUID()
+    projectId!: string;
+
     @IsOptional()
     @IsArray()
     @IsString({ each: true })
