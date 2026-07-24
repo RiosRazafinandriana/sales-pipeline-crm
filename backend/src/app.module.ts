@@ -14,6 +14,7 @@ import { ProjectsModule } from './projects/projects.module';
 import { KpiModule } from './kpi/kpi.module';
 import { KanbanModule } from './kanban/kanban.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { InteractionsModule } from './interactions/interactions.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
     ProjectsModule,
     KpiModule,
     KanbanModule,
+    InteractionsModule,
   ],
   controllers: [AppController],
   providers: [
