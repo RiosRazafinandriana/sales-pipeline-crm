@@ -8,7 +8,6 @@ import {
   ChevronUp,
   Clock3,
   FileText,
-  Filter,
   History,
   LockKeyhole,
   Mail,
@@ -38,6 +37,7 @@ import type { CommercialLead, LeadStage } from "./commercialDashboard.types";
 import styles from "./CommercialDashboardPage.module.css";
 import { useProject } from "@/app/providers/useProject";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
+import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
 
 const ALL_FILTERS = "all";
 
@@ -45,7 +45,15 @@ type LeadAction = {
   label: string;
   targetStage: LeadStage;
   nextAction: string;
+  newStatusLead?: string;
 };
+
+// a_contacter: ['nouveau'],
+//   a_preparer: ['intéressé'],
+//   a_envoyer: ['devis_envoyé'],
+//   a_relancer: ['a_relancer'],
+//   a_repondu: ['a_repondu'],
+//   en_attente_reponse: ['en_attente_reponse']
 
 const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
   "to-contact": [
@@ -53,11 +61,7 @@ const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
       label: "Contact établi",
       targetStage: "quote-preparation",
       nextAction: "Préparer la proposition",
-    },
-    {
-      label: "Attendre une réponse",
-      targetStage: "waiting",
-      nextAction: "En attente de retour",
+      newStatusLead: "intéressé",
     },
   ],
   "quote-preparation": [
@@ -65,11 +69,7 @@ const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
       label: "Devis préparé",
       targetStage: "quote-to-send",
       nextAction: "Envoyer le devis",
-    },
-    {
-      label: "Client a répondu",
-      targetStage: "replied",
-      nextAction: "Traiter la réponse",
+      newStatusLead: "devis_envoyé",
     },
   ],
   "quote-to-send": [
@@ -77,23 +77,15 @@ const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
       label: "Devis envoyé",
       targetStage: "waiting",
       nextAction: "En attente de retour",
-    },
-    {
-      label: "Planifier une relance",
-      targetStage: "follow-up",
-      nextAction: "Relancer le devis",
+      newStatusLead: "en_attente_reponse",
     },
   ],
   "follow-up": [
     {
-      label: "Relance effectuée",
+      label: "Valider la relance",
       targetStage: "waiting",
       nextAction: "En attente de retour",
-    },
-    {
-      label: "Client a répondu",
-      targetStage: "replied",
-      nextAction: "Traiter la réponse",
+      newStatusLead: "en_attente_reponse",
     },
   ],
   replied: [
@@ -113,11 +105,7 @@ const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
       label: "Client a répondu",
       targetStage: "replied",
       nextAction: "Traiter la réponse",
-    },
-    {
-      label: "Relancer le client",
-      targetStage: "follow-up",
-      nextAction: "Relance téléphonique",
+      newStatusLead: "a_repondu",
     },
   ],
 };
@@ -242,7 +230,7 @@ export default function CommercialDashboardPage() {
   const [source, setSource] = useState(ALL_FILTERS);
   const [priority, setPriority] = useState(ALL_FILTERS);
   const [owner, setOwner] = useState(ALL_FILTERS);
-  const [filtersVisible, setFiltersVisible] = useState(true);
+
   const [selectedLead, setSelectedLead] = useState<CommercialLead | null>(null);
   const [ringoverLead, setRingoverLead] = useState<CommercialLead | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -254,6 +242,8 @@ export default function CommercialDashboardPage() {
   const currentUserId = user?.id ?? "local-user";
   const currentUserName = getUserDisplayName(user?.email);
 
+  const { mutate, isPending } = useUpdateLeadStatus();
+
   const metrics = useMemo(
     () => ({
       total: leads.length,
@@ -261,15 +251,6 @@ export default function CommercialDashboardPage() {
       dueToday: leads.filter((lead) => lead.dueToday).length,
       noRecentActivity: leads.filter((lead) => lead.noRecentActivity).length,
     }),
-    [leads],
-  );
-
-  const sources = useMemo(
-    () => [...new Set(leads.map((lead) => lead.source))].sort(),
-    [leads],
-  );
-  const owners = useMemo(
-    () => [...new Set(leads.map((lead) => lead.owner))].sort(),
     [leads],
   );
 
@@ -360,6 +341,9 @@ export default function CommercialDashboardPage() {
           ? "Réponse reçue à l'instant"
           : undefined,
     });
+    if (action.newStatusLead) {
+      mutate({ leadId, status: action.newStatusLead });
+    }
   };
 
   const togglePriority = (lead: CommercialLead) => {

@@ -147,3 +147,26 @@ export async function fetchCommercialKanbanLeadsByStatus({
 
   return rawLeads.map((raw) => mapApiLeadToCommercialLead(raw, forcedStage));
 }
+
+// interface UpdateLeadStatusDto {
+//   leadId: string;
+//   status: string;
+// }
+
+interface UpdateLeadStatusResponse {
+  success: boolean;
+  message: string;
+}
+
+// Fonction pour exécuter la requête PUT
+export async function updateUser(
+  leadId: string,
+  status: string,
+): Promise<UpdateLeadStatusResponse> {
+  const response = await apiClient.put<UpdateLeadStatusResponse>(
+    `/api/commercial/kanban/lead/${leadId}`,
+    { newStatus: status },
+  );
+
+  return response.data;
+}
