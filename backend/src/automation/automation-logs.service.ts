@@ -124,10 +124,11 @@ export class AutomationLogsService {
 
       const executionFromTimestamp = executionFrom.getTime();
       for (const scenario of scenarios) {
-        console.log('========================');
-        console.log(scenario.name);
-        console.log('executionFrom', executionFromTimestamp);
-        console.log(new Date(executionFromTimestamp).toISOString());
+        this.logger.debug(
+          `Synchronisation du scénario "${scenario.name}" depuis ${new Date(
+            executionFromTimestamp,
+          ).toISOString()}`,
+        );
 
         await this.syncScenarioLogs(scenario, executionFromTimestamp, headers);
       }
