@@ -52,7 +52,9 @@ export class InteractionsRepository {
         );
       case '22P02':
         this.logger.warn(logLine);
-        throw new BadRequestException('Identifiant ou format de donnée invalide.');
+        throw new BadRequestException(
+          'Identifiant ou format de donnée invalide.',
+        );
       default:
         // Cas inattendu (indisponibilité DB, contrainte oubliée...) -> vraie 500.
         this.logger.error(logLine, error.details);
@@ -73,6 +75,31 @@ export class InteractionsRepository {
         error,
         "Erreur lors de l'enregistrement de l'interaction.",
       );
+    }
+
+    return data;
+  }
+  async findCommentsByLeadId(leadId: string) {
+    const { data, error } = await this.supabase
+      .from('interactions')
+      .select(
+        `
+      *,
+      commercial_accounts (
+        id,
+        first_name,
+        last_name,
+        is_active,
+        created_at
+      )
+    `,
+      )
+      .eq('qualified_lead_id', leadId)
+      .eq('type', 'commentaire')
+      .order('created_at', { ascending: false });
+
+    if (error) {
+      throw new InternalServerErrorException(error.message);
     }
 
     return data;

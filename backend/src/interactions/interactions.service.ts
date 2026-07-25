@@ -12,6 +12,8 @@ import {
   CreateInteractionDto,
   CreateMessageDto,
 } from './dto';
+import { plainToInstance } from 'class-transformer';
+import { CommentResponseDto } from './dto/get-commentaires-by-lead';
 
 // Fonction qui transforme un DTO validé (déjà aiguillé sur son type concret) en
 // ligne d'insertion. Chaque type ne renseigne que ses colonnes pertinentes.
@@ -83,5 +85,14 @@ export class InteractionsService {
       statut_communication: null,
       ...specific,
     };
+  }
+
+  async getCommentaireBylead(leadId: string): Promise<CommentResponseDto[]> {
+    const commentaires = await this.repository.findCommentsByLeadId(leadId);
+
+    // Transforme le tableau brut renvoyé par Supabase / Repository en instances de CommentResponseDto
+    return plainToInstance(CommentResponseDto, commentaires, {
+      excludeExtraneousValues: true,
+    });
   }
 }

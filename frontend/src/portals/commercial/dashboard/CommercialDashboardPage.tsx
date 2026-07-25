@@ -39,6 +39,8 @@ import styles from "./CommercialDashboardPage.module.css";
 import { useProject } from "@/app/providers/useProject";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
+import { useAddCommentaire, useCommentaires } from "./useCommentaires";
+import type { Commentaire } from "./commercialDashboard.api";
 
 const ALL_FILTERS = "all";
 
@@ -166,6 +168,24 @@ function getUserDisplayName(email?: string) {
     .join(" ");
 }
 
+function getCommentAuthorName(comment: Commentaire) {
+  const account = comment.commercial_accounts;
+
+  if (account) {
+    const fullName =
+      `${account.first_name ?? ""} ${account.last_name ?? ""}`.trim();
+    if (fullName) {
+      return fullName;
+    }
+  }
+
+  if (comment.auteur_type === "lead" || comment.auteur_type === "client") {
+    return "Client";
+  }
+
+  return "Équipe commerciale";
+}
+
 function getInitials(name: string) {
   return name
     .split(/\s+/)
@@ -241,6 +261,16 @@ export default function CommercialDashboardPage() {
 
   // const { mutate, isPending } = useUpdateLeadStatus();
   const { mutate } = useUpdateLeadStatus();
+
+  const {
+    data: commentairesResponse,
+    isLoading: isCommentsLoading,
+    isError: isCommentsError,
+  } = useCommentaires(selectedLead?.id ?? "");
+  const comments = commentairesResponse?.data ?? [];
+
+  const { mutate: addCommentaireMutate, isPending: isAddingComment } =
+    useAddCommentaire();
 
   const metrics = useMemo(
     () => ({
@@ -409,23 +439,16 @@ export default function CommercialDashboardPage() {
     event.preventDefault();
     const content = newComment.trim();
 
-    if (!content) {
+    if (!content || isAddingComment) {
       return;
     }
 
-    updateLead(lead.id, {
-      comments: [
-        ...lead.comments,
-        {
-          id: `comment-${lead.id}-${Date.now()}`,
-          authorId: currentUserId,
-          authorName: currentUserName,
-          content,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    });
-    setNewComment("");
+    addCommentaireMutate(
+      { leadId: lead.id, contenu: content },
+      {
+        onSuccess: () => setNewComment(""),
+      },
+    );
   };
 
   return (
@@ -854,8 +877,9 @@ export default function CommercialDashboardPage() {
                       <h3 id="lead-comments-title">Commentaires et activité</h3>
                     </div>
                     <span>
-                      {selectedLead.comments.length} échange
-                      {selectedLead.comments.length > 1 ? "s" : ""}
+                      {isCommentsLoading
+                        ? "…"
+                        : `${comments.length} échange${comments.length > 1 ? "s" : ""}`}
                     </span>
                   </div>
 
@@ -869,11 +893,12 @@ export default function CommercialDashboardPage() {
                       value={newComment}
                       maxLength={500}
                       placeholder="Écrivez un commentaire…"
+                      disabled={isAddingComment}
                       onChange={(event) => setNewComment(event.target.value)}
                     />
                     <button
                       type="submit"
-                      disabled={!newComment.trim()}
+                      disabled={!newComment.trim() || isAddingComment}
                       aria-label="Publier le commentaire"
                     >
                       <Send size={15} aria-hidden="true" />
@@ -881,26 +906,40 @@ export default function CommercialDashboardPage() {
                   </form>
 
                   <div className={styles.commentsList} aria-live="polite">
-                    {selectedLead.comments.length > 0 ? (
-                      selectedLead.comments.map((comment) => (
-                        <div key={comment.id} className={styles.commentItem}>
-                          <span
-                            className={styles.commentAvatar}
-                            aria-hidden="true"
-                          >
-                            {getInitials(comment.authorName)}
-                          </span>
-                          <div>
-                            <p>
-                              <strong>{comment.authorName}</strong>{" "}
-                              {comment.content}
-                            </p>
-                            <time dateTime={comment.createdAt}>
-                              {formatCommentDate(comment.createdAt)}
-                            </time>
+                    {isCommentsLoading ? (
+                      <div className={styles.emptyComments}>
+                        <MessageCircle size={20} aria-hidden="true" />
+                        <p>Chargement des commentaires…</p>
+                      </div>
+                    ) : isCommentsError ? (
+                      <div className={styles.emptyComments}>
+                        <MessageCircle size={20} aria-hidden="true" />
+                        <p>Impossible de charger les commentaires.</p>
+                      </div>
+                    ) : comments.length > 0 ? (
+                      comments.map((comment) => {
+                        const authorName = getCommentAuthorName(comment);
+
+                        return (
+                          <div key={comment.id} className={styles.commentItem}>
+                            <span
+                              className={styles.commentAvatar}
+                              aria-hidden="true"
+                            >
+                              {getInitials(authorName)}
+                            </span>
+                            <div>
+                              <p>
+                                <strong>{authorName}</strong>{" "}
+                                {comment.contenu ?? ""}
+                              </p>
+                              <time dateTime={comment.created_at}>
+                                {formatCommentDate(comment.created_at)}
+                              </time>
+                            </div>
                           </div>
-                        </div>
-                      ))
+                        );
+                      })
                     ) : (
                       <div className={styles.emptyComments}>
                         <MessageCircle size={20} aria-hidden="true" />
