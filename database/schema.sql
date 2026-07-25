@@ -76,12 +76,13 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
 	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
 	"type" TEXT NOT NULL, -- ex: commentaire, appel, message, changement_statut
+	"canal" TEXT, -- ex: gmail, whatsapp, sms
 	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
 	"contenu" TEXT,
 	"duree_appel" INT,
-	"statut_communication" -- ex: décroché, messagerie, envoyé, nrp
+	"statut_communication" TEXT, -- ex: décroché, messagerie, envoyé, nrp
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-)
+);
 
 CREATE TABLE IF NOT EXISTS "devis" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -181,8 +182,8 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS idx_qualified_leads_full_name_trgm ON qualified_leads USING gin (full_name gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS idx_qualified_leads_email_trgm ON qualified_leads USING gin (email gin_trgm_ops);
 
-CREATE INDEX idx_interaction_lead_created ON interactions(lead_id, created_at DESC);
-CREATE INDEX idx_interaction_type ON interactions(type);
+CREATE INDEX IF NOT EXISTS idx_interaction_lead_created ON interactions(qualified_lead_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 
 -- =============================================================================
 -- FONCTIONS
