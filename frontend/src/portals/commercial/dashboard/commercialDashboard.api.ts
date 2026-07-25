@@ -170,3 +170,61 @@ export async function updateUser(
 
   return response.data;
 }
+
+interface addCommentaireResponse {
+  success: boolean;
+}
+
+export async function addCommentaire(
+  leadId: string,
+  contenu: string,
+): Promise<addCommentaireResponse> {
+  const response = await apiClient.post<addCommentaireResponse>(
+    `/api/commercial/interactions`,
+    {
+      type: "commentaire",
+      contenu,
+      qualifiedLeadId: leadId,
+    },
+  );
+  return response.data;
+}
+
+export interface CommercialAccount {
+  id: string;
+  first_name: string;
+  last_name: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface Commentaire {
+  id: string;
+  qualified_lead_id: string;
+  commercial_id?: string | null;
+  type: string;
+  canal?: string | null;
+  auteur_type: string;
+  contenu?: string | null;
+  created_at: string;
+  commercial_accounts?: CommercialAccount | null;
+}
+
+export interface GetCommentairesResponse {
+  success: boolean;
+  data: Commentaire[];
+}
+
+export interface GetCommentairesByLeadResponse {
+  success: boolean;
+  data: Commentaire[];
+}
+
+export async function getCommentairesByLead(
+  leadId: string,
+): Promise<GetCommentairesByLeadResponse> {
+  const response = await apiClient.get<GetCommentairesByLeadResponse>(
+    `/api/commercial/interactions/commentaires/${leadId}`,
+  );
+  return response.data;
+}
