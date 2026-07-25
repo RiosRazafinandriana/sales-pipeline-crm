@@ -1,7 +1,7 @@
-import { IsNotEmpty, IsString } from "class-validator";
+import { IsEnum } from 'class-validator';
+import { LeadStatus } from '../../domain/state/lead-status.enum';
 
 export class UpdateLeadsStatusDto {
-    @IsString()
-    @IsNotEmpty()
-    newStatus!: string;
+    @IsEnum(LeadStatus)
+    newStatus!: LeadStatus;
 }
