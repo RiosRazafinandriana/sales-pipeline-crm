@@ -314,6 +314,100 @@
   padding: 8px;
 }
 
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -50% 0;
+  }
+}
+
+.skeletonBar,
+.skeletonCircle,
+.skeletonScoreCircle,
+.skeletonActionDot {
+  flex: 0 0 auto;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    100deg,
+    var(--bg-muted) 30%,
+    var(--bg-hover) 50%,
+    var(--bg-muted) 70%
+  );
+  background-size: 250% 100%;
+  animation: skeletonShimmer 1.4s ease-in-out infinite;
+}
+
+.skeletonColumnTitle {
+  width: 60%;
+  height: 12px;
+}
+
+.skeletonCircle {
+  width: 22px;
+  height: 20px;
+  border-radius: 999px;
+}
+
+.skeletonCard {
+  min-height: 162px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 13px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.skeletonCardHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.skeletonCardIdentity {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.skeletonBarLg {
+  width: 140px;
+  height: 13px;
+}
+
+.skeletonBarSm {
+  width: 92px;
+  height: 10px;
+}
+
+.skeletonCardFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.skeletonScoreCircle {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.skeletonActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.skeletonActionDot {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+
 .leadCard {
   min-height: 162px;
   padding: 13px;
@@ -339,6 +433,30 @@
 
 .leadCard:active {
   transform: translateY(0);
+}
+
+@keyframes leadCardJustMoved {
+  0% {
+    transform: scale(0.96);
+    border-color: var(--brand-green-light);
+    box-shadow: 0 0 0 0
+      color-mix(in srgb, var(--brand-green-light) 55%, transparent);
+  }
+  45% {
+    transform: scale(1.015);
+    border-color: var(--brand-green-light);
+    box-shadow: 0 0 0 5px
+      color-mix(in srgb, var(--brand-green-light) 22%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    border-color: var(--border-subtle);
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+.leadCardJustMoved {
+  animation: leadCardJustMoved 0.85s ease-out;
 }
 
 .leadCardHeader {
@@ -984,6 +1102,46 @@
   font-variant-numeric: tabular-nums;
 }
 
+@keyframes backdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropExit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes modalExit {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.96);
+  }
+}
+
 .modalBackdrop {
   position: fixed;
   inset: 0;
@@ -993,6 +1151,12 @@
   border: 0;
   background: var(--bg-overlay);
   backdrop-filter: blur(3px);
+  animation: backdropEnter 0.18s ease-out;
+}
+
+.modalBackdropClosing {
+  animation: backdropExit 0.2s ease-in forwards;
+  pointer-events: none;
 }
 
 .leadModal {
@@ -1010,6 +1174,12 @@
   border-radius: var(--radius-xl);
   background: var(--bg-card-elevated);
   box-shadow: var(--shadow-lg);
+  animation: modalEnter 0.18s ease-out;
+}
+
+.leadModalClosing {
+  animation: modalExit 0.2s ease-in forwards;
+  pointer-events: none;
 }
 
 .modalHeader {
@@ -1197,6 +1367,31 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.quickInfoGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas:
+    "score contact"
+    "reminder contact";
+  gap: 12px;
+}
+
+.modalScoreCard {
+  grid-area: score;
+}
+
+.reminderCard {
+  grid-area: reminder;
+}
+
+.contactCard {
+  grid-area: contact;
+}
+
+.quickInfoGrid > * {
+  min-width: 0;
+}
+
 .modalSection:last-child {
   border-bottom: 0;
 }
@@ -1263,7 +1458,7 @@
 
 .commentsSection {
   display: grid;
-  gap: 14px;
+  gap: 12px;
 }
 
 .commentsHeader {
@@ -1275,19 +1470,74 @@
 
 .commentsHeader > span {
   flex: 0 0 auto;
-  padding: 4px 8px;
-  color: var(--text-muted);
+  padding: 6px 12px;
+  color: var(--text-secondary);
   border: 1px solid var(--border-subtle);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--bg-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
-.commentsList {
-  max-height: 210px;
-  display: grid;
+.commentComposer {
+  display: flex;
+  align-items: center;
   gap: 8px;
+}
+
+.commentComposer input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px 13px;
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  outline: 0;
+  background: var(--bg-muted);
+  font-size: 12px;
+}
+
+.commentComposer input::placeholder {
+  color: var(--text-muted);
+}
+
+.commentComposer input:focus {
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.commentComposer button {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-inverse);
+  cursor: pointer;
+  border: 1px solid var(--brand-green);
+  border-radius: var(--radius-sm);
+  background: var(--brand-green);
+}
+
+.commentComposer button:not(:disabled):hover,
+.commentComposer button:not(:disabled):focus-visible {
+  border-color: var(--brand-green-hover);
+  outline: none;
+  background: var(--brand-green-hover);
+}
+
+.commentComposer button:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+  border-color: var(--border-default);
+  background: var(--bg-muted);
+}
+
+.commentsList {
+  max-height: 360px;
+  display: grid;
+  gap: 16px;
   overflow-y: auto;
   padding-right: 3px;
 }
@@ -1295,23 +1545,18 @@
 .commentItem {
   min-width: 0;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-columns: 32px minmax(0, 1fr);
   gap: 10px;
-  padding: 11px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-muted);
 }
 
 .commentAvatar {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   display: grid;
   place-items: center;
-  color: var(--brand-green-light);
-  border: 1px solid var(--accent-border);
+  color: var(--text-inverse);
   border-radius: 50%;
-  background: var(--accent-soft);
+  background: var(--brand-green);
   font-size: 10px;
   font-weight: 800;
 }
@@ -1320,33 +1565,26 @@
   min-width: 0;
 }
 
-.commentItem header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+.commentItem p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
-.commentItem strong {
-  overflow: hidden;
+.commentItem p strong {
   color: var(--text-primary);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 700;
 }
 
 .commentItem time {
-  flex: 0 0 auto;
-  color: var(--text-muted);
-  font-size: 10px;
-}
-
-.commentItem p {
-  margin: 5px 0 0;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.55;
-  overflow-wrap: anywhere;
+  display: inline-block;
+  margin-top: 4px;
+  color: var(--accent-link, #6ea8fe);
+  font-size: 11px;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .emptyComments {
@@ -1370,74 +1608,6 @@
 
 .emptyComments span {
   font-size: 10px;
-}
-
-.commentComposer {
-  display: grid;
-  gap: 7px;
-}
-
-.commentComposer > label {
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.commentComposer > div {
-  min-width: 0;
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.commentComposer textarea {
-  min-width: 0;
-  min-height: 64px;
-  flex: 1;
-  resize: vertical;
-  padding: 10px 11px;
-  color: var(--text-primary);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
-  outline: 0;
-  background: var(--bg-muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.commentComposer textarea:focus {
-  border-color: var(--border-focus);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-.commentComposer button {
-  min-width: 94px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 0 13px;
-  color: var(--text-inverse);
-  cursor: pointer;
-  border: 1px solid var(--brand-green);
-  border-radius: var(--radius-sm);
-  background: var(--brand-green);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.commentComposer button:not(:disabled):hover,
-.commentComposer button:not(:disabled):focus-visible {
-  border-color: var(--brand-green-hover);
-  outline: none;
-  background: var(--brand-green-hover);
-}
-
-.commentComposer button:disabled {
-  color: var(--text-disabled);
-  cursor: not-allowed;
-  border-color: var(--border-default);
-  background: var(--bg-muted);
 }
 
 .availableActions {
@@ -1510,6 +1680,32 @@
 .availableActions button:disabled strong,
 .availableActions button:disabled small {
   color: var(--text-disabled);
+}
+
+@keyframes actionConfirmedPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(0.97);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.actionButtonConfirmed {
+  cursor: default;
+  color: var(--brand-green-light);
+  border-color: var(--brand-green-light);
+  background: var(--accent-soft);
+  animation: actionConfirmedPop 0.3s ease-out;
+}
+
+.actionButtonConfirmed svg,
+.actionButtonConfirmed strong,
+.actionButtonConfirmed small {
+  color: var(--brand-green-light);
 }
 
 .reminderCard {
@@ -1743,11 +1939,15 @@
 }
 
 .contactCard {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
 }
 
 .contactCard h3 {
   margin: 0;
+  flex: 0 0 auto;
   padding: 14px 15px 11px;
   color: var(--text-primary);
   font-size: 14px;
@@ -1756,25 +1956,46 @@
 
 .contactCard a,
 .contactCard button {
-  width: 100%;
   min-width: 0;
+  min-height: 0;
+  flex: 1;
   display: flex;
-  align-items: center;
-  gap: 11px;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 7px;
   padding: 13px 15px;
   color: var(--text-secondary);
   cursor: pointer;
   text-align: left;
   text-decoration: none;
   border: 0;
-  border-bottom: 1px solid var(--border-subtle);
   background: transparent;
   font: inherit;
+  transition: background-color 0.15s ease;
 }
 
-.contactCard a:last-child,
-.contactCard button:last-child {
-  border-bottom: 0;
+.contactRow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.contactRow > a,
+.contactRow > button {
+  position: relative;
+}
+
+.contactRow > a:first-child::after,
+.contactRow > button:first-child::after {
+  position: absolute;
+  right: 15px;
+  bottom: 0;
+  left: 15px;
+  height: 1px;
+  background: var(--border-subtle);
+  content: "";
 }
 
 .contactCard a:hover,
@@ -1795,6 +2016,7 @@
 .contactCard a > span,
 .contactCard button > span {
   min-width: 0;
+  width: 100%;
   display: grid;
   gap: 3px;
 }
@@ -1802,10 +2024,14 @@
 .contactCard small {
   color: var(--text-muted);
   font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
 }
 
 .contactCard strong {
   overflow: hidden;
+  display: block;
+  width: 100%;
   color: var(--text-primary);
   font-size: 12px;
   text-overflow: ellipsis;
@@ -2171,16 +2397,24 @@
     padding: 8px;
   }
 
+  .quickInfoGrid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "score"
+      "reminder"
+      "contact";
+  }
+
+  .contactRow {
+    flex-direction: column;
+  }
+
   .availableActions {
     grid-template-columns: 1fr;
   }
 
-  .commentComposer > div {
-    flex-direction: column;
-  }
-
   .commentComposer button {
-    min-height: 42px;
+    min-height: 34px;
   }
 
   .reminderFields {

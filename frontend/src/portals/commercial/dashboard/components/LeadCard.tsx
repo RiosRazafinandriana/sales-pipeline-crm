@@ -16,6 +16,7 @@ type LeadCardProps = {
   lead: CommercialLead;
   onOpen: (lead: CommercialLead) => void;
   onCall: (lead: CommercialLead) => void;
+  justMoved?: boolean;
 };
 
 function formatArrivalDate(value: string) {
@@ -32,13 +33,18 @@ function formatArrivalDate(value: string) {
   }).format(date);
 }
 
-export function LeadCard({ lead, onOpen, onCall }: LeadCardProps) {
+export function LeadCard({ lead, onOpen, onCall, justMoved }: LeadCardProps) {
   const stopCardOpen = (event: MouseEvent<HTMLElement>) => {
     event.stopPropagation();
   };
 
   return (
-    <article className={styles.leadCard} onClick={() => onOpen(lead)}>
+    <article
+      className={`${styles.leadCard} ${
+        justMoved ? styles.leadCardJustMoved : ""
+      }`}
+      onClick={() => onOpen(lead)}
+    >
       <div className={styles.leadCardHeader}>
         <button
           type="button"
