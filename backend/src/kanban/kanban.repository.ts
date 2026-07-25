@@ -66,25 +66,4 @@ export class KanbanRepository {
 
         return { leads: data }
     }
-
-    async updateLeadStatus(
-        idLead: string,
-        newStatus: string
-    ){
-        const { data, error } = await this.supabase
-            .from('qualified_leads')
-            .update({ lead_status: newStatus })
-            .eq('id', idLead)
-            .select()
-
-        if (error) {
-            this.handleError('updateLeadStatus', error, 'Erreur lors de la mise à jour du lead.');
-        }
-
-        if (!data || data.length === 0) {
-            return null
-        }
-
-        return data[0]
-    }
 }

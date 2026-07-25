@@ -17,11 +17,23 @@ export enum Canal {
   SMS = 'sms',
 }
 
-export enum StatutCommunication {
-  DECROCHE = 'décroché',
-  MESSAGERIE = 'messagerie',
-  ENVOYE = 'envoyé',
+// Résultat d'un appel (`interactions.statut_communication` quand type = 'appel').
+// C'est cette valeur qui dérive la transition du lead (cf. couche domaine/state) :
+//   a_repondu      -> lead intéressé OU perdu (choix du commercial)
+//   a_recontacter  -> lead a_recontacter (englobe la messagerie)
+//   nrp / non_attribué -> aucun changement de statut du lead
+export enum StatutAppel {
+  A_REPONDU = 'a_repondu',
   NRP = 'nrp',
+  NON_ATTRIBUE = 'non_attribué',
+  A_RECONTACTER = 'a_recontacter',
+}
+
+// Statut d'envoi d'un message (`interactions.statut_communication` quand type =
+// 'message'). Vocabulaire distinct du résultat d'appel. À compléter au besoin
+// (ex: délivré, lu).
+export enum StatutMessage {
+  ENVOYE = 'envoyé',
 }
 
 export enum AuteurType {
