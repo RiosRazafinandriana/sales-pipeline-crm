@@ -30,6 +30,7 @@ import { useAuth } from "@/features/auth/session/useAuth";
 
 import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { KanbanColumn } from "./components/KanbanColumn";
+import { KanbanSkeleton } from "./components/KanbanSkeleton";
 import { MetricCard } from "./components/MetricCard";
 import { KANBAN_STAGES } from "./commercialDashboard.constants";
 
@@ -231,6 +232,9 @@ export default function CommercialDashboardPage() {
   const [reminderDate, setReminderDate] = useState("");
   const [reminderTime, setReminderTime] = useState("");
   const [newComment, setNewComment] = useState("");
+  const [isModalClosing, setIsModalClosing] = useState(false);
+  const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
+  const [justMovedLeadId, setJustMovedLeadId] = useState<string | null>(null);
 
   const currentUserId = user?.id ?? "local-user";
   const currentUserName = getUserDisplayName(user?.email);
@@ -309,11 +313,22 @@ export default function CommercialDashboardPage() {
   };
 
   const closeLead = () => {
-    setSelectedLead(null);
-    setHistoryOpen(false);
-    setReminderOpen(false);
-    setNewComment("");
+    if (!selectedLead) return;
+    setIsModalClosing(true);
+    window.setTimeout(() => {
+      setSelectedLead(null);
+      setHistoryOpen(false);
+      setReminderOpen(false);
+      setNewComment("");
+      setIsModalClosing(false);
+    }, 200);
   };
+
+  useEffect(() => {
+    if (!justMovedLeadId) return;
+    const timeout = window.setTimeout(() => setJustMovedLeadId(null), 900);
+    return () => window.clearTimeout(timeout);
+  }, [justMovedLeadId]);
 
   const updateLead = (leadId: string, updates: Partial<CommercialLead>) => {
     setLeads((currentLeads) =>
@@ -327,6 +342,11 @@ export default function CommercialDashboardPage() {
   };
 
   const performAction = (leadId: string, action: LeadAction) => {
+    if (pendingActionKey) return;
+
+    const actionKey = `${action.label}-${action.targetStage}`;
+    setPendingActionKey(actionKey);
+
     updateLead(leadId, {
       stage: action.targetStage,
       action: action.nextAction,
@@ -338,6 +358,12 @@ export default function CommercialDashboardPage() {
     if (action.newStatusLead) {
       mutate({ leadId, status: action.newStatusLead });
     }
+
+    window.setTimeout(() => {
+      setPendingActionKey(null);
+      closeLead();
+      setJustMovedLeadId(leadId);
+    }, 320);
   };
 
   const togglePriority = (lead: CommercialLead) => {
@@ -459,14 +485,20 @@ export default function CommercialDashboardPage() {
       </section>
 
       <div className={styles.boardMeta} aria-live="polite">
-        <span>{filteredLeads.length} opportunités affichées</span>
+        <span>
+          {isLeadsLoading
+            ? "Chargement des opportunités…"
+            : `${filteredLeads.length} opportunités affichées`}
+        </span>
         <span className={styles.dragHint}>
           Ouvrez une carte pour effectuer une action
         </span>
       </div>
 
       {isLeadsLoading && (
-        <div className={styles.boardMeta}>Chargement des leads...</div>
+        <div className={styles.boardScroll}>
+          <KanbanSkeleton />
+        </div>
       )}
 
       {isLeadsError && !isLeadsLoading && (
@@ -488,6 +520,7 @@ export default function CommercialDashboardPage() {
                 leads={filteredLeads.filter((lead) => lead.stage === stage.id)}
                 onOpenLead={openLead}
                 onCallLead={setRingoverLead}
+                justMovedLeadId={justMovedLeadId}
               />
             ))}
           </div>
@@ -505,13 +538,17 @@ export default function CommercialDashboardPage() {
       {selectedLead && (
         <>
           <button
-            className={styles.modalBackdrop}
+            className={`${styles.modalBackdrop} ${
+              isModalClosing ? styles.modalBackdropClosing : ""
+            }`}
             type="button"
             aria-label="Fermer la fiche lead"
             onClick={closeLead}
           />
           <section
-            className={styles.leadModal}
+            className={`${styles.leadModal} ${
+              isModalClosing ? styles.leadModalClosing : ""
+            }`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="lead-modal-title"
@@ -623,6 +660,190 @@ export default function CommercialDashboardPage() {
                   </p>
                 </section>
 
+                <div
+                  className={`${styles.modalSection} ${styles.quickInfoGrid}`}
+                >
+                  <section className={styles.modalScoreCard}>
+                    <div>
+                      <span>Score</span>
+                      <small>Potentiel commercial</small>
+                    </div>
+                    <div className={styles.modalScoreVisual}>
+                      <span
+                        className={`${styles.scoreRing} ${styles.modalScoreRing}`}
+                        style={
+                          {
+                            "--lead-score": `${selectedLead.score * 3.6}deg`,
+                          } as CSSProperties
+                        }
+                        aria-label={`Score ${selectedLead.score} sur 100`}
+                      >
+                        <strong>{selectedLead.score}</strong>
+                      </span>
+                      <small>/100</small>
+                    </div>
+                  </section>
+
+                  <section className={styles.reminderCard}>
+                    <button
+                      type="button"
+                      className={`${styles.reminderLauncher} ${
+                        selectedLead.appointmentAt
+                          ? styles.reminderLauncherActive
+                          : ""
+                      }`}
+                      aria-expanded={reminderOpen}
+                      onClick={() => {
+                        const reminderValues = getReminderInputValues(
+                          selectedLead.appointmentAt,
+                        );
+                        setReminderDate(reminderValues.date);
+                        setReminderTime(reminderValues.time);
+                        setReminderOpen((value) => !value);
+                      }}
+                    >
+                      <span className={styles.reminderPin}>
+                        <Pin
+                          size={17}
+                          fill={
+                            selectedLead.appointmentAt ? "currentColor" : "none"
+                          }
+                          aria-hidden="true"
+                        />
+                      </span>
+                      <span>
+                        <strong>
+                          {selectedLead.appointmentAt
+                            ? "Rappel épinglé"
+                            : "Créer un rappel"}
+                        </strong>
+                        <small>
+                          {selectedLead.appointmentAt
+                            ? formatReminderDate(selectedLead.appointmentAt)
+                            : "Choisir une date et une heure"}
+                        </small>
+                      </span>
+                      <ChevronDown
+                        size={17}
+                        className={reminderOpen ? styles.chevronOpen : ""}
+                        aria-hidden="true"
+                      />
+                    </button>
+
+                    {reminderOpen && (
+                      <form
+                        className={styles.reminderForm}
+                        onSubmit={(event) =>
+                          scheduleReminder(event, selectedLead.id)
+                        }
+                      >
+                        <div className={styles.reminderFields}>
+                          <label>
+                            <span>Date</span>
+                            <input
+                              type="date"
+                              value={reminderDate}
+                              min={new Date().toISOString().slice(0, 10)}
+                              required
+                              onChange={(event) =>
+                                setReminderDate(event.target.value)
+                              }
+                            />
+                          </label>
+                          <label>
+                            <span>Heure</span>
+                            <input
+                              type="time"
+                              value={reminderTime}
+                              required
+                              onChange={(event) =>
+                                setReminderTime(event.target.value)
+                              }
+                            />
+                          </label>
+                        </div>
+                        <div className={styles.reminderFormActions}>
+                          {selectedLead.appointmentAt && (
+                            <button
+                              type="button"
+                              className={styles.reminderRemove}
+                              onClick={() => {
+                                updateLead(selectedLead.id, {
+                                  appointmentAt: undefined,
+                                });
+                                setReminderOpen(false);
+                              }}
+                            >
+                              Retirer
+                            </button>
+                          )}
+                          <button type="submit" className={styles.reminderSave}>
+                            <Check size={15} aria-hidden="true" />
+                            Enregistrer
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </section>
+
+                  <section className={styles.contactCard}>
+                    <h3>Coordonnées</h3>
+                    <div className={styles.contactRow}>
+                      <button
+                        type="button"
+                        aria-label={`Appeler ${selectedLead.company} avec Ringover`}
+                        title={selectedLead.phone}
+                        onClick={() => setRingoverLead(selectedLead)}
+                      >
+                        <Phone size={16} aria-hidden="true" />
+                        <span>
+                          <small>Numéro</small>
+                          <strong>{selectedLead.phone}</strong>
+                        </span>
+                      </button>
+                      <a
+                        href={`mailto:${selectedLead.email}`}
+                        title={selectedLead.email}
+                      >
+                        <Mail size={16} aria-hidden="true" />
+                        <span>
+                          <small>E-mail</small>
+                          <strong>{selectedLead.email}</strong>
+                        </span>
+                      </a>
+                    </div>
+                  </section>
+
+                  {selectedLead.treatment && (
+                    <section
+                      className={`${styles.treatmentNotice} ${
+                        selectedLead.treatment.userId === currentUserId
+                          ? styles.treatmentNoticeMine
+                          : ""
+                      }`}
+                    >
+                      {selectedLead.treatment.userId === currentUserId ? (
+                        <UserRoundCheck size={18} aria-hidden="true" />
+                      ) : (
+                        <LockKeyhole size={18} aria-hidden="true" />
+                      )}
+                      <div>
+                        <strong>
+                          {selectedLead.treatment.userId === currentUserId
+                            ? "Vous traitez cette fiche"
+                            : `Traitée par ${selectedLead.treatment.userName}`}
+                        </strong>
+                        <small>
+                          Depuis{" "}
+                          {formatCommentDate(selectedLead.treatment.startedAt)}
+                        </small>
+                      </div>
+                    </section>
+                  )}
+                </div>
+              </div>
+
+              <aside className={styles.modalAside}>
                 <section
                   className={`${styles.modalSection} ${styles.commentsSection}`}
                   aria-labelledby="lead-comments-title"
@@ -630,7 +851,7 @@ export default function CommercialDashboardPage() {
                   <div className={styles.commentsHeader}>
                     <div className={styles.sectionTitle}>
                       <MessageCircle size={17} aria-hidden="true" />
-                      <h3 id="lead-comments-title">Commentaires</h3>
+                      <h3 id="lead-comments-title">Commentaires et activité</h3>
                     </div>
                     <span>
                       {selectedLead.comments.length} échange
@@ -638,13 +859,31 @@ export default function CommercialDashboardPage() {
                     </span>
                   </div>
 
+                  <form
+                    className={styles.commentComposer}
+                    onSubmit={(event) => addComment(event, selectedLead)}
+                  >
+                    <input
+                      id="lead-comment"
+                      type="text"
+                      value={newComment}
+                      maxLength={500}
+                      placeholder="Écrivez un commentaire…"
+                      onChange={(event) => setNewComment(event.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newComment.trim()}
+                      aria-label="Publier le commentaire"
+                    >
+                      <Send size={15} aria-hidden="true" />
+                    </button>
+                  </form>
+
                   <div className={styles.commentsList} aria-live="polite">
                     {selectedLead.comments.length > 0 ? (
                       selectedLead.comments.map((comment) => (
-                        <article
-                          key={comment.id}
-                          className={styles.commentItem}
-                        >
+                        <div key={comment.id} className={styles.commentItem}>
                           <span
                             className={styles.commentAvatar}
                             aria-hidden="true"
@@ -652,15 +891,15 @@ export default function CommercialDashboardPage() {
                             {getInitials(comment.authorName)}
                           </span>
                           <div>
-                            <header>
-                              <strong>{comment.authorName}</strong>
-                              <time dateTime={comment.createdAt}>
-                                {formatCommentDate(comment.createdAt)}
-                              </time>
-                            </header>
-                            <p>{comment.content}</p>
+                            <p>
+                              <strong>{comment.authorName}</strong>{" "}
+                              {comment.content}
+                            </p>
+                            <time dateTime={comment.createdAt}>
+                              {formatCommentDate(comment.createdAt)}
+                            </time>
                           </div>
-                        </article>
+                        </div>
                       ))
                     ) : (
                       <div className={styles.emptyComments}>
@@ -672,206 +911,7 @@ export default function CommercialDashboardPage() {
                       </div>
                     )}
                   </div>
-
-                  <form
-                    className={styles.commentComposer}
-                    onSubmit={(event) => addComment(event, selectedLead)}
-                  >
-                    <label htmlFor="lead-comment">Ajouter un commentaire</label>
-                    <div>
-                      <textarea
-                        id="lead-comment"
-                        value={newComment}
-                        rows={2}
-                        maxLength={500}
-                        placeholder="Écrire une information utile à l’équipe…"
-                        onChange={(event) => setNewComment(event.target.value)}
-                      />
-                      <button
-                        type="submit"
-                        disabled={!newComment.trim()}
-                        aria-label="Publier le commentaire"
-                      >
-                        <Send size={17} aria-hidden="true" />
-                        Publier
-                      </button>
-                    </div>
-                  </form>
                 </section>
-              </div>
-
-              <aside className={styles.modalAside}>
-                <section className={styles.modalScoreCard}>
-                  <div>
-                    <span>Score</span>
-                    <small>Potentiel commercial</small>
-                  </div>
-                  <div className={styles.modalScoreVisual}>
-                    <span
-                      className={`${styles.scoreRing} ${styles.modalScoreRing}`}
-                      style={
-                        {
-                          "--lead-score": `${selectedLead.score * 3.6}deg`,
-                        } as CSSProperties
-                      }
-                      aria-label={`Score ${selectedLead.score} sur 100`}
-                    >
-                      <strong>{selectedLead.score}</strong>
-                    </span>
-                    <small>/100</small>
-                  </div>
-                </section>
-
-                <section className={styles.reminderCard}>
-                  <button
-                    type="button"
-                    className={`${styles.reminderLauncher} ${
-                      selectedLead.appointmentAt
-                        ? styles.reminderLauncherActive
-                        : ""
-                    }`}
-                    aria-expanded={reminderOpen}
-                    onClick={() => {
-                      const reminderValues = getReminderInputValues(
-                        selectedLead.appointmentAt,
-                      );
-                      setReminderDate(reminderValues.date);
-                      setReminderTime(reminderValues.time);
-                      setReminderOpen((value) => !value);
-                    }}
-                  >
-                    <span className={styles.reminderPin}>
-                      <Pin
-                        size={17}
-                        fill={
-                          selectedLead.appointmentAt ? "currentColor" : "none"
-                        }
-                        aria-hidden="true"
-                      />
-                    </span>
-                    <span>
-                      <strong>
-                        {selectedLead.appointmentAt
-                          ? "Rappel épinglé"
-                          : "Créer un rappel"}
-                      </strong>
-                      <small>
-                        {selectedLead.appointmentAt
-                          ? formatReminderDate(selectedLead.appointmentAt)
-                          : "Choisir une date et une heure"}
-                      </small>
-                    </span>
-                    <ChevronDown
-                      size={17}
-                      className={reminderOpen ? styles.chevronOpen : ""}
-                      aria-hidden="true"
-                    />
-                  </button>
-
-                  {reminderOpen && (
-                    <form
-                      className={styles.reminderForm}
-                      onSubmit={(event) =>
-                        scheduleReminder(event, selectedLead.id)
-                      }
-                    >
-                      <div className={styles.reminderFields}>
-                        <label>
-                          <span>Date</span>
-                          <input
-                            type="date"
-                            value={reminderDate}
-                            min={new Date().toISOString().slice(0, 10)}
-                            required
-                            onChange={(event) =>
-                              setReminderDate(event.target.value)
-                            }
-                          />
-                        </label>
-                        <label>
-                          <span>Heure</span>
-                          <input
-                            type="time"
-                            value={reminderTime}
-                            required
-                            onChange={(event) =>
-                              setReminderTime(event.target.value)
-                            }
-                          />
-                        </label>
-                      </div>
-                      <div className={styles.reminderFormActions}>
-                        {selectedLead.appointmentAt && (
-                          <button
-                            type="button"
-                            className={styles.reminderRemove}
-                            onClick={() => {
-                              updateLead(selectedLead.id, {
-                                appointmentAt: undefined,
-                              });
-                              setReminderOpen(false);
-                            }}
-                          >
-                            Retirer
-                          </button>
-                        )}
-                        <button type="submit" className={styles.reminderSave}>
-                          <Check size={15} aria-hidden="true" />
-                          Enregistrer
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </section>
-
-                <section className={styles.contactCard}>
-                  <h3>Coordonnées</h3>
-                  <button
-                    type="button"
-                    aria-label={`Appeler ${selectedLead.company} avec Ringover`}
-                    onClick={() => setRingoverLead(selectedLead)}
-                  >
-                    <Phone size={18} aria-hidden="true" />
-                    <span>
-                      <small>Numéro</small>
-                      <strong>{selectedLead.phone}</strong>
-                    </span>
-                  </button>
-                  <a href={`mailto:${selectedLead.email}`}>
-                    <Mail size={18} aria-hidden="true" />
-                    <span>
-                      <small>E-mail</small>
-                      <strong>{selectedLead.email}</strong>
-                    </span>
-                  </a>
-                </section>
-
-                {selectedLead.treatment && (
-                  <section
-                    className={`${styles.treatmentNotice} ${
-                      selectedLead.treatment.userId === currentUserId
-                        ? styles.treatmentNoticeMine
-                        : ""
-                    }`}
-                  >
-                    {selectedLead.treatment.userId === currentUserId ? (
-                      <UserRoundCheck size={18} aria-hidden="true" />
-                    ) : (
-                      <LockKeyhole size={18} aria-hidden="true" />
-                    )}
-                    <div>
-                      <strong>
-                        {selectedLead.treatment.userId === currentUserId
-                          ? "Vous traitez cette fiche"
-                          : `Traitée par ${selectedLead.treatment.userName}`}
-                      </strong>
-                      <small>
-                        Depuis{" "}
-                        {formatCommentDate(selectedLead.treatment.startedAt)}
-                      </small>
-                    </div>
-                  </section>
-                )}
               </aside>
             </div>
 
@@ -977,28 +1017,42 @@ export default function CommercialDashboardPage() {
                 </small>
               </div>
               <div className={styles.availableActions}>
-                {LEAD_ACTIONS[selectedLead.stage].map((action) => (
-                  <button
-                    key={`${action.label}-${action.targetStage}`}
-                    type="button"
-                    disabled={
-                      Boolean(selectedLead.treatment) &&
-                      selectedLead.treatment?.userId !== currentUserId
-                    }
-                    onClick={() => performAction(selectedLead.id, action)}
-                  >
-                    <span>
-                      <strong>{action.label}</strong>
-                      <small>Vers « {STAGE_LABELS[action.targetStage]} »</small>
-                    </span>
-                    {selectedLead.treatment &&
-                    selectedLead.treatment.userId !== currentUserId ? (
-                      <LockKeyhole size={16} aria-hidden="true" />
-                    ) : (
-                      <ArrowRight size={16} aria-hidden="true" />
-                    )}
-                  </button>
-                ))}
+                {LEAD_ACTIONS[selectedLead.stage].map((action) => {
+                  const actionKey = `${action.label}-${action.targetStage}`;
+                  const isPendingAction = pendingActionKey === actionKey;
+
+                  return (
+                    <button
+                      key={actionKey}
+                      type="button"
+                      className={`${styles.actionButton} ${
+                        isPendingAction ? styles.actionButtonConfirmed : ""
+                      }`}
+                      disabled={
+                        Boolean(selectedLead.treatment) &&
+                        selectedLead.treatment?.userId !== currentUserId
+                      }
+                      onClick={() => performAction(selectedLead.id, action)}
+                    >
+                      <span>
+                        <strong>
+                          {isPendingAction ? "Déplacement…" : action.label}
+                        </strong>
+                        <small>
+                          Vers « {STAGE_LABELS[action.targetStage]} »
+                        </small>
+                      </span>
+                      {isPendingAction ? (
+                        <Check size={16} aria-hidden="true" />
+                      ) : selectedLead.treatment &&
+                        selectedLead.treatment.userId !== currentUserId ? (
+                        <LockKeyhole size={16} aria-hidden="true" />
+                      ) : (
+                        <ArrowRight size={16} aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </footer>
           </section>
