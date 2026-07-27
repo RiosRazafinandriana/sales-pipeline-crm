@@ -13,10 +13,6 @@ import {
   INTERACTION_DTO_BY_TYPE,
 } from '../dto';
 
-// Validation polymorphe du corps de requête : NestJS ne résout pas une union
-// discriminée au niveau racine du body, on sélectionne donc le DTO concret
-// à partir de `type`, puis on valide en rejetant les champs non pertinents
-// (whitelist + forbidNonWhitelisted).
 @Injectable()
 export class InteractionBodyValidationPipe implements PipeTransform {
   async transform(

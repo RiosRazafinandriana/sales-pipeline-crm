@@ -13,10 +13,6 @@ import { assertLeadTransition, resolveLeadTarget } from './state.rules';
 import { STATE_WRITER } from './state-writer';
 import type { StateWritePlan, StateWriter } from './state-writer';
 
-// Orchestrateur applicatif : point d'entrée UNIQUE de toute mutation de statut
-// de lead. Il compose la couche de règles pure (validation + dérivation), lit
-// l'état courant, construit le plan d'écriture (mise à jour + trace d'audit
-// `changement_statut`) et le confie au StateWriter en une seule opération.
 @Injectable()
 export class LeadLifecycleService {
   constructor(
@@ -24,7 +20,6 @@ export class LeadLifecycleService {
     @Inject(STATE_WRITER) private readonly writer: StateWriter,
   ) {}
 
-  // Transition manuelle (kanban). No-op si le lead est déjà au statut cible.
   async changeLeadStatus(
     leadId: string,
     target: LeadStatus,
@@ -41,10 +36,6 @@ export class LeadLifecycleService {
     return { changed: true, ...result };
   }
 
-  // Appel enregistré : l'interaction `appel` est TOUJOURS tracée ; la transition
-  // du lead est dérivée de l'issue (et, pour `a_repondu`, du choix du commercial)
-  // puis appliquée si elle change réellement le statut — le tout dans un seul
-  // plan d'écriture.
   async recordCallOutcome(params: {
     leadId: string;
     appel: InteractionRow;
@@ -58,8 +49,6 @@ export class LeadLifecycleService {
       resolveLeadTarget(outcome, chosenLeadStatus),
     );
 
-    // L'issue n'implique aucun changement de statut (nrp, non_attribué) :
-    // seule l'interaction `appel` est insérée.
     if (target === null) {
       const result = await this.writer.apply({ interactions: [appel] });
       return { changed: false, ...result };
@@ -67,7 +56,6 @@ export class LeadLifecycleService {
 
     const current = await this.requireStatus(leadId);
 
-    // Statut déjà à la cible : no-op de statut, mais l'appel reste tracé.
     if (current === target) {
       const result = await this.writer.apply({ interactions: [appel] });
       return { changed: false, ...result };
@@ -78,9 +66,6 @@ export class LeadLifecycleService {
     return { changed: true, ...result };
   }
 
-  // Construit le plan : mise à jour du statut + interactions (l'éventuelle
-  // interaction causale préfixée, puis la trace d'audit). Valide la transition
-  // avant de composer le plan.
   private planTransition(
     leadId: string,
     from: LeadStatus,
@@ -96,8 +81,6 @@ export class LeadLifecycleService {
     };
   }
 
-  // Trace d'audit uniforme de tout changement de statut, quelle qu'en soit la
-  // cause (kanban, appel, plus tard devis...).
   private auditRow(
     leadId: string,
     from: LeadStatus,
@@ -124,8 +107,6 @@ export class LeadLifecycleService {
     return current;
   }
 
-  // Exécute une règle de la couche pure et traduit ses erreurs métier en
-  // exceptions HTTP à la frontière applicative.
   private mapRules<T>(fn: () => T): T {
     try {
       return fn();

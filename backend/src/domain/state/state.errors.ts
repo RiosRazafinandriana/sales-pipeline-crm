@@ -1,11 +1,6 @@
-// Erreurs métier de la couche de synchronisation d'état.
-// Volontairement découplées de NestJS pour garder cette couche pure et testable
-// sans framework : le mapping vers un code HTTP se fera dans la couche
-// applicative (orchestrateur, Phase 2).
-
+// Fais de la narration à chaque cas d'erreur quand un truc pète 
 export class StateRuleError extends Error {}
 
-// Transition de statut absente de la table de transition (ex: nouveau -> acquis).
 export class IllegalTransitionError extends StateRuleError {
   constructor(
     readonly entity: string,
@@ -17,7 +12,6 @@ export class IllegalTransitionError extends StateRuleError {
   }
 }
 
-// L'issue autorise plusieurs cibles et aucune n'a été choisie.
 export class MissingOutcomeChoiceError extends StateRuleError {
   constructor(
     readonly outcome: string,
@@ -30,7 +24,6 @@ export class MissingOutcomeChoiceError extends StateRuleError {
   }
 }
 
-// Cible choisie incohérente avec l'issue.
 export class InvalidOutcomeChoiceError extends StateRuleError {
   constructor(
     readonly outcome: string,

@@ -9,17 +9,11 @@ import {
   CreateMessageDto,
 } from './dto';
 
-// Fabrique pure : transforme un DTO validé (déjà aiguillé sur son type concret)
-// en ligne d'insertion `interactions`. Extraite du service pour être réutilisée
-// par l'orchestrateur d'état (qui doit construire l'interaction causale — ex.
-// l'appel — pour l'inclure dans le plan d'écriture atomique). Aucune I/O ici.
 type InteractionBuilder = (
   dto: CreateInteractionDto,
   user: AuthenticatedUser,
 ) => InteractionRow;
 
-// Colonnes communes (les colonnes spécifiques à null par défaut), puis champs
-// propres au type.
 function base(
   dto: CreateInteractionDto,
   user: AuthenticatedUser,
@@ -38,8 +32,6 @@ function base(
   };
 }
 
-// Registre polymorphe type d'interaction -> constructeur de ligne. Ajouter un
-// type revient à créer son DTO et à ajouter une entrée ici.
 const builders: Record<InteractionType, InteractionBuilder> = {
   [InteractionType.COMMENTAIRE]: (dto, user) =>
     base(dto, user, {
@@ -75,6 +67,5 @@ export function buildInteractionRow(
   dto: CreateInteractionDto,
   user: AuthenticatedUser,
 ): InteractionRow {
-  // Le pipe garantit que dto.type est valide, donc un builder existe toujours.
   return builders[dto.type](dto, user);
 }
