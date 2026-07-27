@@ -4,9 +4,8 @@ import { LeadStatus } from '../lead-status.enum';
 export const LEAD_TARGETS_BY_CALL_OUTCOME: Readonly<
   Record<StatutAppel, readonly LeadStatus[]>
 > = {
-  [StatutAppel.A_REPONDU]: [LeadStatus.INTERESSE, LeadStatus.PERDU],
-  [StatutAppel.A_RECONTACTER]: [LeadStatus.A_RECONTACTER],
-  [StatutAppel.NRP]: [],
+  [StatutAppel.A_REPONDU]: [LeadStatus.INTERESSE, LeadStatus.PERDU, LeadStatus.A_RECONTACTER],
+  [StatutAppel.NRP]: [LeadStatus.A_RECONTACTER],
   [StatutAppel.NON_ATTRIBUE]: [],
 };
 

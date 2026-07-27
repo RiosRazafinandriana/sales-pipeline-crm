@@ -3,17 +3,14 @@ import { LeadStatus } from '../lead-status.enum';
 export const LEAD_TRANSITIONS: Readonly<
   Record<LeadStatus, readonly LeadStatus[]>
 > = {
-  [LeadStatus.NOUVEAU]: [
-    LeadStatus.INTERESSE,
-    LeadStatus.PERDU,
-    LeadStatus.A_RECONTACTER,
-  ],
-  [LeadStatus.CONTACTE]: [],
+  [LeadStatus.NOUVEAU]: [LeadStatus.INTERESSE, LeadStatus.PERDU, LeadStatus.A_RECONTACTER],
   [LeadStatus.INTERESSE]: [],
-  [LeadStatus.A_RECONTACTER]: [],
+  [LeadStatus.A_RECONTACTER]: [LeadStatus.INTERESSE, LeadStatus.PERDU],
+
   [LeadStatus.DEVIS_ENVOYE]: [],
   [LeadStatus.EN_ATTENTE_REPONSE]: [],
   [LeadStatus.ACQUIS]: [],
+
   [LeadStatus.PERDU]: [],
 };
 

@@ -6,21 +6,19 @@ import {
 } from './call-outcome.derivation';
 
 describe('leadTargetsForCallOutcome', () => {
-  it('a_repondu -> deux cibles (intéressé | perdu), choix requis en aval', () => {
+  // Le lead a décroché : il se qualifie, se perd, ou demande un rappel.
+  it('a_repondu -> trois cibles, choix requis en aval', () => {
     expect(leadTargetsForCallOutcome(StatutAppel.A_REPONDU)).toEqual([
       LeadStatus.INTERESSE,
       LeadStatus.PERDU,
-    ]);
-  });
-
-  it('a_recontacter -> cible unique a_recontacter (englobe la messagerie)', () => {
-    expect(leadTargetsForCallOutcome(StatutAppel.A_RECONTACTER)).toEqual([
       LeadStatus.A_RECONTACTER,
     ]);
   });
 
-  it('nrp -> aucune cible', () => {
-    expect(leadTargetsForCallOutcome(StatutAppel.NRP)).toEqual([]);
+  it('nrp -> cible unique a_recontacter (sans réponse = à rappeler)', () => {
+    expect(leadTargetsForCallOutcome(StatutAppel.NRP)).toEqual([
+      LeadStatus.A_RECONTACTER,
+    ]);
   });
 
   it('non_attribué -> aucune cible', () => {

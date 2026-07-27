@@ -101,11 +101,11 @@ describe('LeadLifecycleService', () => {
   });
 
   describe('recordCallOutcome (appel)', () => {
-    it('nrp : insère seulement l\'appel, aucune lecture de statut ni update', async () => {
+    it('non_attribué : insère seulement l\'appel, aucune lecture de statut ni update', async () => {
       const res = await service.recordCallOutcome({
         leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.NRP),
-        outcome: StatutAppel.NRP,
+        appel: appelRow(StatutAppel.NON_ATTRIBUE),
+        outcome: StatutAppel.NON_ATTRIBUE,
         actor: ACTOR,
       });
 
@@ -116,13 +116,13 @@ describe('LeadLifecycleService', () => {
       expect(lastPlan?.interactions[0].type).toBe('appel');
     });
 
-    it('a_recontacter depuis nouveau : appel + update + audit', async () => {
+    it('nrp depuis nouveau : appel + update + audit', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
       const res = await service.recordCallOutcome({
         leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.A_RECONTACTER),
-        outcome: StatutAppel.A_RECONTACTER,
+        appel: appelRow(StatutAppel.NRP),
+        outcome: StatutAppel.NRP,
         actor: ACTOR,
       });
 
@@ -171,7 +171,7 @@ describe('LeadLifecycleService', () => {
           leadId: LEAD_ID,
           appel: appelRow(StatutAppel.A_REPONDU),
           outcome: StatutAppel.A_REPONDU,
-          chosenLeadStatus: LeadStatus.A_RECONTACTER,
+          chosenLeadStatus: LeadStatus.DEVIS_ENVOYE,
           actor: ACTOR,
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -182,8 +182,8 @@ describe('LeadLifecycleService', () => {
 
       const res = await service.recordCallOutcome({
         leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.A_RECONTACTER),
-        outcome: StatutAppel.A_RECONTACTER,
+        appel: appelRow(StatutAppel.NRP),
+        outcome: StatutAppel.NRP,
         actor: ACTOR,
       });
 

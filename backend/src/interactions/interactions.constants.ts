@@ -17,7 +17,6 @@ export enum StatutAppel {
   A_REPONDU = 'a_repondu',
   NRP = 'nrp',
   NON_ATTRIBUE = 'non_attribué',
-  A_RECONTACTER = 'a_recontacter',
 }
 
 // statut des interactions de type message
