@@ -5,6 +5,7 @@ import { useProject } from "@/app/providers/useProject";
 import { useLeads } from "@/entities/lead/api/lead.queries";
 import type { LeadQualification } from "@/entities/lead/model/lead.types";
 import { RingoverDialer } from "@/features/calling/RingoverDialer";
+import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
 import styles from "./LeadsPage.module.css";
 
 const qualificationLabels: Record<LeadQualification, string> = {
@@ -116,10 +117,16 @@ export default function LeadsPage() {
                   <td>
                     <div className={styles.contacts}>
                       {lead.email && (
-                        <a href={`mailto:${lead.email}`}>
+                        <Link
+                          to={buildMailComposePath({
+                            to: lead.email,
+                            name: lead.fullName,
+                            leadId: lead.id,
+                          })}
+                        >
                           <Mail size={13} aria-hidden="true" />
                           {lead.email}
-                        </a>
+                        </Link>
                       )}
                       {lead.phone && (
                         <button

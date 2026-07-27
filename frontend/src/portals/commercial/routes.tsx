@@ -8,6 +8,8 @@ import DevisDetailsPage from "./devis/DevisDetailsPage";
 import DevisPage from "./devis/DevisPage";
 import LeadDetailsPage from "./leads/LeadDetailsPage";
 import LeadsPage from "./leads/LeadsPage";
+import ComposeMailPage from "./mail/ComposeMailPage";
+import MailSettingsPage from "./settings/MailSettingsPage";
 
 export const commercialRoutes = {
   path: "/commercial",
@@ -24,5 +26,11 @@ export const commercialRoutes = {
     { path: "devis", element: <DevisPage /> },
     { path: "devis/:devisId", element: <DevisDetailsPage /> },
     { path: "automations", element: <AutomationsPage /> },
+    { path: "mail/new", element: <ComposeMailPage /> },
+    {
+      path: "settings",
+      element: <Navigate to="/commercial/settings/mail" replace />,
+    },
+    { path: "settings/mail", element: <MailSettingsPage /> },
   ],
 };

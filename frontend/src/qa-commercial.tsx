@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   ProjectContext,
   type ProjectContextValue,
@@ -10,11 +11,15 @@ import { CommercialHeader } from "@/layouts/CommercialLayout/CommercialHeader";
 import { CommercialSidebar } from "@/layouts/CommercialLayout/CommercialSidebar";
 import layoutStyles from "@/layouts/portalLayout.module.css";
 import CommercialDashboardPage from "@/portals/commercial/dashboard/CommercialDashboardPage";
+import ComposeMailPage from "@/portals/commercial/mail/ComposeMailPage";
+import MailSettingsPage from "@/portals/commercial/settings/MailSettingsPage";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { ThemeProvider } from "@/shared/theme/ThemeProvider";
 import { THEME_STORAGE_KEY } from "@/shared/theme/theme";
 import "@/index.css";
 
-const themeFromQuery = new URLSearchParams(window.location.search).get("theme");
+const queryParams = new URLSearchParams(window.location.search);
+const themeFromQuery = queryParams.get("theme");
 if (themeFromQuery === "dark" || themeFromQuery === "light") {
   window.localStorage.setItem(THEME_STORAGE_KEY, themeFromQuery);
   document.documentElement.dataset.theme = themeFromQuery;
@@ -56,23 +61,52 @@ const mockProject: ProjectContextValue = {
   selectProject: () => undefined,
 };
 
+const qaPage = queryParams.get("page");
+const mailConnected = queryParams.get("account") !== "disconnected";
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, refetchOnWindowFocus: false },
+  },
+});
+
+queryClient.setQueryData(
+  queryKeys.mailAccount.current,
+  mailConnected
+    ? {
+        connected: true,
+        provider: "GMAIL",
+        email: "alexandre.moreau@monetiqflow.fr",
+        connectedAt: "2026-07-27T08:30:00.000Z",
+      }
+    : { connected: false },
+);
+
+const QaPage =
+  qaPage === "mail-settings"
+    ? MailSettingsPage
+    : qaPage === "mail-compose"
+      ? ComposeMailPage
+      : CommercialDashboardPage;
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ThemeProvider>
       <BrowserRouter>
-        <AuthContext.Provider value={mockAuth}>
-          <ProjectContext.Provider value={mockProject}>
-            <div className={layoutStyles.shell}>
-              <CommercialSidebar />
-              <div className={layoutStyles.content}>
-                <CommercialHeader />
-                <main className={layoutStyles.main}>
-                  <CommercialDashboardPage />
-                </main>
+        <QueryClientProvider client={queryClient}>
+          <AuthContext.Provider value={mockAuth}>
+            <ProjectContext.Provider value={mockProject}>
+              <div className={layoutStyles.shell}>
+                <CommercialSidebar />
+                <div className={layoutStyles.content}>
+                  <CommercialHeader />
+                  <main className={layoutStyles.main}>
+                    <QaPage />
+                  </main>
+                </div>
               </div>
-            </div>
-          </ProjectContext.Provider>
-        </AuthContext.Provider>
+            </ProjectContext.Provider>
+          </AuthContext.Provider>
+        </QueryClientProvider>
       </BrowserRouter>
     </ThemeProvider>
   </StrictMode>,

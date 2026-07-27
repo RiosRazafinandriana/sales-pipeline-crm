@@ -15,6 +15,7 @@ import { KpiModule } from './kpi/kpi.module';
 import { KanbanModule } from './kanban/kanban.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { InteractionsModule } from './interactions/interactions.module';
+import { MailModule } from './mail-account/mail.module';
 import { StateModule } from './domain/state/state.module';
 
 @Module({
@@ -30,6 +31,7 @@ import { StateModule } from './domain/state/state.module';
     KpiModule,
     KanbanModule,
     InteractionsModule,
+    MailModule,
     StateModule,
   ],
   controllers: [AppController],
@@ -41,8 +43,8 @@ import { StateModule } from './domain/state/state.module';
     },
     {
       provide: APP_FILTER,
-      useClass: AllExceptionsFilter
-    }
+      useClass: AllExceptionsFilter,
+    },
   ],
 })
 export class AppModule {}

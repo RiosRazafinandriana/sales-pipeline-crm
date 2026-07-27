@@ -26,7 +26,9 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/features/auth/session/useAuth";
+import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
 
 import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { KanbanColumn } from "./components/KanbanColumn";
@@ -40,7 +42,7 @@ import { useProject } from "@/app/providers/useProject";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
 import { useAddCommentaire, useCommentaires } from "./useCommentaires";
-import type { Commentaire } from "./commercialDashboard.api";
+import { setLeadPriority, type Commentaire } from "./commercialDashboard.api";
 
 const ALL_FILTERS = "all";
 
@@ -398,6 +400,7 @@ export default function CommercialDashboardPage() {
 
   const togglePriority = (lead: CommercialLead) => {
     updateLead(lead.id, { isPriority: !lead.isPriority });
+    setLeadPriority(lead.id, !lead.isPriority);
   };
 
   const scheduleReminder = (
@@ -824,8 +827,12 @@ export default function CommercialDashboardPage() {
                           <strong>{selectedLead.phone}</strong>
                         </span>
                       </button>
-                      <a
-                        href={`mailto:${selectedLead.email}`}
+                      <Link
+                        to={buildMailComposePath({
+                          to: selectedLead.email,
+                          name: selectedLead.company,
+                          leadId: selectedLead.id,
+                        })}
                         title={selectedLead.email}
                       >
                         <Mail size={16} aria-hidden="true" />
@@ -833,7 +840,7 @@ export default function CommercialDashboardPage() {
                           <small>E-mail</small>
                           <strong>{selectedLead.email}</strong>
                         </span>
-                      </a>
+                      </Link>
                     </div>
                   </section>
 

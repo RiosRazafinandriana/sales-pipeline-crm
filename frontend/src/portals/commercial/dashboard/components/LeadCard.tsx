@@ -9,6 +9,8 @@ import {
   UserRoundCheck,
 } from "lucide-react";
 import type { CSSProperties, MouseEvent } from "react";
+import { Link } from "react-router-dom";
+import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
 import type { CommercialLead } from "../commercialDashboard.types";
 import styles from "../CommercialDashboardPage.module.css";
 
@@ -139,11 +141,15 @@ export function LeadCard({ lead, onOpen, onCall, justMoved }: LeadCardProps) {
               )}
             </span>
           </button>
-          <a
+          <Link
             className={`${styles.quickAction} ${
               lead.messageCount > 0 ? styles.quickActionActive : ""
             }`}
-            href={`mailto:${lead.email}`}
+            to={buildMailComposePath({
+              to: lead.email,
+              name: lead.company,
+              leadId: lead.id,
+            })}
             aria-label={`Écrire à ${lead.company}`}
             title="Envoyer un message"
             onClick={stopCardOpen}
@@ -156,7 +162,7 @@ export function LeadCard({ lead, onOpen, onCall, justMoved }: LeadCardProps) {
                 </span>
               )}
             </span>
-          </a>
+          </Link>
           <button
             type="button"
             className={`${styles.quickAction} ${

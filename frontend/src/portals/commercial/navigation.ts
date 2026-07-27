@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bot,
   FileText,
+  Mail,
   Settings,
   Users,
   type LucideIcon,
@@ -34,5 +35,9 @@ export const commercialNavigation: CommercialNavigationItem[] = [
     permission: "quotes:read",
   },
   { label: "Automatisations", to: "/commercial/automations", icon: Bot },
-  { label: "Paramètres", to: "/commercial/settings", icon: Settings },
+  {
+    label: "Paramètres",
+    to: "/commercial/settings/mail",
+    icon: Settings,
+  },
 ];
