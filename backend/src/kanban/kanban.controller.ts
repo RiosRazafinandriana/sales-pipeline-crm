@@ -3,7 +3,8 @@ import {
   Controller,
   Get,
   Param,
-  Put,
+  ParseUUIDPipe,
+  Patch,
   Query,
   UseGuards,
 } from '@nestjs/common';
@@ -20,19 +21,39 @@ export class KanbanController {
   constructor(private readonly kanbanService: KanbanService) {}
 
   @Get('leads')
-  async getLeadsByStatus(@Query() query: GetLeadsStatusQueryDto ) {
-    const statuses = query.statuses ?? []
-    const data = await this.kanbanService.getLeadsByStatus(statuses, query.projectId, query.search)
+  async getLeadsByStatus(@Query() query: GetLeadsStatusQueryDto) {
+    const statuses = query.statuses ?? [];
+    const data = await this.kanbanService.getLeadsByStatus(
+      statuses,
+      query.projectId,
+      query.search,
+    );
 
     return { success: true, data: data };
   }
 
-  @Put('lead/:id')
+  @Patch('lead/:id')
   async updateLeadStatus(
     @Param('id') id: string,
     @Body() body: UpdateLeadsStatusDto,
   ) {
     await this.kanbanService.updateLeadStatus(id, body.newStatus);
     return { success: true, message: 'Statut mis à jour avec succès' };
+  }
+
+  @Patch('leads/:idLead/priority')
+  async setLeadPriority(
+    @Param('idLead', ParseUUIDPipe) idLead: string,
+    @Body('priority') priority: boolean,
+  ) {
+    const updatedLead = await this.kanbanService.setLeadPriority(
+      idLead,
+      priority,
+    );
+
+    return {
+      success: true,
+      data: updatedLead,
+    };
   }
 }

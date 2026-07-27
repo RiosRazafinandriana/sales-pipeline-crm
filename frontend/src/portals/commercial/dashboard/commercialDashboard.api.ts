@@ -22,6 +22,7 @@ export interface ApiKanbanLead {
   lead_status: string; // "nouveau", "intéressé", "devis_envoyé", "a_relancer", "a_repondu", "en_attente_reponse"
   qualification_lead?: "chaud" | "tiede" | "froid" | string;
   scoring?: number;
+  est_priorite?: boolean;
   is_email_bienvenue_sent?: boolean;
   custom_fields_value?: Record<string, string | number>;
 }
@@ -34,7 +35,11 @@ interface ApiKanbanLeadsResponse {
   };
 }
 
-/** qualification_lead (chaud/tiède/froid) -> priorité affichée dans l'UI. */
+/**
+ * qualification_lead (chaud/tiède/froid) -> label de priorité affiché
+ * dans l'UI (`priority`). Le flag `isPriority` (mise en avant / étoile),
+ * lui, vient directement de la colonne `est_priorite`.
+ */
 const QUALIFICATION_TO_PRIORITY: Record<string, LeadPriority> = {
   chaud: "Haute",
   tiede: "Moyenne",
@@ -110,7 +115,7 @@ export function mapApiLeadToCommercialLead(
     appointmentAt: undefined,
     hasCallSummary: false,
     hasCallRecording: false,
-    isPriority: priority === "Haute",
+    isPriority: raw.est_priorite ?? false,
     comments: [],
     treatment: undefined,
     responseLabel: undefined,
@@ -163,7 +168,7 @@ export async function updateUser(
   leadId: string,
   status: string,
 ): Promise<UpdateLeadStatusResponse> {
-  const response = await apiClient.put<UpdateLeadStatusResponse>(
+  const response = await apiClient.patch<UpdateLeadStatusResponse>(
     `/api/commercial/kanban/lead/${leadId}`,
     { newStatus: status },
   );
@@ -225,6 +230,21 @@ export async function getCommentairesByLead(
 ): Promise<GetCommentairesByLeadResponse> {
   const response = await apiClient.get<GetCommentairesByLeadResponse>(
     `/api/commercial/interactions/commentaires/${leadId}`,
+  );
+  return response.data;
+}
+
+export interface SetPriorityResponse {
+  success: boolean;
+}
+
+export async function setLeadPriority(
+  idLead: string,
+  priority: boolean,
+): Promise<SetPriorityResponse> {
+  const response = await apiClient.patch<SetPriorityResponse>(
+    `/api/commercial/kanban/leads/${idLead}/priority`,
+    { priority },
   );
   return response.data;
 }

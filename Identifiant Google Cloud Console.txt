@@ -1,0 +1,2 @@
+ID client : 312679309360-v537cs7o2a22m6kjb2qiij18e592nuud.apps.googleusercontent.com
+Code secret du client : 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

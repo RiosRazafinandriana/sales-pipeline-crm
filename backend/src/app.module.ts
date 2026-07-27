@@ -15,6 +15,7 @@ import { KpiModule } from './kpi/kpi.module';
 import { KanbanModule } from './kanban/kanban.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { InteractionsModule } from './interactions/interactions.module';
+import { MailModule } from './mail-account/mail.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { InteractionsModule } from './interactions/interactions.module';
     KpiModule,
     KanbanModule,
     InteractionsModule,
+    MailModule,
   ],
   controllers: [AppController],
   providers: [
@@ -39,8 +41,8 @@ import { InteractionsModule } from './interactions/interactions.module';
     },
     {
       provide: APP_FILTER,
-      useClass: AllExceptionsFilter
-    }
+      useClass: AllExceptionsFilter,
+    },
   ],
 })
 export class AppModule {}

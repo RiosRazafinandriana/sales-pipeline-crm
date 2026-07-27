@@ -34,8 +34,8 @@ let refreshPromise: Promise<string> | null = null;
 function isPublicAuthRequest(url?: string): boolean {
   return Boolean(
     url?.includes("/api/auth/login") ||
-      url?.includes("/api/auth/register") ||
-      url?.includes("/api/auth/refresh"),
+    url?.includes("/api/auth/register") ||
+    url?.includes("/api/auth/refresh"),
   );
 }
 

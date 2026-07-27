@@ -59,6 +59,10 @@ export const queryKeys = {
       ["projects", projectId, "activities", "list"] as const,
   },
 
+  mailAccount: {
+    current: ["mail-account", "current"] as const,
+  },
+
   stats: {
     dashboard: (projectId: string) =>
       ["projects", projectId, "dashboard", "stats"] as const,

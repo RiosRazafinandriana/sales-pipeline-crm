@@ -1,0 +1,14 @@
+import { Module } from '@nestjs/common';
+import { MailController } from './mail.controller';
+import { MailService } from './mail.service';
+import { MailRepository } from './mail.repository';
+import { SupabaseModule } from 'src/config/supabase.module';
+import { InteractionsModule } from 'src/interactions/interactions.module';
+
+@Module({
+  imports: [SupabaseModule, InteractionsModule],
+  controllers: [MailController],
+  providers: [MailService, MailRepository],
+  exports: [MailService],
+})
+export class MailModule {}

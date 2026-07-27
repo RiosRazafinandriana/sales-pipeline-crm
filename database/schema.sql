@@ -160,6 +160,23 @@ CREATE TABLE IF NOT EXISTS automation_logs (
   updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
 );
 
+-- 1. Création de la table pour les comptes e-mail
+CREATE TABLE public.mail_accounts (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK (provider IN ('GMAIL', 'OUTLOOK')),
+    email TEXT NOT NULL,
+    encrypted_refresh_token TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+
+    -- Un utilisateur ne peut avoir qu'un seul compte par provider
+    CONSTRAINT unique_user_provider UNIQUE (user_id, provider)
+);
+
+ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
+
+
 -- =============================================================================
 -- INDEX
 -- =============================================================================
@@ -195,6 +212,10 @@ CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 -- POLITIQUES RLS
 -- =============================================================================
 
+CREATE POLICY "Service role full access" ON public.mail_accounts
+    FOR ALL
+    USING (true)
+    WITH CHECK (true);
 
 
 -- =============================================================================
