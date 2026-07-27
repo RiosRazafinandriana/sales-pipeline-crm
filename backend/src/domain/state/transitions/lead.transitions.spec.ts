@@ -3,9 +3,9 @@ import { LEAD_TRANSITIONS, isLegalLeadTransition } from './lead.transitions';
 
 describe('LEAD_TRANSITIONS / isLegalLeadTransition', () => {
   it('autorise les transitions du premier cas depuis nouveau', () => {
-    expect(isLegalLeadTransition(LeadStatus.NOUVEAU, LeadStatus.INTERESSE)).toBe(
-      true,
-    );
+    expect(
+      isLegalLeadTransition(LeadStatus.NOUVEAU, LeadStatus.INTERESSE),
+    ).toBe(true);
     expect(isLegalLeadTransition(LeadStatus.NOUVEAU, LeadStatus.PERDU)).toBe(
       true,
     );
@@ -18,6 +18,12 @@ describe('LEAD_TRANSITIONS / isLegalLeadTransition', () => {
     expect(isLegalLeadTransition(LeadStatus.NOUVEAU, LeadStatus.ACQUIS)).toBe(
       false,
     );
+  });
+
+  it('autorise la création du devis depuis un lead intéressé', () => {
+    expect(
+      isLegalLeadTransition(LeadStatus.INTERESSE, LeadStatus.DEVIS_ENVOYE),
+    ).toBe(true);
   });
 
   it('rejette toute transition depuis un statut non encore ouvert', () => {

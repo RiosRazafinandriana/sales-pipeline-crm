@@ -53,7 +53,16 @@ export class KanbanRepository {
       .from('qualified_leads')
       .select(
         `
-                *
+                *,
+                devis (
+                  id,
+                  devis_number,
+                  devis_status,
+                  amount_ttc,
+                  devise,
+                  pdf_url,
+                  created_at
+                )
             `,
       )
       .eq('project_id', projectId)

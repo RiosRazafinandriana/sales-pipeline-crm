@@ -16,6 +16,7 @@ import {
   useMailAccount,
 } from "@/features/mail-account/api/mailAccount.queries";
 import { getMailApiErrorMessage } from "@/features/mail-account/api/mailAccount.api";
+import { SettingsTabs } from "./SettingsTabs";
 import styles from "./MailSettingsPage.module.css";
 
 function formatConnectionDate(value: string): string {
@@ -71,6 +72,8 @@ export default function MailSettingsPage() {
           </Link>
         )}
       </header>
+
+      <SettingsTabs />
 
       {callbackStatus === "connected" && (
         <div className={styles.successBanner} role="status">

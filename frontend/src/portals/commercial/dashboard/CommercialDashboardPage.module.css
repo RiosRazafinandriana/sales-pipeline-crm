@@ -595,6 +595,107 @@
   color: var(--brand-green-light);
 }
 
+.createQuoteButton,
+.quoteAttachment {
+  width: 100%;
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 0 10px;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  font: inherit;
+  text-align: left;
+}
+
+.createQuoteButton {
+  justify-content: center;
+  color: var(--text-inverse);
+  border: 1px solid var(--brand-green);
+  background: var(--brand-green);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.createQuoteButton:hover,
+.createQuoteButton:focus-visible {
+  border-color: var(--brand-green-hover);
+  outline: none;
+  background: var(--brand-green-hover);
+}
+
+.quoteAttachment {
+  color: var(--text-secondary);
+  border: 1px solid var(--warning-border);
+  background: var(--warning-soft);
+}
+
+.quoteAttachment > span:first-child {
+  width: 27px;
+  height: 27px;
+  display: grid;
+  flex: 0 0 27px;
+  place-items: center;
+  color: var(--brand-gold-light);
+  border-radius: var(--radius-xs);
+  background: color-mix(
+    in srgb,
+    var(--brand-gold-light) 12%,
+    transparent
+  );
+}
+
+.quoteAttachment > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 1px;
+}
+
+.quoteAttachment small {
+  color: var(--text-muted);
+  font-size: 8px;
+  text-transform: uppercase;
+}
+
+.quoteAttachment strong {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quoteAttachment > svg {
+  flex: 0 0 auto;
+  color: var(--brand-gold-light);
+}
+
+.quoteAttachment:hover:not(:disabled),
+.quoteAttachment:focus-visible:not(:disabled) {
+  border-color: var(--brand-gold-light);
+  outline: none;
+}
+
+.quoteAttachment:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.quoteSpinner {
+  flex: 0 0 auto;
+  color: var(--brand-gold-light);
+  animation: quoteSpin 0.8s linear infinite;
+}
+
+@keyframes quoteSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .leadCardFooter {
   display: flex;
   align-items: flex-end;
@@ -2191,6 +2292,26 @@
 .historyList small {
   color: var(--text-muted);
   font-size: 10px;
+}
+
+.historyDownload {
+  min-height: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  padding: 0;
+  color: var(--brand-green-light);
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.historyDownload:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .modalActionBar {
