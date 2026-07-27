@@ -1,6 +1,9 @@
 import {
   CalendarDays,
+  Download,
   FileText,
+  FilePlus2,
+  LoaderCircle,
   Mail,
   MessageCircle,
   Mic,
@@ -18,6 +21,9 @@ type LeadCardProps = {
   lead: CommercialLead;
   onOpen: (lead: CommercialLead) => void;
   onCall: (lead: CommercialLead) => void;
+  onCreateQuote: (lead: CommercialLead) => void;
+  onDownloadQuote: (lead: CommercialLead) => void;
+  isDownloadingQuote?: boolean;
   justMoved?: boolean;
 };
 
@@ -35,7 +41,15 @@ function formatArrivalDate(value: string) {
   }).format(date);
 }
 
-export function LeadCard({ lead, onOpen, onCall, justMoved }: LeadCardProps) {
+export function LeadCard({
+  lead,
+  onOpen,
+  onCall,
+  onCreateQuote,
+  onDownloadQuote,
+  isDownloadingQuote,
+  justMoved,
+}: LeadCardProps) {
   const stopCardOpen = (event: MouseEvent<HTMLElement>) => {
     event.stopPropagation();
   };
@@ -100,6 +114,50 @@ export function LeadCard({ lead, onOpen, onCall, justMoved }: LeadCardProps) {
             </span>
           )}
         </div>
+      )}
+
+      {lead.stage === "quote-preparation" && !lead.quote && (
+        <button
+          type="button"
+          className={styles.createQuoteButton}
+          onClick={(event) => {
+            stopCardOpen(event);
+            onCreateQuote(lead);
+          }}
+        >
+          <FilePlus2 size={15} aria-hidden="true" />
+          Créer le devis
+        </button>
+      )}
+
+      {lead.quote && (
+        <button
+          type="button"
+          className={styles.quoteAttachment}
+          disabled={isDownloadingQuote}
+          title={`Télécharger ${lead.quote.fileName}`}
+          onClick={(event) => {
+            stopCardOpen(event);
+            onDownloadQuote(lead);
+          }}
+        >
+          <span>
+            <FileText size={15} aria-hidden="true" />
+          </span>
+          <span>
+            <small>Devis attaché</small>
+            <strong>{lead.quote.number}</strong>
+          </span>
+          {isDownloadingQuote ? (
+            <LoaderCircle
+              className={styles.quoteSpinner}
+              size={15}
+              aria-hidden="true"
+            />
+          ) : (
+            <Download size={15} aria-hidden="true" />
+          )}
+        </button>
       )}
 
       <footer className={styles.leadCardFooter}>

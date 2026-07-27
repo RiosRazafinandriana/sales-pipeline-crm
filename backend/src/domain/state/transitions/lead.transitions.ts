@@ -19,7 +19,11 @@ export const LEAD_TRANSITIONS: Readonly<
     LeadStatus.A_RECONTACTER,
   ],
   [LeadStatus.CONTACTE]: [],
-  [LeadStatus.INTERESSE]: [],
+  [LeadStatus.INTERESSE]: [
+    LeadStatus.DEVIS_ENVOYE,
+    LeadStatus.PERDU,
+    LeadStatus.A_RECONTACTER,
+  ],
   [LeadStatus.A_RECONTACTER]: [],
   [LeadStatus.DEVIS_ENVOYE]: [],
   [LeadStatus.EN_ATTENTE_REPONSE]: [],

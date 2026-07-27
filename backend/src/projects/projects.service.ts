@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { ProjectDto } from './dto/project.dto';
 import { ProjectsRepository } from './projects.repository';
 
@@ -22,5 +22,21 @@ export class ProjectsService {
       );
 
     return projects.map((project) => new ProjectDto(project));
+  }
+
+  async requireAccessibleProject(
+    userId: string,
+    projectId: string,
+  ): Promise<ProjectDto> {
+    const project = await this.projectsRepository.findAccessibleById(
+      userId,
+      projectId,
+    );
+
+    if (!project) {
+      throw new ForbiddenException("Vous n'avez pas accès à ce projet.");
+    }
+
+    return new ProjectDto(project);
   }
 }

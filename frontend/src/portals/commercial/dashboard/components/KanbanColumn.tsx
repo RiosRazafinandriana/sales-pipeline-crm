@@ -7,6 +7,9 @@ type KanbanColumnProps = {
   leads: CommercialLead[];
   onOpenLead: (lead: CommercialLead) => void;
   onCallLead: (lead: CommercialLead) => void;
+  onCreateQuote: (lead: CommercialLead) => void;
+  onDownloadQuote: (lead: CommercialLead) => void;
+  downloadingQuoteId?: string | null;
   justMovedLeadId?: string | null;
 };
 
@@ -15,6 +18,9 @@ export function KanbanColumn({
   leads,
   onOpenLead,
   onCallLead,
+  onCreateQuote,
+  onDownloadQuote,
+  downloadingQuoteId,
   justMovedLeadId,
 }: KanbanColumnProps) {
   return (
@@ -39,6 +45,9 @@ export function KanbanColumn({
               lead={lead}
               onOpen={onOpenLead}
               onCall={onCallLead}
+              onCreateQuote={onCreateQuote}
+              onDownloadQuote={onDownloadQuote}
+              isDownloadingQuote={lead.quote?.id === downloadingQuoteId}
               justMoved={lead.id === justMovedLeadId}
             />
           ))

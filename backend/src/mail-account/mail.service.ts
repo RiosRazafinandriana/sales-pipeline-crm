@@ -13,7 +13,7 @@ import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interfac
 import {
   Canal,
   InteractionType,
-  StatutCommunication,
+  StatutMessage,
 } from 'src/interactions/interactions.constants';
 import { InteractionsService } from 'src/interactions/interactions.service';
 import { SendMailDto } from './dto/send-mail.dto';
@@ -172,7 +172,7 @@ export class MailService {
             type: InteractionType.MESSAGE,
             canal: Canal.GMAIL,
             contenu: `Objet : ${dto.subject}\n\n${dto.body}`,
-            statutCommunication: StatutCommunication.ENVOYE,
+            statutCommunication: StatutMessage.ENVOYE,
           },
           user,
         );
