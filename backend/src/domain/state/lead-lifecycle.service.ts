@@ -1,4 +1,9 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import type { AuthenticatedUser } from '../../auth/interfaces/jwt-payload.interface';
 import {
   AuteurType,
@@ -9,9 +14,20 @@ import { InteractionRow } from '../../interactions/interactions.repository';
 import { LeadStatus } from './lead-status.enum';
 import { LeadStateRepository } from './lead-state.repository';
 import { rethrowAsHttp } from './state-http.mapper';
-import { assertLeadTransition, resolveLeadTarget } from './state.rules';
+import {
+  assertLeadTransition,
+  resolveLeadTarget,
+  resolveRecontactDate,
+} from './state.rules';
 import { STATE_WRITER } from './state-writer';
 import type { StateWritePlan, StateWriter } from './state-writer';
+
+export interface LeadLifecycleResult {
+  changed: boolean;
+  rescheduled: boolean;
+  lead: Record<string, unknown> | null;
+  interactions: Record<string, unknown>[];
+}
 
 @Injectable()
 export class LeadLifecycleService {
@@ -24,16 +40,21 @@ export class LeadLifecycleService {
     leadId: string,
     target: LeadStatus,
     actor: AuthenticatedUser,
-  ) {
+    recontactDate?: string,
+  ): Promise<LeadLifecycleResult> {
+    const date = this.mapRules(() =>
+      resolveRecontactDate({ target, date: recontactDate, now: new Date() }),
+    );
+
     const current = await this.requireStatus(leadId);
 
-    if (current === target) {
-      return { changed: false, lead: null, interactions: [] };
+    if (date !== null && !(await this.reader.hasAppel(leadId))) {
+      throw new UnprocessableEntityException(
+        `Le lead "${leadId}" n'a jamais été appelé : impossible de programmer un rappel.`,
+      );
     }
 
-    const plan = this.planTransition(leadId, current, target, actor, []);
-    const result = await this.writer.apply(plan);
-    return { changed: true, ...result };
+    return this.applyPlan({ leadId, current, target, actor, date });
   }
 
   async recordCallOutcome(params: {
@@ -41,44 +62,79 @@ export class LeadLifecycleService {
     appel: InteractionRow;
     outcome: StatutAppel;
     chosenLeadStatus?: LeadStatus;
+    recontactDate?: string;
     actor: AuthenticatedUser;
-  }) {
-    const { leadId, appel, outcome, chosenLeadStatus, actor } = params;
+  }): Promise<LeadLifecycleResult> {
+    const { leadId, appel, outcome, chosenLeadStatus, recontactDate, actor } =
+      params;
 
     const target = this.mapRules(() =>
       resolveLeadTarget(outcome, chosenLeadStatus),
     );
 
+    const date = this.mapRules(() =>
+      resolveRecontactDate({
+        target,
+        outcome,
+        date: recontactDate,
+        now: new Date(),
+      }),
+    );
+
     if (target === null) {
       const result = await this.writer.apply({ interactions: [appel] });
-      return { changed: false, ...result };
+      return { changed: false, rescheduled: false, ...result };
     }
 
     const current = await this.requireStatus(leadId);
 
-    if (current === target) {
-      const result = await this.writer.apply({ interactions: [appel] });
-      return { changed: false, ...result };
-    }
-
-    const plan = this.planTransition(leadId, current, target, actor, [appel]);
-    const result = await this.writer.apply(plan);
-    return { changed: true, ...result };
+    return this.applyPlan({
+      leadId,
+      current,
+      target,
+      actor,
+      date,
+      prepend: [appel],
+    });
   }
 
-  private planTransition(
-    leadId: string,
-    from: LeadStatus,
-    to: LeadStatus,
-    actor: AuthenticatedUser,
-    prepend: InteractionRow[],
-  ): StateWritePlan {
-    this.mapRules(() => assertLeadTransition(from, to));
+  private async applyPlan(params: {
+    leadId: string;
+    current: LeadStatus;
+    target: LeadStatus;
+    actor: AuthenticatedUser;
+    date: string | null;
+    prepend?: InteractionRow[];
+  }): Promise<LeadLifecycleResult> {
+    const { leadId, current, target, actor, date, prepend = [] } = params;
 
-    return {
-      leadUpdate: { leadId, newStatus: to },
-      interactions: [...prepend, this.auditRow(leadId, from, to, actor)],
+    const statusChange = current !== target;
+    if (statusChange) {
+      this.mapRules(() => assertLeadTransition(current, target));
+    }
+
+    const interactions: InteractionRow[] = [
+      ...prepend,
+      ...(statusChange ? [this.auditRow(leadId, current, target, actor)] : []),
+      ...(date !== null ? [this.rappelRow(leadId, date, actor)] : []),
+    ];
+
+    if (!statusChange && interactions.length === 0) {
+      return {
+        changed: false,
+        rescheduled: false,
+        lead: null,
+        interactions: [],
+      };
+    }
+
+    const plan: StateWritePlan = {
+      leadUpdate: statusChange ? { leadId, newStatus: target } : undefined,
+      interactions,
     };
+
+    const result = await this.writer.apply(plan);
+    return { changed: statusChange, rescheduled: date !== null, ...result };
   }
 
   private auditRow(
@@ -97,6 +153,24 @@ export class LeadLifecycleService {
       duree_appel: null,
       statut_communication: null,
       recontact_date: null,
+    };
+  }
+
+  private rappelRow(
+    leadId: string,
+    date: string,
+    actor: AuthenticatedUser,
+  ): InteractionRow {
+    return {
+      qualified_lead_id: leadId,
+      commercial_id: actor.id,
+      type: InteractionType.RAPPEL,
+      auteur_type: AuteurType.COMMERCIAL,
+      canal: null,
+      contenu: null,
+      duree_appel: null,
+      statut_communication: null,
+      recontact_date: date,
     };
   }
 
