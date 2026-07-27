@@ -11,6 +11,9 @@ import {
 import { KanbanService } from './kanban.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
+import { CurrentUser } from 'src/auth/current-user.decorator';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
+import { LeadLifecycleService } from 'src/domain/state/lead-lifecycle.service';
 import { GetLeadsStatusQueryDto } from './dto/get-leads-by-status-query.dto';
 import { UpdateLeadsStatusDto } from './dto/update-lead-status-query.dto';
 
@@ -18,7 +21,10 @@ import { UpdateLeadsStatusDto } from './dto/update-lead-status-query.dto';
 @Roles('commercial')
 @Controller('api/commercial/kanban')
 export class KanbanController {
-  constructor(private readonly kanbanService: KanbanService) {}
+  constructor(
+    private readonly kanbanService: KanbanService,
+    private readonly leadLifecycle: LeadLifecycleService,
+  ) {}
 
   @Get('leads')
   async getLeadsByStatus(@Query() query: GetLeadsStatusQueryDto) {
@@ -36,8 +42,9 @@ export class KanbanController {
   async updateLeadStatus(
     @Param('id') id: string,
     @Body() body: UpdateLeadsStatusDto,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-    await this.kanbanService.updateLeadStatus(id, body.newStatus);
+    await this.leadLifecycle.changeLeadStatus(id, body.newStatus, user);
     return { success: true, message: 'Statut mis à jour avec succès' };
   }
 

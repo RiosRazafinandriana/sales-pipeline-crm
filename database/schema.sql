@@ -79,8 +79,9 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"canal" TEXT, -- ex: gmail, whatsapp, sms
 	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
 	"contenu" TEXT,
+	"recontact_date" TIMESTAMPTZ,
 	"duree_appel" INT,
-	"statut_communication" TEXT, -- ex: décroché, messagerie, envoyé, nrp
+	"statut_communication" TEXT, -- ex: a_repondu, a_recontacter, envoyé, nrp, non_attribué
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -91,8 +92,10 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"amount_ttc" NUMERIC,
 	"amount_ht" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
-	"devis_status" TEXT DEFAULT 'a_envoyer', -- valeurs : a_envoyer, envoyé, signé, refusé, payé, a_relancer
+	"devis_status" TEXT DEFAULT 'envoyé', -- valeurs : envoyé, signé, refusé, payé, a_relancer
 	"sent_at" TIMESTAMPTZ,
+	"reponse" TEXT,
+	"reponse_date" TIMESTAMPTZ,
 	"signed_at" TIMESTAMPTZ,
 	"stripe_payment_link" TEXT,
 	"pdf_url" TEXT,
@@ -206,7 +209,76 @@ CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 -- FONCTIONS
 -- =============================================================================
 
+-- Exécuteur transactionnel des mutations de statut du lead (appelé en `.rpc()`
+-- par le backend, cf. RpcStateWriter). PORTE AUCUNE RÈGLE MÉTIER : les règles de
+-- transition et de dérivation vivent dans le backend (couche domain/state) ; ici
+-- on applique seulement, de façon atomique, un plan déjà décidé :
+--   1. une mise à jour optionnelle de `lead_status` ;
+--   2. l'insertion des interactions associées (l'appel causal et/ou la trace
+--      d'audit `changement_statut`).
+-- Une fonction plpgsql s'exécute dans une transaction implicite : toute erreur
+-- (FK, lead introuvable...) annule l'ensemble -> le statut et son audit ne
+-- peuvent jamais diverger.
+--
+--   p_lead_update  : NULL, ou { "leadId": <uuid>, "newStatus": <text> }
+--   p_interactions : tableau JSON de lignes `interactions` (clés = colonnes)
+-- Retour : { "lead": <ligne mise à jour | null>, "interactions": [<lignes>] }
+CREATE OR REPLACE FUNCTION apply_lead_state_change(
+    p_lead_update jsonb,
+    p_interactions jsonb
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_lead qualified_leads%ROWTYPE;
+    v_lead_json jsonb := NULL;
+    v_interactions jsonb := '[]'::jsonb;
+    v_row jsonb;
+    v_inserted interactions%ROWTYPE;
+BEGIN
+    -- 1. Mise à jour optionnelle du statut du lead.
+    IF p_lead_update IS NOT NULL AND p_lead_update <> 'null'::jsonb THEN
+        UPDATE qualified_leads
+            SET lead_status = p_lead_update->>'newStatus'
+            WHERE id = (p_lead_update->>'leadId')::uuid
+            RETURNING * INTO v_lead;
 
+        IF NOT FOUND THEN
+            -- P0002 = no_data_found : mappé en 404 par le backend.
+            RAISE EXCEPTION 'Lead % introuvable', p_lead_update->>'leadId'
+                USING ERRCODE = 'P0002';
+        END IF;
+
+        v_lead_json := to_jsonb(v_lead);
+    END IF;
+
+    -- 2. Insertion des interactions (ordre du tableau préservé).
+    FOR v_row IN
+        SELECT value FROM jsonb_array_elements(COALESCE(p_interactions, '[]'::jsonb))
+    LOOP
+        INSERT INTO interactions (
+            qualified_lead_id, commercial_id, type, auteur_type,
+            canal, contenu, duree_appel, statut_communication
+        )
+        VALUES (
+            (v_row->>'qualified_lead_id')::uuid,
+            (v_row->>'commercial_id')::uuid,
+            v_row->>'type',
+            v_row->>'auteur_type',
+            v_row->>'canal',
+            v_row->>'contenu',
+            (v_row->>'duree_appel')::int,
+            v_row->>'statut_communication'
+        )
+        RETURNING * INTO v_inserted;
+
+        v_interactions := v_interactions || to_jsonb(v_inserted);
+    END LOOP;
+
+    RETURN jsonb_build_object('lead', v_lead_json, 'interactions', v_interactions);
+END;
+$$;
 
 -- =============================================================================
 -- POLITIQUES RLS
@@ -217,6 +289,34 @@ CREATE POLICY "Service role full access" ON public.mail_accounts
     USING (true)
     WITH CHECK (true);
 
+-- Invariant d'architecture : « aucune mutation de statut hors backend ».
+-- Make/automation n'écrit qu'à l'INSERTION (états initiaux via les DEFAULT) ;
+-- tout changement de `lead_status` / `devis_status` passe par le backend (couche
+-- domain/state).
+--
+-- STATUT ACTUEL : invariant tenu par CONVENTION, pas par la base. Make se connecte
+-- aujourd'hui avec la SERVICE_ROLE key (comme le backend), qui contourne la RLS et
+-- possède tous les privilèges — un garde-fou RLS/GRANT serait donc sans effet tant
+-- que Make n'a pas de rôle dédié. On a fait le choix de NE PAS le durcir pour
+-- l'instant afin de ne pas complexifier les automatisations.
+--
+-- POUR DURCIR PLUS TARD : donner à Make un rôle dédié (≠ service_role), puis
+-- décommenter et adapter le bloc ci-dessous. Idempotent et sûr (no-op si le rôle
+-- n'existe pas).
+--
+-- DO $$
+-- BEGIN
+--     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'make_writer') THEN
+--         REVOKE UPDATE ON qualified_leads FROM make_writer;
+--         REVOKE UPDATE ON devis           FROM make_writer;
+--         GRANT  SELECT, INSERT ON qualified_leads TO make_writer;
+--         GRANT  SELECT, INSERT ON devis           TO make_writer;
+--         -- Si Make doit mettre à jour d'AUTRES colonnes, accorder l'UPDATE
+--         -- colonne par colonne en excluant *_status :
+--         -- GRANT UPDATE (full_name, phone, email, scoring, ...) ON qualified_leads TO make_writer;
+--     END IF;
+-- END
+-- $$;
 
 -- =============================================================================
 -- NOTES
