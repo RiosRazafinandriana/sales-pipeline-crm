@@ -24,6 +24,29 @@ export class MissingOutcomeChoiceError extends StateRuleError {
   }
 }
 
+export class MissingRecontactDateError extends StateRuleError {
+  constructor(readonly reason: string) {
+    super(`Une date de rappel est requise : ${reason}.`);
+    this.name = 'MissingRecontactDateError';
+  }
+}
+
+export class UnexpectedRecontactDateError extends StateRuleError {
+  constructor(readonly reason: string) {
+    super(`Aucune date de rappel n'est attendue ici : ${reason}.`);
+    this.name = 'UnexpectedRecontactDateError';
+  }
+}
+
+export class InvalidRecontactDateError extends StateRuleError {
+  constructor(readonly value: string) {
+    super(
+      `Date de rappel invalide : "${value}" (attendu : ISO 8601, à venir).`,
+    );
+    this.name = 'InvalidRecontactDateError';
+  }
+}
+
 export class InvalidOutcomeChoiceError extends StateRuleError {
   constructor(
     readonly outcome: string,

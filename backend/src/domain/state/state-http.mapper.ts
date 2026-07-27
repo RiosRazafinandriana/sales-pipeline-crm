@@ -5,7 +5,10 @@ import {
 import {
   IllegalTransitionError,
   InvalidOutcomeChoiceError,
+  InvalidRecontactDateError,
   MissingOutcomeChoiceError,
+  MissingRecontactDateError,
+  UnexpectedRecontactDateError,
 } from './state.errors';
 
 export function rethrowAsHttp(err: unknown): never {
@@ -14,7 +17,10 @@ export function rethrowAsHttp(err: unknown): never {
   }
   if (
     err instanceof MissingOutcomeChoiceError ||
-    err instanceof InvalidOutcomeChoiceError
+    err instanceof InvalidOutcomeChoiceError ||
+    err instanceof MissingRecontactDateError ||
+    err instanceof UnexpectedRecontactDateError ||
+    err instanceof InvalidRecontactDateError
   ) {
     throw new BadRequestException(err.message);
   }
