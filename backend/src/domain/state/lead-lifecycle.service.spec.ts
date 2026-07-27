@@ -23,6 +23,7 @@ function appelRow(statut: StatutAppel): InteractionRow {
     contenu: null,
     duree_appel: 30,
     statut_communication: statut,
+    recontact_date: null,
   };
 }
 

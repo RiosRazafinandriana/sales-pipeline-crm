@@ -1,4 +1,7 @@
-import { InteractionType } from '../interactions.constants';
+import {
+  InteractionType,
+  PostableInteractionType,
+} from '../interactions.constants';
 import { BaseInteractionDto } from './base-interaction.dto';
 import { CreateCommentaireDto } from './create-commentaire.dto';
 import { CreateAppelDto } from './create-appel.dto';
@@ -12,7 +15,7 @@ export type CreateInteractionDto =
   | CreateChangementStatutDto;
 
 export const INTERACTION_DTO_BY_TYPE: Record<
-  InteractionType,
+  PostableInteractionType,
   new () => BaseInteractionDto
 > = {
   [InteractionType.COMMENTAIRE]: CreateCommentaireDto,

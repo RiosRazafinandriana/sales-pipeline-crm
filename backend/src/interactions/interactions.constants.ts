@@ -3,7 +3,16 @@ export enum InteractionType {
   APPEL = 'appel',
   MESSAGE = 'message',
   CHANGEMENT_STATUT = 'changement_statut',
+  RAPPEL = 'rappel',
 }
+
+// les types d'interactions qu'on peut insérer directement via l'endpoint post
+// exclut RAPPEL dans le type PostableInteractionType
+export type PostableInteractionType = Exclude<
+  InteractionType,
+  InteractionType.RAPPEL
+>;
+
 
 // les types de canal pour les interactions où il y a communication avec le lead
 export enum Canal {

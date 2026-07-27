@@ -96,6 +96,7 @@ export class LeadLifecycleService {
       contenu: `${from} → ${to}`,
       duree_appel: null,
       statut_communication: null,
+      recontact_date: null,
     };
   }
 

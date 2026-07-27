@@ -75,7 +75,7 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
 	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
-	"type" TEXT NOT NULL, -- ex: commentaire, appel, message, changement_statut
+	"type" TEXT NOT NULL, -- ex: commentaire, appel, rappel, message, changement_statut
 	"canal" TEXT, -- ex: gmail, whatsapp, sms
 	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
 	"contenu" TEXT,
@@ -242,7 +242,7 @@ BEGIN
     LOOP
         INSERT INTO interactions (
             qualified_lead_id, commercial_id, type, auteur_type,
-            canal, contenu, duree_appel, statut_communication
+            canal, contenu, duree_appel, statut_communication, recontact_date
         )
         VALUES (
             (v_row->>'qualified_lead_id')::uuid,
@@ -252,7 +252,8 @@ BEGIN
             v_row->>'canal',
             v_row->>'contenu',
             (v_row->>'duree_appel')::int,
-            v_row->>'statut_communication'
+            v_row->>'statut_communication',
+            (v_row->>'recontact_date')::timestamptz
         )
         RETURNING * INTO v_inserted;
 

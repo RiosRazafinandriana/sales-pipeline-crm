@@ -8,7 +8,6 @@ import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
 import { InteractionType } from '../interactions.constants';
 import {
-  BaseInteractionDto,
   CreateInteractionDto,
   INTERACTION_DTO_BY_TYPE,
 } from '../dto';
@@ -32,8 +31,8 @@ export class InteractionBodyValidationPipe implements PipeTransform {
 
     if (!dtoClass) {
       throw new BadRequestException(
-        `Type d'interaction invalide. Valeurs autorisées : ${Object.values(
-          InteractionType,
+        `Type d'interaction invalide. Valeurs autorisées : ${Object.keys(
+          INTERACTION_DTO_BY_TYPE,
         ).join(', ')}.`,
       );
     }

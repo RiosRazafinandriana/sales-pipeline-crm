@@ -21,6 +21,9 @@ export interface InteractionRow {
   contenu: string | null;
   duree_appel: number | null;
   statut_communication: string | null;
+  // Échéance de rappel (ISO 8601), renseignée uniquement sur type = 'rappel'.
+  // Propagée par la fonction `apply_lead_state_change` (cf. database/schema.sql).
+  recontact_date: string | null;
 }
 
 @Injectable()

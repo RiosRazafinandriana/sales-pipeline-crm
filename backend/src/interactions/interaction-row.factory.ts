@@ -1,5 +1,9 @@
 import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
-import { AuteurType, InteractionType } from './interactions.constants';
+import {
+  AuteurType,
+  InteractionType,
+  PostableInteractionType,
+} from './interactions.constants';
 import { InteractionRow } from './interactions.repository';
 import {
   CreateAppelDto,
@@ -28,11 +32,12 @@ function base(
     contenu: null,
     duree_appel: null,
     statut_communication: null,
+    recontact_date: null,
     ...specific,
   };
 }
 
-const builders: Record<InteractionType, InteractionBuilder> = {
+const builders: Record<PostableInteractionType, InteractionBuilder> = {
   [InteractionType.COMMENTAIRE]: (dto, user) =>
     base(dto, user, {
       contenu: (dto as CreateCommentaireDto).contenu,
