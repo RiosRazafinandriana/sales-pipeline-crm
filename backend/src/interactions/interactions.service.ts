@@ -28,6 +28,7 @@ export class InteractionsService {
         appel: row,
         outcome: appel.statutCommunication,
         chosenLeadStatus: appel.resultingLeadStatus,
+        recontactDate: appel.recontactDate,
         actor: user,
       });
     }
