@@ -17,36 +17,45 @@ export function assertLeadTransition(from: LeadStatus, to: LeadStatus): void {
   }
 }
 
-// Laisse passer l'état si elle existe dans les transitions autorisées et qu'il est correct
-export function resolveLeadTarget(
-  outcome: StatutAppel,
+// Arbitrage commun à toutes les dérivations : 0 candidat = aucun changement,
+// 1 = cible imposée, N = le choix de l'utilisateur tranche.
+// `event` ne sert qu'à nommer la source dans les messages d'erreur.
+function resolveTargetAmong(
+  event: string,
+  allowed: readonly LeadStatus[],
   chosen?: LeadStatus,
 ): LeadStatus | null {
-  const allowed = leadTargetsForCallOutcome(outcome);
-
   if (allowed.length === 0) {
     if (chosen !== undefined) {
-      throw new InvalidOutcomeChoiceError(outcome, chosen, allowed);
+      throw new InvalidOutcomeChoiceError(event, chosen, allowed);
     }
     return null;
   }
 
   if (allowed.length === 1) {
     if (chosen !== undefined && chosen !== allowed[0]) {
-      throw new InvalidOutcomeChoiceError(outcome, chosen, allowed);
+      throw new InvalidOutcomeChoiceError(event, chosen, allowed);
     }
     return allowed[0];
   }
 
   if (chosen === undefined) {
-    throw new MissingOutcomeChoiceError(outcome, allowed);
+    throw new MissingOutcomeChoiceError(event, allowed);
   }
 
   if (!allowed.includes(chosen)) {
-    throw new InvalidOutcomeChoiceError(outcome, chosen, allowed);
+    throw new InvalidOutcomeChoiceError(event, chosen, allowed);
   }
 
   return chosen;
+}
+
+// Laisse passer l'état si elle existe dans les transitions autorisées et qu'il est correct
+export function resolveLeadTarget(
+  outcome: StatutAppel,
+  chosen?: LeadStatus,
+): LeadStatus | null {
+  return resolveTargetAmong(outcome, leadTargetsForCallOutcome(outcome), chosen);
 }
 
 // Laisse passer la date si tout est cohérent (le lead est vraiment à recontacter, que l'appel n'est pas nrp, et que la date est correcte)
@@ -87,3 +96,4 @@ export function resolveRecontactDate(params: {
 
   return date;
 }
+
