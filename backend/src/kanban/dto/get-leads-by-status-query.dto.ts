@@ -4,10 +4,10 @@ import { IsArray, IsOptional, IsString, IsUUID } from "class-validator"
 const STATUS_MAP: Record<string, string[]> = {
     a_contacter: ['nouveau'],
     a_preparer: ['intéressé'],
-    a_envoyer: ['devis_envoyé'],
+    a_envoyer: ['devis_a_envoyer'],
     a_relancer: ['a_relancer'],
     a_repondu: ['a_repondu'],
-    en_attente_reponse: ['en_attente_reponse']
+    en_attente_reponse: ['devis_envoyé']
 }
 
 export class GetLeadsStatusQueryDto {
