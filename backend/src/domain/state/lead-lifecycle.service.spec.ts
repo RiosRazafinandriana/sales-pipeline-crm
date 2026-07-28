@@ -4,6 +4,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from '../../auth/interfaces/jwt-payload.interface';
+import { StatutDevis } from '../../devis/quotes/quote.constants';
 import { StatutAppel } from '../../interactions/interactions.constants';
 import { InteractionRow } from '../../interactions/interactions.repository';
 import { LeadLifecycleService } from './lead-lifecycle.service';
@@ -393,6 +394,80 @@ describe('LeadLifecycleService', () => {
       expect(reader.getStatus).not.toHaveBeenCalled();
       expect(lastPlan?.leadUpdate).toBeUndefined();
       expect(types()).toEqual(['appel']);
+    });
+  });
+
+  describe('recordQuoteStatus (devis)', () => {
+    // Le chemin réel de la création de devis : le brouillon vient d'être généré
+    // depuis la colonne « Préparer le devis ».
+    it('brouillon depuis intéressé : update vers devis_a_envoyer + audit', async () => {
+      reader.getStatus.mockResolvedValue(LeadStatus.INTERESSE);
+
+      const res = await service.recordQuoteStatus({
+        leadId: LEAD_ID,
+        quoteStatus: StatutDevis.BROUILLON,
+        actor: ACTOR,
+      });
+
+      expect(res.changed).toBe(true);
+      expect(res.rescheduled).toBe(false);
+      expect(lastPlan?.leadUpdate?.newStatus).toBe(LeadStatus.DEVIS_A_ENVOYER);
+      expect(types()).toEqual(['changement_statut']);
+      expect(lastPlan?.interactions[0]).toMatchObject({
+        contenu: 'intéressé → devis_a_envoyer',
+        recontact_date: null,
+      });
+    });
+
+    it('brouillon depuis nouveau : 422, aucune écriture', async () => {
+      reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
+
+      await expect(
+        service.recordQuoteStatus({
+          leadId: LEAD_ID,
+          quoteStatus: StatutDevis.BROUILLON,
+          actor: ACTOR,
+        }),
+      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      expect(writer.apply).not.toHaveBeenCalled();
+    });
+
+    it('lead déjà devis_a_envoyer : no-op, aucune écriture', async () => {
+      reader.getStatus.mockResolvedValue(LeadStatus.DEVIS_A_ENVOYER);
+
+      const res = await service.recordQuoteStatus({
+        leadId: LEAD_ID,
+        quoteStatus: StatutDevis.BROUILLON,
+        actor: ACTOR,
+      });
+
+      expect(res.changed).toBe(false);
+      expect(writer.apply).not.toHaveBeenCalled();
+    });
+
+    // Aucune cible dérivée : on ne lit même pas le statut courant.
+    it('statut hors table : aucun changement, aucune lecture de statut', async () => {
+      const res = await service.recordQuoteStatus({
+        leadId: LEAD_ID,
+        quoteStatus: 'signé' as StatutDevis,
+        actor: ACTOR,
+      });
+
+      expect(res.changed).toBe(false);
+      expect(reader.getStatus).not.toHaveBeenCalled();
+      expect(writer.apply).not.toHaveBeenCalled();
+    });
+
+    it("choix incohérent avec le statut du devis : 400", async () => {
+      await expect(
+        service.recordQuoteStatus({
+          leadId: LEAD_ID,
+          quoteStatus: StatutDevis.BROUILLON,
+          chosenLeadStatus: LeadStatus.ACQUIS,
+          actor: ACTOR,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(writer.apply).not.toHaveBeenCalled();
     });
   });
 });

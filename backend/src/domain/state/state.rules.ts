@@ -10,6 +10,8 @@ import {
   MissingRecontactDateError,
   UnexpectedRecontactDateError,
 } from './state.errors';
+import { StatutDevis } from 'src/devis/quotes/quote.constants';
+import { leadTargetForQuoteStatus } from './derivations/quote.derivation';
 
 export function assertLeadTransition(from: LeadStatus, to: LeadStatus): void {
   if (!isLegalLeadTransition(from, to)) {
@@ -95,5 +97,17 @@ export function resolveRecontactDate(params: {
   }
 
   return date;
+}
+
+// Laisse passer le lead_statut choisi si celui-ci existe dans la matrice des transitions entre états des devis et états des leads
+export function resolveLeadTargetFromQuote(
+  status: StatutDevis,
+  chosen?: LeadStatus,
+): LeadStatus | null {
+  return resolveTargetAmong(
+    `devis "${status}"`,
+    leadTargetForQuoteStatus(status),
+    chosen,
+  );
 }
 

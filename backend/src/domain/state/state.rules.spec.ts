@@ -1,8 +1,10 @@
+import { StatutDevis } from '../../devis/quotes/quote.constants';
 import { StatutAppel } from '../../interactions/interactions.constants';
 import { LeadStatus } from './lead-status.enum';
 import {
   assertLeadTransition,
   resolveLeadTarget,
+  resolveLeadTargetFromQuote,
   resolveRecontactDate,
 } from './state.rules';
 import {
@@ -97,6 +99,34 @@ describe('resolveLeadTarget', () => {
         resolveLeadTarget(StatutAppel.NON_ATTRIBUE, LeadStatus.INTERESSE),
       ).toThrow(InvalidOutcomeChoiceError);
     });
+  });
+});
+
+describe('resolveLeadTargetFromQuote', () => {
+  // Toutes les entrées sont aujourd'hui en cardinalité 1 : la cible est imposée,
+  // le commercial n'a rien à arbitrer.
+  it('brouillon -> devis_a_envoyer', () => {
+    expect(resolveLeadTargetFromQuote(StatutDevis.BROUILLON)).toBe(
+      LeadStatus.DEVIS_A_ENVOYER,
+    );
+  });
+
+  it('envoyé -> devis_envoyé', () => {
+    expect(resolveLeadTargetFromQuote(StatutDevis.ENVOYE)).toBe(
+      LeadStatus.DEVIS_ENVOYE,
+    );
+  });
+
+  it('choix incohérent avec le statut du devis -> InvalidOutcomeChoiceError', () => {
+    expect(() =>
+      resolveLeadTargetFromQuote(StatutDevis.BROUILLON, LeadStatus.ACQUIS),
+    ).toThrow(InvalidOutcomeChoiceError);
+  });
+
+  // Filet pour un statut arrivé de la base sans entrée dans la table de
+  // dérivation : aucune cible, donc aucun changement de statut du lead.
+  it('statut hors table -> null', () => {
+    expect(resolveLeadTargetFromQuote('signé' as StatutDevis)).toBeNull();
   });
 });
 
