@@ -12,6 +12,7 @@ import {
   CommercialQuotesRepository,
   type GeneratedQuoteRecord,
 } from './commercial-quotes.repository';
+import { StatutDevis } from './quote.constants';
 import type { CreateQuoteDto } from './dto/create-quote.dto';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import { QuoteDocumentService } from '../documents/quote-document.service';
@@ -125,12 +126,14 @@ export class CommercialQuotesService {
       throw error;
     }
 
+    // Le devis est inséré en brouillon : c'est la dérivation qui décide du
+    // statut du lead correspondant, pas cette couche.
     try {
-      await this.leadLifecycle.changeLeadStatus(
-        lead.id,
-        LeadStatus.DEVIS_ENVOYE,
-        user,
-      );
+      await this.leadLifecycle.recordQuoteStatus({
+        leadId: lead.id,
+        quoteStatus: StatutDevis.BROUILLON,
+        actor: user,
+      });
     } catch (error) {
       await this.repository.cleanupGeneratedQuote(quote.id, documentPath);
       throw error;

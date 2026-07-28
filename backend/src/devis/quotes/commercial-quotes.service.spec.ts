@@ -2,6 +2,7 @@ import { ConflictException } from '@nestjs/common';
 import { LeadStatus } from 'src/domain/state/lead-status.enum';
 import type { InsertGeneratedQuote } from './commercial-quotes.repository';
 import { CommercialQuotesService } from './commercial-quotes.service';
+import { StatutDevis } from './quote.constants';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 describe('CommercialQuotesService', () => {
@@ -73,7 +74,7 @@ describe('CommercialQuotesService', () => {
         .mockResolvedValue({ id: 'project-id' }),
     };
     const leadLifecycle = {
-      changeLeadStatus: jest.fn().mockResolvedValue({ changed: true }),
+      recordQuoteStatus: jest.fn().mockResolvedValue({ changed: true }),
     };
     const service = new CommercialQuotesService(
       repository as never,
@@ -116,11 +117,13 @@ describe('CommercialQuotesService', () => {
         totalTtc: 240,
       }),
     );
-    expect(context.leadLifecycle.changeLeadStatus).toHaveBeenCalledWith(
-      'lead-id',
-      LeadStatus.DEVIS_ENVOYE,
-      user,
-    );
+    // Le devis part en brouillon : le lead doit suivre la dérivation
+    // brouillon -> devis_a_envoyer, décidée par la couche domaine.
+    expect(context.leadLifecycle.recordQuoteStatus).toHaveBeenCalledWith({
+      leadId: 'lead-id',
+      quoteStatus: StatutDevis.BROUILLON,
+      actor: user,
+    });
     expect(result).toEqual(
       expect.objectContaining({
         leadId: 'lead-id',
@@ -132,7 +135,7 @@ describe('CommercialQuotesService', () => {
 
   it('nettoie le devis et le PDF si la transition métier échoue', async () => {
     const context = setup();
-    context.leadLifecycle.changeLeadStatus.mockRejectedValue(
+    context.leadLifecycle.recordQuoteStatus.mockRejectedValue(
       new ConflictException('transition refusée'),
     );
 
