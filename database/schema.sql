@@ -53,9 +53,6 @@ CREATE TABLE IF NOT EXISTS "commercial_projects" (
     PRIMARY KEY ("commercial_id", "project_id")
 );
 
--- Modèle de devis unique par projet. Le backend utilise ces données
--- structurées pour générer un document stable et conserve un instantané
--- du modèle dans chaque devis.
 CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"project_id" UUID NOT NULL UNIQUE REFERENCES "projects"("id") ON DELETE CASCADE,
@@ -78,8 +75,6 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
-
-ALTER TABLE "quote_templates" ENABLE ROW LEVEL SECURITY;
 
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
