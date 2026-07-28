@@ -10,6 +10,7 @@ import LeadDetailsPage from "./leads/LeadDetailsPage";
 import LeadsPage from "./leads/LeadsPage";
 import ComposeMailPage from "./mail/ComposeMailPage";
 import MailSettingsPage from "./settings/MailSettingsPage";
+import QuoteTemplateSettingsPage from "./settings/QuoteTemplateSettingsPage";
 
 export const commercialRoutes = {
   path: "/commercial",
@@ -29,8 +30,9 @@ export const commercialRoutes = {
     { path: "mail/new", element: <ComposeMailPage /> },
     {
       path: "settings",
-      element: <Navigate to="/commercial/settings/mail" replace />,
+      element: <Navigate to="/commercial/settings/quotes" replace />,
     },
+    { path: "settings/quotes", element: <QuoteTemplateSettingsPage /> },
     { path: "settings/mail", element: <MailSettingsPage /> },
   ],
 };

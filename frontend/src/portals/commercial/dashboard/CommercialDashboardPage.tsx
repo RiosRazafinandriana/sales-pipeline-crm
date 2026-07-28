@@ -7,7 +7,9 @@ import {
   ChevronDown,
   ChevronUp,
   Clock3,
+  Download,
   FileText,
+  FilePlus2,
   History,
   LockKeyhole,
   Mail,
@@ -29,6 +31,12 @@ import type { CSSProperties, FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
+import {
+  downloadQuoteDocument,
+  getQuoteApiErrorMessage,
+} from "@/features/quotes/api/quote.api";
+import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
+import { QuoteCreationDialog } from "@/features/quotes/ui/QuoteCreationDialog";
 
 import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { KanbanColumn } from "./components/KanbanColumn";
@@ -62,14 +70,8 @@ const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
       newStatusLead: "intéressé",
     },
   ],
-  "quote-preparation": [
-    {
-      label: "Devis préparé",
-      targetStage: "quote-to-send",
-      nextAction: "Envoyer le devis",
-      newStatusLead: "devis_envoyé",
-    },
-  ],
+  // La sortie de cette colonne passe exclusivement par la création du PDF.
+  "quote-preparation": [],
   "quote-to-send": [
     {
       label: "Devis envoyé",
@@ -249,6 +251,13 @@ export default function CommercialDashboardPage() {
 
   const [selectedLead, setSelectedLead] = useState<CommercialLead | null>(null);
   const [ringoverLead, setRingoverLead] = useState<CommercialLead | null>(null);
+  const [quoteLead, setQuoteLead] = useState<CommercialLead | null>(null);
+  const [downloadingQuoteId, setDownloadingQuoteId] = useState<string | null>(
+    null,
+  );
+  const [quoteDownloadError, setQuoteDownloadError] = useState<string | null>(
+    null,
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [reminderDate, setReminderDate] = useState("");
@@ -454,6 +463,39 @@ export default function CommercialDashboardPage() {
     );
   };
 
+  const downloadQuote = async (lead: CommercialLead) => {
+    if (!lead.quote || downloadingQuoteId) return;
+    setDownloadingQuoteId(lead.quote.id);
+    setQuoteDownloadError(null);
+
+    try {
+      await downloadQuoteDocument(lead.quote);
+    } catch (error) {
+      setQuoteDownloadError(
+        getQuoteApiErrorMessage(
+          error,
+          "Le fichier du devis n’a pas pu être téléchargé.",
+        ),
+      );
+    } finally {
+      setDownloadingQuoteId(null);
+    }
+  };
+
+  const quoteCreated = (quote: QuoteAttachment) => {
+    if (!quoteLead) return;
+
+    updateLead(quoteLead.id, {
+      stage: "quote-to-send",
+      action: "Envoyer le devis",
+      quote,
+    });
+    setQuoteLead(null);
+    setSelectedLead(null);
+    setJustMovedLeadId(quoteLead.id);
+    refetchLeads();
+  };
+
   return (
     <section className={styles.page}>
       <div className={styles.metricsGrid}>
@@ -521,6 +563,12 @@ export default function CommercialDashboardPage() {
         </span>
       </div>
 
+      {quoteDownloadError && (
+        <div className={styles.boardMeta} role="alert">
+          {quoteDownloadError}
+        </div>
+      )}
+
       {isLeadsLoading && (
         <div className={styles.boardScroll}>
           <KanbanSkeleton />
@@ -546,6 +594,9 @@ export default function CommercialDashboardPage() {
                 leads={filteredLeads.filter((lead) => lead.stage === stage.id)}
                 onOpenLead={openLead}
                 onCallLead={setRingoverLead}
+                onCreateQuote={setQuoteLead}
+                onDownloadQuote={downloadQuote}
+                downloadingQuoteId={downloadingQuoteId}
                 justMovedLeadId={justMovedLeadId}
               />
             ))}
@@ -558,6 +609,19 @@ export default function CommercialDashboardPage() {
           contactName={ringoverLead.company}
           phone={ringoverLead.phone}
           onClose={() => setRingoverLead(null)}
+        />
+      )}
+
+      {quoteLead && projectId && (
+        <QuoteCreationDialog
+          projectId={projectId}
+          lead={{
+            id: quoteLead.id,
+            name: quoteLead.company,
+            email: quoteLead.email,
+          }}
+          onClose={() => setQuoteLead(null)}
+          onCreated={quoteCreated}
         />
       )}
 
@@ -1026,6 +1090,25 @@ export default function CommercialDashboardPage() {
                       </span>
                     </div>
                   )}
+                  {selectedLead.quote && (
+                    <div>
+                      <FileText size={16} aria-hidden="true" />
+                      <span>
+                        <strong>Devis {selectedLead.quote.number}</strong>
+                        <button
+                          type="button"
+                          className={styles.historyDownload}
+                          disabled={
+                            downloadingQuoteId === selectedLead.quote.id
+                          }
+                          onClick={() => downloadQuote(selectedLead)}
+                        >
+                          <Download size={12} />
+                          Télécharger le PDF
+                        </button>
+                      </span>
+                    </div>
+                  )}
                   {selectedLead.hasCallSummary && (
                     <div>
                       <FileText size={16} aria-hidden="true" />
@@ -1063,6 +1146,23 @@ export default function CommercialDashboardPage() {
                 </small>
               </div>
               <div className={styles.availableActions}>
+                {selectedLead.stage === "quote-preparation" &&
+                  !selectedLead.quote && (
+                    <button
+                      type="button"
+                      disabled={
+                        Boolean(selectedLead.treatment) &&
+                        selectedLead.treatment?.userId !== currentUserId
+                      }
+                      onClick={() => setQuoteLead(selectedLead)}
+                    >
+                      <span>
+                        <strong>Créer le devis</strong>
+                        <small>Générer le PDF depuis le modèle du projet</small>
+                      </span>
+                      <FilePlus2 size={16} aria-hidden="true" />
+                    </button>
+                  )}
                 {LEAD_ACTIONS[selectedLead.stage].map((action) => {
                   const actionKey = `${action.label}-${action.targetStage}`;
                   const isPendingAction = pendingActionKey === actionKey;

@@ -53,6 +53,34 @@ CREATE TABLE IF NOT EXISTS "commercial_projects" (
     PRIMARY KEY ("commercial_id", "project_id")
 );
 
+-- Modèle de devis unique par projet. Le backend utilise ces données
+-- structurées pour générer un document stable et conserve un instantané
+-- du modèle dans chaque devis.
+CREATE TABLE IF NOT EXISTS "quote_templates" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"project_id" UUID NOT NULL UNIQUE REFERENCES "projects"("id") ON DELETE CASCADE,
+	"name" TEXT NOT NULL,
+	"issuer_name" TEXT NOT NULL,
+	"issuer_address" TEXT NOT NULL,
+	"issuer_email" TEXT NOT NULL,
+	"issuer_phone" TEXT NOT NULL,
+	"issuer_registration" TEXT,
+	"default_subject" TEXT NOT NULL,
+	"default_introduction" TEXT,
+	"default_terms" TEXT,
+	"footer_text" TEXT,
+	"currency" TEXT NOT NULL DEFAULT 'EUR',
+	"default_tax_rate" NUMERIC NOT NULL DEFAULT 20 CHECK ("default_tax_rate" BETWEEN 0 AND 100),
+	"validity_days" INTEGER NOT NULL DEFAULT 30 CHECK ("validity_days" BETWEEN 1 AND 365),
+	"accent_color" TEXT NOT NULL DEFAULT '#1F7A5C',
+	"default_line_items" JSONB NOT NULL DEFAULT '[]'::jsonb,
+	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+ALTER TABLE "quote_templates" ENABLE ROW LEVEL SECURITY;
+
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -89,16 +117,24 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
 	"devis_number" TEXT UNIQUE,
+	"subject" TEXT,
 	"amount_ttc" NUMERIC,
 	"amount_ht" NUMERIC,
+	"tax_rate" NUMERIC,
+	"tax_amount" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
-	"devis_status" TEXT DEFAULT 'envoyé', -- valeurs : envoyé, signé, refusé, payé, a_relancer
+	"devis_status" TEXT DEFAULT 'envoyé', -- valeurs : brouillon, envoyé, signé, refusé, payé, a_relancer
 	"sent_at" TIMESTAMPTZ,
+	"valid_until" TIMESTAMPTZ,
 	"reponse" TEXT,
 	"reponse_date" TIMESTAMPTZ,
 	"signed_at" TIMESTAMPTZ,
 	"stripe_payment_link" TEXT,
 	"pdf_url" TEXT,
+	"document_path" TEXT,
+	"line_items" JSONB,
+	"template_snapshot" JSONB,
+	"created_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -184,7 +220,11 @@ ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
 -- INDEX
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
+CREATE INDEX IF NOT EXISTS "idx_quote_templates_project" ON "quote_templates"("project_id");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
+	ON "devis"("qualified_lead_id")
+	WHERE "devis_status" = 'brouillon' AND "document_path" IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_reponses_devis_id ON reponses (devis_id);
 CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_reponses_devis_received ON reponses (devis_id, received_at DESC);
@@ -272,6 +312,18 @@ CREATE POLICY "Service role full access" ON public.mail_accounts
     FOR ALL
     USING (true)
     WITH CHECK (true);
+
+-- Bucket privé : les PDF passent exclusivement par l'endpoint authentifié du
+-- backend. Aucune URL publique Supabase n'est exposée dans les cartes.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'quote-documents',
+    'quote-documents',
+    false,
+    10485760,
+    ARRAY['application/pdf']
+)
+ON CONFLICT (id) DO NOTHING;
 
 -- Invariant d'architecture : « aucune mutation de statut hors backend ».
 -- Make/automation n'écrit qu'à l'INSERTION (états initiaux via les DEFAULT) ;

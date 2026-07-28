@@ -25,6 +25,17 @@ export interface ApiKanbanLead {
   est_priorite?: boolean;
   is_email_bienvenue_sent?: boolean;
   custom_fields_value?: Record<string, string | number>;
+  devis?: ApiKanbanQuote[] | ApiKanbanQuote | null;
+}
+
+interface ApiKanbanQuote {
+  id: string;
+  devis_number: string;
+  devis_status: string;
+  amount_ttc?: number | string | null;
+  devise?: string | null;
+  pdf_url?: string | null;
+  created_at: string;
 }
 
 /** Enveloppe réelle : { success, data: { leads: [...] } } */
@@ -94,6 +105,18 @@ export function mapApiLeadToCommercialLead(
   const stage = forcedStage ?? resolveStage(raw.lead_status) ?? "to-contact";
   const priority: LeadPriority =
     QUALIFICATION_TO_PRIORITY[raw.qualification_lead ?? ""] ?? "Basse";
+  const quoteRows = raw.devis
+    ? Array.isArray(raw.devis)
+      ? raw.devis
+      : [raw.devis]
+    : [];
+  const latestQuote = quoteRows
+    .filter((quote) => Boolean(quote.pdf_url))
+    .sort(
+      (left, right) =>
+        new Date(right.created_at).getTime() -
+        new Date(left.created_at).getTime(),
+    )[0];
 
   return {
     id: raw.id,
@@ -122,6 +145,21 @@ export function mapApiLeadToCommercialLead(
     overdue: undefined,
     dueToday: undefined,
     noRecentActivity: undefined,
+    quote: latestQuote
+      ? {
+          id: latestQuote.id,
+          number: latestQuote.devis_number,
+          status: latestQuote.devis_status,
+          amountTtc:
+            latestQuote.amount_ttc == null
+              ? undefined
+              : Number(latestQuote.amount_ttc),
+          currency: latestQuote.devise ?? "EUR",
+          documentUrl: latestQuote.pdf_url ?? "",
+          fileName: `devis-${latestQuote.devis_number}.pdf`,
+          createdAt: latestQuote.created_at,
+        }
+      : undefined,
   };
 }
 

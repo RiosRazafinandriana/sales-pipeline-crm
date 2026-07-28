@@ -1,0 +1,54 @@
+export type QuoteLineItem = {
+  description: string;
+  quantity: number;
+  unitPriceHt: number;
+};
+
+export type QuoteTemplate = {
+  id: string;
+  projectId: string;
+  name: string;
+  issuerName: string;
+  issuerAddress: string;
+  issuerEmail: string;
+  issuerPhone: string;
+  issuerRegistration: string;
+  defaultSubject: string;
+  defaultIntroduction: string;
+  defaultTerms: string;
+  footerText: string;
+  currency: string;
+  defaultTaxRate: number;
+  validityDays: number;
+  accentColor: string;
+  defaultLineItems: QuoteLineItem[];
+  updatedAt: string;
+};
+
+export type SaveQuoteTemplateInput = Omit<
+  QuoteTemplate,
+  "id" | "projectId" | "updatedAt"
+>;
+
+export type CreateQuoteInput = {
+  subject: string;
+  introduction?: string;
+  terms?: string;
+  taxRate: number;
+  validityDays: number;
+  lineItems: QuoteLineItem[];
+};
+
+export type QuoteAttachment = {
+  id: string;
+  number: string;
+  status: string;
+  amountHt?: number;
+  taxRate?: number;
+  amountTtc?: number;
+  currency: string;
+  validUntil?: string;
+  documentUrl: string;
+  fileName: string;
+  createdAt: string;
+};

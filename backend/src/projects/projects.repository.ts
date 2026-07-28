@@ -49,4 +49,47 @@ export class ProjectsRepository {
       return project ? [project] : [];
     });
   }
+
+  async findAccessibleById(
+    userId: string,
+    projectId: string,
+  ): Promise<ProjectRecord | null> {
+    const [ownedProject, assignment] = await Promise.all([
+      this.supabase
+        .from('projects')
+        .select('id, account_id, project_name, project_slug, status')
+        .eq('id', projectId)
+        .eq('account_id', userId)
+        .eq('status', 'active')
+        .maybeSingle(),
+      this.supabase
+        .from('commercial_projects')
+        .select(
+          'projects!inner(id, account_id, project_name, project_slug, status)',
+        )
+        .eq('commercial_id', userId)
+        .eq('project_id', projectId)
+        .eq('projects.status', 'active')
+        .maybeSingle(),
+    ]);
+
+    if (ownedProject.error) {
+      throw new Error(
+        `[ProjectsRepository] findAccessibleById(owner): ${ownedProject.error.message}`,
+      );
+    }
+    if (assignment.error) {
+      throw new Error(
+        `[ProjectsRepository] findAccessibleById(commercial): ${assignment.error.message}`,
+      );
+    }
+
+    if (ownedProject.data) {
+      return ownedProject.data;
+    }
+
+    const relation = assignment.data?.projects;
+    const project = Array.isArray(relation) ? relation[0] : relation;
+    return project ?? null;
+  }
 }

@@ -1,3 +1,5 @@
+import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
+
 export type LeadPriority = "Basse" | "Moyenne" | "Haute";
 
 export type LeadStage =
@@ -51,6 +53,7 @@ export interface CommercialLead {
   overdue?: boolean;
   dueToday?: boolean;
   noRecentActivity?: boolean;
+  quote?: QuoteAttachment;
 }
 
 export interface KanbanStage {
