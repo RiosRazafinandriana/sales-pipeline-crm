@@ -44,7 +44,12 @@ export class KanbanController {
     @Body() body: UpdateLeadsStatusDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    await this.leadLifecycle.changeLeadStatus(id, body.newStatus, user);
+    await this.leadLifecycle.changeLeadStatus(
+      id,
+      body.newStatus,
+      user,
+      body.recontactDate,
+    );
     return { success: true, message: 'Statut mis à jour avec succès' };
   }
 

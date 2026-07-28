@@ -1,11 +1,24 @@
 import { StatutAppel } from '../../interactions/interactions.constants';
 import { LeadStatus } from './lead-status.enum';
-import { assertLeadTransition, resolveLeadTarget } from './state.rules';
+import {
+  assertLeadTransition,
+  resolveLeadTarget,
+  resolveRecontactDate,
+} from './state.rules';
 import {
   IllegalTransitionError,
   InvalidOutcomeChoiceError,
+  InvalidRecontactDateError,
   MissingOutcomeChoiceError,
+  MissingRecontactDateError,
+  UnexpectedRecontactDateError,
 } from './state.errors';
+
+// Horloge figée : la règle « date à venir » reçoit `now` en paramètre, donc
+// aucun mock d'horloge n'est nécessaire.
+const NOW = new Date('2026-07-27T10:00:00Z');
+const FUTUR = '2026-07-30T09:00:00Z';
+const PASSE = '2026-07-20T09:00:00Z';
 
 describe('assertLeadTransition', () => {
   it('ne lève pas pour une transition légale', () => {
@@ -22,7 +35,7 @@ describe('assertLeadTransition', () => {
 });
 
 describe('resolveLeadTarget', () => {
-  describe('a_repondu (deux cibles, choix requis)', () => {
+  describe('a_repondu (trois cibles, choix requis)', () => {
     it('sans choix -> MissingOutcomeChoiceError', () => {
       expect(() => resolveLeadTarget(StatutAppel.A_REPONDU)).toThrow(
         MissingOutcomeChoiceError,
@@ -41,46 +54,167 @@ describe('resolveLeadTarget', () => {
       );
     });
 
+    // Le lead a décroché et demandé un rappel : c'est ici que passe la demande
+    // explicite, l'interaction `rappel` portant la date en aval.
+    it('choix a_recontacter -> a_recontacter', () => {
+      expect(
+        resolveLeadTarget(StatutAppel.A_REPONDU, LeadStatus.A_RECONTACTER),
+      ).toBe(LeadStatus.A_RECONTACTER);
+    });
+
     it('choix hors des cibles autorisées -> InvalidOutcomeChoiceError', () => {
       expect(() =>
-        resolveLeadTarget(StatutAppel.A_REPONDU, LeadStatus.A_RECONTACTER),
+        resolveLeadTarget(StatutAppel.A_REPONDU, LeadStatus.DEVIS_ENVOYE),
       ).toThrow(InvalidOutcomeChoiceError);
     });
   });
 
-  describe('a_recontacter (cible unique, déterministe)', () => {
+  describe('nrp (cible unique, déterministe)', () => {
     it('sans choix -> a_recontacter', () => {
-      expect(resolveLeadTarget(StatutAppel.A_RECONTACTER)).toBe(
+      expect(resolveLeadTarget(StatutAppel.NRP)).toBe(LeadStatus.A_RECONTACTER);
+    });
+
+    it('choix cohérent -> a_recontacter', () => {
+      expect(resolveLeadTarget(StatutAppel.NRP, LeadStatus.A_RECONTACTER)).toBe(
         LeadStatus.A_RECONTACTER,
       );
     });
 
-    it('choix cohérent -> a_recontacter', () => {
-      expect(
-        resolveLeadTarget(StatutAppel.A_RECONTACTER, LeadStatus.A_RECONTACTER),
-      ).toBe(LeadStatus.A_RECONTACTER);
-    });
-
     it('choix incohérent -> InvalidOutcomeChoiceError', () => {
       expect(() =>
-        resolveLeadTarget(StatutAppel.A_RECONTACTER, LeadStatus.INTERESSE),
+        resolveLeadTarget(StatutAppel.NRP, LeadStatus.INTERESSE),
       ).toThrow(InvalidOutcomeChoiceError);
     });
   });
 
   describe('issues sans changement de statut', () => {
-    it('nrp -> null', () => {
-      expect(resolveLeadTarget(StatutAppel.NRP)).toBeNull();
-    });
-
     it('non_attribué -> null', () => {
       expect(resolveLeadTarget(StatutAppel.NON_ATTRIBUE)).toBeNull();
     });
 
-    it('nrp avec un choix -> InvalidOutcomeChoiceError', () => {
+    it('non_attribué avec un choix -> InvalidOutcomeChoiceError', () => {
       expect(() =>
-        resolveLeadTarget(StatutAppel.NRP, LeadStatus.INTERESSE),
+        resolveLeadTarget(StatutAppel.NON_ATTRIBUE, LeadStatus.INTERESSE),
       ).toThrow(InvalidOutcomeChoiceError);
+    });
+  });
+});
+
+describe('resolveRecontactDate', () => {
+  // Voie MANUELLE (kanban) : `outcome` absent. Le geste est explicite, il doit
+  // fixer le moment du rappel.
+  describe('passage manuel en a_recontacter', () => {
+    it('avec une date future -> la date', () => {
+      expect(
+        resolveRecontactDate({
+          target: LeadStatus.A_RECONTACTER,
+          date: FUTUR,
+          now: NOW,
+        }),
+      ).toBe(FUTUR);
+    });
+
+    it('sans date -> MissingRecontactDateError', () => {
+      expect(() =>
+        resolveRecontactDate({ target: LeadStatus.A_RECONTACTER, now: NOW }),
+      ).toThrow(MissingRecontactDateError);
+    });
+
+    it('date passée -> InvalidRecontactDateError', () => {
+      expect(() =>
+        resolveRecontactDate({
+          target: LeadStatus.A_RECONTACTER,
+          date: PASSE,
+          now: NOW,
+        }),
+      ).toThrow(InvalidRecontactDateError);
+    });
+
+    it('date inexploitable -> InvalidRecontactDateError', () => {
+      expect(() =>
+        resolveRecontactDate({
+          target: LeadStatus.A_RECONTACTER,
+          date: 'pas-une-date',
+          now: NOW,
+        }),
+      ).toThrow(InvalidRecontactDateError);
+    });
+  });
+
+  // Voie EXPLICITE par l'appel : le lead a décroché et demandé un rappel.
+  describe('a_repondu + cible a_recontacter', () => {
+    it('avec une date future -> la date', () => {
+      expect(
+        resolveRecontactDate({
+          target: LeadStatus.A_RECONTACTER,
+          outcome: StatutAppel.A_REPONDU,
+          date: FUTUR,
+          now: NOW,
+        }),
+      ).toBe(FUTUR);
+    });
+
+    it('sans date -> MissingRecontactDateError', () => {
+      expect(() =>
+        resolveRecontactDate({
+          target: LeadStatus.A_RECONTACTER,
+          outcome: StatutAppel.A_REPONDU,
+          now: NOW,
+        }),
+      ).toThrow(MissingRecontactDateError);
+    });
+  });
+
+  // Voie AUTOMATIQUE : personne n'a donné de moment, donc pas de rappel.
+  describe('nrp (bascule automatique)', () => {
+    it('sans date -> null', () => {
+      expect(
+        resolveRecontactDate({
+          target: LeadStatus.A_RECONTACTER,
+          outcome: StatutAppel.NRP,
+          now: NOW,
+        }),
+      ).toBeNull();
+    });
+
+    it('avec une date -> UnexpectedRecontactDateError', () => {
+      expect(() =>
+        resolveRecontactDate({
+          target: LeadStatus.A_RECONTACTER,
+          outcome: StatutAppel.NRP,
+          date: FUTUR,
+          now: NOW,
+        }),
+      ).toThrow(UnexpectedRecontactDateError);
+    });
+  });
+
+  describe('cibles qui n’attendent aucune échéance', () => {
+    it('cible intéressé sans date -> null', () => {
+      expect(
+        resolveRecontactDate({ target: LeadStatus.INTERESSE, now: NOW }),
+      ).toBeNull();
+    });
+
+    it('cible intéressé avec une date -> UnexpectedRecontactDateError', () => {
+      expect(() =>
+        resolveRecontactDate({
+          target: LeadStatus.INTERESSE,
+          date: FUTUR,
+          now: NOW,
+        }),
+      ).toThrow(UnexpectedRecontactDateError);
+    });
+
+    it('cible nulle (non_attribué) avec une date -> UnexpectedRecontactDateError', () => {
+      expect(() =>
+        resolveRecontactDate({
+          target: null,
+          outcome: StatutAppel.NON_ATTRIBUE,
+          date: FUTUR,
+          now: NOW,
+        }),
+      ).toThrow(UnexpectedRecontactDateError);
     });
   });
 });

@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, contacté, intéressé, a_recontacter, devis_envoyé, en_attente_reponse, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, a_recontacter, devis_envoyé, en_attente_reponse, acquis, perdu
 	"scoring" INTEGER,
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
 	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
-	"type" TEXT NOT NULL, -- ex: commentaire, appel, message, changement_statut
+	"type" TEXT NOT NULL, -- ex: commentaire, appel, rappel, message, changement_statut
 	"canal" TEXT, -- ex: gmail, whatsapp, sms
 	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
 	"contenu" TEXT,
@@ -249,20 +249,6 @@ CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 -- FONCTIONS
 -- =============================================================================
 
--- Exécuteur transactionnel des mutations de statut du lead (appelé en `.rpc()`
--- par le backend, cf. RpcStateWriter). PORTE AUCUNE RÈGLE MÉTIER : les règles de
--- transition et de dérivation vivent dans le backend (couche domain/state) ; ici
--- on applique seulement, de façon atomique, un plan déjà décidé :
---   1. une mise à jour optionnelle de `lead_status` ;
---   2. l'insertion des interactions associées (l'appel causal et/ou la trace
---      d'audit `changement_statut`).
--- Une fonction plpgsql s'exécute dans une transaction implicite : toute erreur
--- (FK, lead introuvable...) annule l'ensemble -> le statut et son audit ne
--- peuvent jamais diverger.
---
---   p_lead_update  : NULL, ou { "leadId": <uuid>, "newStatus": <text> }
---   p_interactions : tableau JSON de lignes `interactions` (clés = colonnes)
--- Retour : { "lead": <ligne mise à jour | null>, "interactions": [<lignes>] }
 CREATE OR REPLACE FUNCTION apply_lead_state_change(
     p_lead_update jsonb,
     p_interactions jsonb
@@ -277,7 +263,6 @@ DECLARE
     v_row jsonb;
     v_inserted interactions%ROWTYPE;
 BEGIN
-    -- 1. Mise à jour optionnelle du statut du lead.
     IF p_lead_update IS NOT NULL AND p_lead_update <> 'null'::jsonb THEN
         UPDATE qualified_leads
             SET lead_status = p_lead_update->>'newStatus'
@@ -285,7 +270,6 @@ BEGIN
             RETURNING * INTO v_lead;
 
         IF NOT FOUND THEN
-            -- P0002 = no_data_found : mappé en 404 par le backend.
             RAISE EXCEPTION 'Lead % introuvable', p_lead_update->>'leadId'
                 USING ERRCODE = 'P0002';
         END IF;
@@ -293,13 +277,12 @@ BEGIN
         v_lead_json := to_jsonb(v_lead);
     END IF;
 
-    -- 2. Insertion des interactions (ordre du tableau préservé).
     FOR v_row IN
         SELECT value FROM jsonb_array_elements(COALESCE(p_interactions, '[]'::jsonb))
     LOOP
         INSERT INTO interactions (
             qualified_lead_id, commercial_id, type, auteur_type,
-            canal, contenu, duree_appel, statut_communication
+            canal, contenu, duree_appel, statut_communication, recontact_date
         )
         VALUES (
             (v_row->>'qualified_lead_id')::uuid,
@@ -309,7 +292,8 @@ BEGIN
             v_row->>'canal',
             v_row->>'contenu',
             (v_row->>'duree_appel')::int,
-            v_row->>'statut_communication'
+            v_row->>'statut_communication',
+            (v_row->>'recontact_date')::timestamptz
         )
         RETURNING * INTO v_inserted;
 

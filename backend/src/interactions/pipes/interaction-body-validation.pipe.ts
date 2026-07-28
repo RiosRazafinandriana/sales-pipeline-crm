@@ -8,15 +8,10 @@ import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
 import { InteractionType } from '../interactions.constants';
 import {
-  BaseInteractionDto,
   CreateInteractionDto,
   INTERACTION_DTO_BY_TYPE,
 } from '../dto';
 
-// Validation polymorphe du corps de requête : NestJS ne résout pas une union
-// discriminée au niveau racine du body, on sélectionne donc le DTO concret
-// à partir de `type`, puis on valide en rejetant les champs non pertinents
-// (whitelist + forbidNonWhitelisted).
 @Injectable()
 export class InteractionBodyValidationPipe implements PipeTransform {
   async transform(
@@ -36,8 +31,8 @@ export class InteractionBodyValidationPipe implements PipeTransform {
 
     if (!dtoClass) {
       throw new BadRequestException(
-        `Type d'interaction invalide. Valeurs autorisées : ${Object.values(
-          InteractionType,
+        `Type d'interaction invalide. Valeurs autorisées : ${Object.keys(
+          INTERACTION_DTO_BY_TYPE,
         ).join(', ')}.`,
       );
     }

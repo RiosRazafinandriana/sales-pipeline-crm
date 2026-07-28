@@ -1,10 +1,9 @@
 import { Inject, Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../../config/supabase.providers';
+import { InteractionType } from '../../interactions/interactions.constants';
 import { LeadStatus } from './lead-status.enum';
 
-// Lecture de l'état courant du lead pour la couche de synchronisation.
-// (Les écritures passent par le StateWriter, pas par ce repository.)
 @Injectable()
 export class LeadStateRepository {
   private readonly logger = new Logger(LeadStateRepository.name);
@@ -13,7 +12,6 @@ export class LeadStateRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
 
-  // Statut courant du lead, ou null si le lead n'existe pas.
   async getStatus(leadId: string): Promise<LeadStatus | null> {
     const { data, error } = await this.supabase
       .from('qualified_leads')
@@ -35,5 +33,25 @@ export class LeadStateRepository {
       return null;
     }
     return data.lead_status as LeadStatus;
+  }
+
+  async hasAppel(leadId: string): Promise<boolean> {
+    const { count, error } = await this.supabase
+      .from('interactions')
+      .select('id', { count: 'exact', head: true })
+      .eq('qualified_lead_id', leadId)
+      .eq('type', InteractionType.APPEL);
+
+    if (error) {
+      this.logger.error(
+        `hasAppel (code ${error.code}): ${error.message}`,
+        error.details,
+      );
+      throw new InternalServerErrorException(
+        "Erreur lors de la lecture de l'historique d'appels du lead.",
+      );
+    }
+
+    return (count ?? 0) > 0;
   }
 }
