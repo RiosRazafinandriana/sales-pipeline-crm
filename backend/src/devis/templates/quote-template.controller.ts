@@ -7,10 +7,10 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
-import { Roles } from '../auth/roles.decorator';
-import { RolesGuard } from '../auth/roles.guard';
+import { CurrentUser } from 'src/auth/current-user.decorator';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
+import { Roles } from 'src/auth/roles.decorator';
+import { RolesGuard } from 'src/auth/roles.guard';
 import { UpdateQuoteTemplateDto } from './dto/quote-template.dto';
 import { QuoteTemplateService } from './quote-template.service';
 
@@ -20,6 +20,7 @@ import { QuoteTemplateService } from './quote-template.service';
 export class QuoteTemplateController {
   constructor(private readonly service: QuoteTemplateService) {}
 
+  // récupère le template d'un devis par projet
   @Get(':projectId')
   async findForProject(
     @Param('projectId', ParseUUIDPipe) projectId: string,
@@ -29,6 +30,7 @@ export class QuoteTemplateController {
     return { success: true, data };
   }
 
+  // modifier le template du devis d'un projet
   @Put(':projectId')
   async saveForProject(
     @Param('projectId', ParseUUIDPipe) projectId: string,

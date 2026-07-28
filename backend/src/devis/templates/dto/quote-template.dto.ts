@@ -15,32 +15,32 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { QuoteLineItemDto } from './quote-line-item.dto';
+import { QuoteLineItemDto } from '../../shared/dto/quote-line-item.dto';
 
 export class UpdateQuoteTemplateDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(120)
-  name: string;
+  name!: string;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(160)
-  issuerName: string;
+  issuerName!: string;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(500)
-  issuerAddress: string;
+  issuerAddress!: string;
 
   @IsEmail()
   @MaxLength(200)
-  issuerEmail: string;
+  issuerEmail!: string;
 
   @IsString()
   @IsNotEmpty()
   @MaxLength(60)
-  issuerPhone: string;
+  issuerPhone!: string;
 
   @IsOptional()
   @IsString()
@@ -50,7 +50,7 @@ export class UpdateQuoteTemplateDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(180)
-  defaultSubject: string;
+  defaultSubject!: string;
 
   @IsOptional()
   @IsString()
@@ -69,28 +69,28 @@ export class UpdateQuoteTemplateDto {
 
   @IsString()
   @Matches(/^[A-Z]{3}$/)
-  currency: string;
+  currency!: string;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
-  defaultTaxRate: number;
+  defaultTaxRate!: number;
 
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(365)
-  validityDays: number;
+  validityDays!: number;
 
   @IsString()
   @Matches(/^#[0-9A-Fa-f]{6}$/)
-  accentColor: string;
+  accentColor!: string;
 
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(20)
   @ValidateNested({ each: true })
   @Type(() => QuoteLineItemDto)
-  defaultLineItems: QuoteLineItemDto[];
+  defaultLineItems!: QuoteLineItemDto[];
 }

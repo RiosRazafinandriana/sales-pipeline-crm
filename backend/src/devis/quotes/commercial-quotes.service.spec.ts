@@ -1,8 +1,8 @@
 import { ConflictException } from '@nestjs/common';
-import { LeadStatus } from '../domain/state/lead-status.enum';
+import { LeadStatus } from 'src/domain/state/lead-status.enum';
 import type { InsertGeneratedQuote } from './commercial-quotes.repository';
 import { CommercialQuotesService } from './commercial-quotes.service';
-import type { QuoteTemplateView } from './quote-template.service';
+import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 describe('CommercialQuotesService', () => {
   const user = { id: 'user-id', email: 'commercial@example.com' };

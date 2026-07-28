@@ -1,6 +1,6 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../config/supabase.providers';
+import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
 
 @Injectable()
 export class DevisRepository {

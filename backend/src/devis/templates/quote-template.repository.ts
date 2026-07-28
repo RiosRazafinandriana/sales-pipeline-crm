@@ -5,8 +5,8 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../config/supabase.providers';
-import type { QuoteLineItemDto } from './dto/quote-line-item.dto';
+import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
+import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { UpdateQuoteTemplateDto } from './dto/quote-template.dto';
 
 export interface QuoteTemplateRecord {

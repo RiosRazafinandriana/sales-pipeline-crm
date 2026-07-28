@@ -9,10 +9,10 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
-import { CurrentUser } from '../auth/current-user.decorator';
-import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
-import { Roles } from '../auth/roles.decorator';
-import { RolesGuard } from '../auth/roles.guard';
+import { CurrentUser } from 'src/auth/current-user.decorator';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
+import { Roles } from 'src/auth/roles.decorator';
+import { RolesGuard } from 'src/auth/roles.guard';
 import { CommercialQuotesService } from './commercial-quotes.service';
 import { CreateQuoteDto } from './dto/create-quote.dto';
 
@@ -22,6 +22,7 @@ import { CreateQuoteDto } from './dto/create-quote.dto';
 export class CommercialQuotesController {
   constructor(private readonly service: CommercialQuotesService) {}
 
+  // création d'un devis pour un lead
   @Post('leads/:leadId')
   async createForLead(
     @Param('leadId', ParseUUIDPipe) leadId: string,
@@ -32,6 +33,7 @@ export class CommercialQuotesController {
     return { success: true, data };
   }
 
+  // télécharger le devis d'un lead
   @Get(':quoteId/document')
   async download(
     @Param('quoteId', ParseUUIDPipe) quoteId: string,
