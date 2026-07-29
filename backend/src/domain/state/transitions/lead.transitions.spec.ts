@@ -20,11 +20,29 @@ describe('LEAD_TRANSITIONS / isLegalLeadTransition', () => {
     );
   });
 
-  // Les statuts pilotés par le devis restent fermés (hors périmètre appel).
-  it('rejette toute transition depuis un statut non encore ouvert', () => {
+  // Le flux devis ne redescend pas vers la prospection téléphonique.
+  it('rejette le retour de devis_envoyé vers intéressé', () => {
     expect(
       isLegalLeadTransition(LeadStatus.DEVIS_ENVOYE, LeadStatus.INTERESSE),
     ).toBe(false);
+  });
+
+  // Seule sortie ouverte de devis_envoyé : la relance.
+  it('autorise devis_envoyé -> a_relancer', () => {
+    expect(
+      isLegalLeadTransition(LeadStatus.DEVIS_ENVOYE, LeadStatus.A_RELANCER),
+    ).toBe(true);
+  });
+
+  // `a_repondu` est déclaré mais volontairement non câblé : aucune entrée,
+  // aucune sortie. Ce test tombera le jour où on décidera de l'ouvrir.
+  it('laisse a_repondu flottant (ni entrée ni sortie)', () => {
+    expect(LEAD_TRANSITIONS[LeadStatus.A_REPONDU]).toEqual([]);
+
+    const entrants = Object.values(LeadStatus).filter((from) =>
+      isLegalLeadTransition(from, LeadStatus.A_REPONDU),
+    );
+    expect(entrants).toEqual([]);
   });
 
   // Sorties de la boucle de rappel : un lead rappelé qui décroche se qualifie.

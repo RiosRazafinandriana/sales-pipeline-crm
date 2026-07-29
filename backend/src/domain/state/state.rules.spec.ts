@@ -117,6 +117,19 @@ describe('resolveLeadTargetFromQuote', () => {
     );
   });
 
+  it('a_relancer -> a_relancer', () => {
+    expect(resolveLeadTargetFromQuote(StatutDevis.A_RELANCER)).toBe(
+      LeadStatus.A_RELANCER,
+    );
+  });
+
+  // Statuts terminaux du devis pas encore câblés : le lead ne bouge pas tant
+  // que les cibles acquis/perdu ne sont pas ouvertes dans les transitions.
+  it('signé et refusé ne dérivent encore vers rien', () => {
+    expect(resolveLeadTargetFromQuote(StatutDevis.SIGNE)).toBeNull();
+    expect(resolveLeadTargetFromQuote(StatutDevis.REFUSE)).toBeNull();
+  });
+
   it('choix incohérent avec le statut du devis -> InvalidOutcomeChoiceError', () => {
     expect(() =>
       resolveLeadTargetFromQuote(StatutDevis.BROUILLON, LeadStatus.ACQUIS),

@@ -10,6 +10,7 @@ import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
 import { LeadStatus } from 'src/domain/state/lead-status.enum';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
+import { StatutDevis } from './quote.constants';
 
 const QUOTE_DOCUMENTS_BUCKET = 'quote-documents';
 
@@ -30,7 +31,7 @@ export interface GeneratedQuoteRecord {
   amount_ttc: number | string;
   tax_rate: number | string;
   devise: string;
-  devis_status: string;
+  devis_status: StatutDevis;
   valid_until: string;
   pdf_url: string;
   document_path: string;
@@ -97,7 +98,7 @@ export class CommercialQuotesRepository {
         'id, qualified_lead_id, devis_number, amount_ht, amount_ttc, tax_rate, devise, devis_status, valid_until, pdf_url, document_path, created_at',
       )
       .eq('qualified_lead_id', leadId)
-      .eq('devis_status', 'brouillon')
+      .eq('devis_status', StatutDevis.BROUILLON)
       .not('document_path', 'is', null)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -148,7 +149,7 @@ export class CommercialQuotesRepository {
         amount_ttc: input.totalTtc,
         tax_rate: input.taxRate,
         devise: input.currency,
-        devis_status: 'brouillon',
+        devis_status: StatutDevis.BROUILLON,
         valid_until: input.validUntil,
         line_items: input.lineItems,
         template_snapshot: input.template,

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DevisRepository } from './devis.repository';
+import { StatutDevis } from '../quotes/quote.constants';
 
 @Injectable()
 export class DevisService {
@@ -17,7 +18,7 @@ export class DevisService {
     const parQualification = { chaud: 0, tiede: 0, froid: 0, aRelancer: 0 };
 
     for (const row of rows) {
-      if (row.devis_status === 'a_relancer') {
+      if (row.devis_status === StatutDevis.A_RELANCER) {
         parQualification.aRelancer += 1;
         continue;
       }

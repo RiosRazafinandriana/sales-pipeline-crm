@@ -1,6 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
+import { StatutDevis } from '../quotes/quote.constants';
 
 @Injectable()
 export class DevisRepository {
@@ -12,7 +13,9 @@ export class DevisRepository {
   // `devis` n'a pas de project_id : on filtre via la jointure qualified_leads.
   async getPipelineRawForProject(
     projectId: string,
-  ): Promise<{ qualification_lead: string | null; devis_status: string | null }[]> {
+  ): Promise<
+    { qualification_lead: string | null; devis_status: StatutDevis | null }[]
+  > {
     const { data, error } = await this.supabase
       .from('devis')
       .select(
@@ -25,7 +28,7 @@ export class DevisRepository {
         `,
       )
       .eq('qualified_leads.project_id', projectId)
-      .neq('devis_status', 'refusé');
+      .neq('devis_status', StatutDevis.REFUSE);
 
     if (error) {
       throw new Error(`[Repo] Erreur pipeline devis : ${error.message}`);
