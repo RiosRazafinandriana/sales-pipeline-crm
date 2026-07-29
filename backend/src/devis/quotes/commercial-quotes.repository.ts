@@ -6,10 +6,10 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
-import { SUPABASE_CLIENT } from '../config/supabase.providers';
-import { LeadStatus } from '../domain/state/lead-status.enum';
-import type { QuoteLineItemDto } from './dto/quote-line-item.dto';
-import type { QuoteTemplateView } from './quote-template.service';
+import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
+import { LeadStatus } from 'src/domain/state/lead-status.enum';
+import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
+import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 const QUOTE_DOCUMENTS_BUCKET = 'quote-documents';
 

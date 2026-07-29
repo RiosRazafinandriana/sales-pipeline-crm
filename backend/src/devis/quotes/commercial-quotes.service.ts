@@ -4,18 +4,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
-import { LeadStatus } from '../domain/state/lead-status.enum';
-import { LeadLifecycleService } from '../domain/state/lead-lifecycle.service';
-import { ProjectsService } from '../projects/projects.service';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
+import { LeadStatus } from 'src/domain/state/lead-status.enum';
+import { LeadLifecycleService } from 'src/domain/state/lead-lifecycle.service';
+import { ProjectsService } from 'src/projects/projects.service';
 import {
   CommercialQuotesRepository,
   type GeneratedQuoteRecord,
 } from './commercial-quotes.repository';
+import { StatutDevis } from './quote.constants';
 import type { CreateQuoteDto } from './dto/create-quote.dto';
-import type { QuoteLineItemDto } from './dto/quote-line-item.dto';
-import { QuoteDocumentService } from './quote-document.service';
-import { QuoteTemplateService } from './quote-template.service';
+import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
+import { QuoteDocumentService } from '../documents/quote-document.service';
+import { QuoteTemplateService } from '../templates/quote-template.service';
 
 @Injectable()
 export class CommercialQuotesService {
@@ -125,12 +126,14 @@ export class CommercialQuotesService {
       throw error;
     }
 
+    // Le devis est inséré en brouillon : c'est la dérivation qui décide du
+    // statut du lead correspondant, pas cette couche.
     try {
-      await this.leadLifecycle.changeLeadStatus(
-        lead.id,
-        LeadStatus.DEVIS_ENVOYE,
-        user,
-      );
+      await this.leadLifecycle.recordQuoteStatus({
+        leadId: lead.id,
+        quoteStatus: StatutDevis.BROUILLON,
+        actor: user,
+      });
     } catch (error) {
       await this.repository.cleanupGeneratedQuote(quote.id, documentPath);
       throw error;

@@ -12,17 +12,17 @@ export class QuoteLineItemDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(240)
-  description: string;
+  description!: string;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0.01)
   @Max(999999)
-  quantity: number;
+  quantity!: number;
 
   @Type(() => Number)
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(999999999)
-  unitPriceHt: number;
+  unitPriceHt!: number;
 }

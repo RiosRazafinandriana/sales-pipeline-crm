@@ -1,6 +1,6 @@
 import { PDFDocument } from 'pdf-lib';
 import { QuoteDocumentService } from './quote-document.service';
-import type { QuoteTemplateView } from './quote-template.service';
+import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 describe('QuoteDocumentService', () => {
   const service = new QuoteDocumentService();

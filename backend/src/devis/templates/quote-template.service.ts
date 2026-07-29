@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
-import { ProjectsService } from '../projects/projects.service';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
+import { ProjectsService } from 'src/projects/projects.service';
 import type { UpdateQuoteTemplateDto } from './dto/quote-template.dto';
 import {
   QuoteTemplateRepository,

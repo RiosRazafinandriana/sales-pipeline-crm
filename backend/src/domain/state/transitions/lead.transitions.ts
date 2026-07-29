@@ -4,11 +4,11 @@ export const LEAD_TRANSITIONS: Readonly<
   Record<LeadStatus, readonly LeadStatus[]>
 > = {
   [LeadStatus.NOUVEAU]: [LeadStatus.INTERESSE, LeadStatus.PERDU, LeadStatus.A_RECONTACTER],
-  [LeadStatus.INTERESSE]: [],
+  [LeadStatus.INTERESSE]: [LeadStatus.DEVIS_A_ENVOYER],
   [LeadStatus.A_RECONTACTER]: [LeadStatus.INTERESSE, LeadStatus.PERDU],
 
+  [LeadStatus.DEVIS_A_ENVOYER]: [LeadStatus.DEVIS_ENVOYE],
   [LeadStatus.DEVIS_ENVOYE]: [],
-  [LeadStatus.EN_ATTENTE_REPONSE]: [],
   [LeadStatus.ACQUIS]: [],
 
   [LeadStatus.PERDU]: [],

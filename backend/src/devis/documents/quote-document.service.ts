@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from 'pdf-lib';
-import type { QuoteLineItemDto } from './dto/quote-line-item.dto';
-import type { QuoteTemplateView } from './quote-template.service';
+import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
+import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;

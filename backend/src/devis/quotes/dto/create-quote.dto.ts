@@ -13,13 +13,13 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { QuoteLineItemDto } from './quote-line-item.dto';
+import { QuoteLineItemDto } from '../../shared/dto/quote-line-item.dto';
 
 export class CreateQuoteDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(180)
-  subject: string;
+  subject!: string;
 
   @IsOptional()
   @IsString()
@@ -35,18 +35,18 @@ export class CreateQuoteDto {
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
   @Max(100)
-  taxRate: number;
+  taxRate!: number;
 
   @Type(() => Number)
   @IsInt()
   @Min(1)
   @Max(365)
-  validityDays: number;
+  validityDays!: number;
 
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => QuoteLineItemDto)
-  lineItems: QuoteLineItemDto[];
+  lineItems!: QuoteLineItemDto[];
 }

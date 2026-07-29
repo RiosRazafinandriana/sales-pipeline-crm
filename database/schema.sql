@@ -53,9 +53,6 @@ CREATE TABLE IF NOT EXISTS "commercial_projects" (
     PRIMARY KEY ("commercial_id", "project_id")
 );
 
--- Modèle de devis unique par projet. Le backend utilise ces données
--- structurées pour générer un document stable et conserve un instantané
--- du modèle dans chaque devis.
 CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"project_id" UUID NOT NULL UNIQUE REFERENCES "projects"("id") ON DELETE CASCADE,
@@ -79,8 +76,6 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-ALTER TABLE "quote_templates" ENABLE ROW LEVEL SECURITY;
-
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -90,7 +85,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, a_recontacter, devis_envoyé, en_attente_reponse, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, devis_a_envoyer, a_recontacter, devis_envoyé, acquis, perdu
 	"scoring" INTEGER,
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
@@ -123,7 +118,7 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"tax_rate" NUMERIC,
 	"tax_amount" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
-	"devis_status" TEXT DEFAULT 'envoyé', -- valeurs : brouillon, envoyé, signé, refusé, payé, a_relancer
+	"devis_status" TEXT DEFAULT 'brouillon', -- valeurs : brouillon, envoyé, signé, refusé, payé, a_relancer
 	"sent_at" TIMESTAMPTZ,
 	"valid_until" TIMESTAMPTZ,
 	"reponse" TEXT,

@@ -10,6 +10,7 @@ import {
   InteractionType,
   StatutAppel,
 } from '../../interactions/interactions.constants';
+import { StatutDevis } from '../../devis/quotes/quote.constants';
 import { InteractionRow } from '../../interactions/interactions.repository';
 import { LeadStatus } from './lead-status.enum';
 import { LeadStateRepository } from './lead-state.repository';
@@ -17,6 +18,7 @@ import { rethrowAsHttp } from './state-http.mapper';
 import {
   assertLeadTransition,
   resolveLeadTarget,
+  resolveLeadTargetFromQuote,
   resolveRecontactDate,
 } from './state.rules';
 import { STATE_WRITER } from './state-writer';
@@ -98,6 +100,36 @@ export class LeadLifecycleService {
     });
   }
 
+  // Point d'entrée 3 : changement de statut du lead induit par le statut d'un devis
+  // La cible vient de la dérivation devis ; aucune échéance de rappel n'est posée ici
+  async recordQuoteStatus(params: {
+    leadId: string;
+    quoteStatus: StatutDevis;
+    actor: AuthenticatedUser;
+    chosenLeadStatus?: LeadStatus;
+  }): Promise<LeadLifecycleResult> {
+    const { leadId, quoteStatus, actor, chosenLeadStatus } = params;
+
+    const target = this.mapRules(() =>
+      resolveLeadTargetFromQuote(quoteStatus, chosenLeadStatus),
+    );
+
+    if (target === null) {
+      return {
+        changed: false,
+        rescheduled: false,
+        lead: null,
+        interactions: [],
+      };
+    }
+
+    const current = await this.requireStatus(leadId);
+
+    return this.applyPlan({ leadId, current, target, actor, date: null });
+  }
+
+  // le COEUR du réacteur, prépare la mise à jour de l'état du lead et l'insertion des logs d'interactions qui lui sont rattachés selon le cas du statut du lead
+  // utilise la fonction .rpc() pour finaliser la transaction
   private async applyPlan(params: {
     leadId: string;
     current: LeadStatus;
