@@ -15,21 +15,9 @@ import { GetPipelineQueryDto } from './dto/get-pipeline-query.dto';
 export class DevisController {
   constructor(private readonly devisService: DevisService) {}
 
-  @Get()
-  async getDashboard() {
-    const data = await this.devisService.getDevisDashboard();
-    return { success: true, data };
-  }
-
   @Get('/pipeline')
   async getPipeline(@Query() query: GetPipelineQueryDto) {
     const data = await this.devisService.getPipeline(query.projectId);
-    return { success: true, data };
-  }
-
-  @Get('/stats')
-  async getStatsParStatut() {
-    const data = await this.devisService.getStatsParStatus();
     return { success: true, data };
   }
 }
