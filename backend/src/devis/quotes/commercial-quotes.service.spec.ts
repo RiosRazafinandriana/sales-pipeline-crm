@@ -74,7 +74,7 @@ describe('CommercialQuotesService', () => {
         .mockResolvedValue({ id: 'project-id' }),
     };
     const leadLifecycle = {
-      recordQuoteStatus: jest.fn().mockResolvedValue({ changed: true }),
+      apply: jest.fn().mockResolvedValue({ changed: true }),
     };
     const service = new CommercialQuotesService(
       repository as never,
@@ -119,9 +119,9 @@ describe('CommercialQuotesService', () => {
     );
     // Le devis part en brouillon : le lead doit suivre la dérivation
     // brouillon -> devis_a_envoyer, décidée par la couche domaine.
-    expect(context.leadLifecycle.recordQuoteStatus).toHaveBeenCalledWith({
+    expect(context.leadLifecycle.apply).toHaveBeenCalledWith({
       leadId: 'lead-id',
-      quoteStatus: StatutDevis.BROUILLON,
+      event: { source: 'devis', status: StatutDevis.BROUILLON },
       actor: user,
     });
     expect(result).toEqual(
@@ -135,7 +135,7 @@ describe('CommercialQuotesService', () => {
 
   it('nettoie le devis et le PDF si la transition métier échoue', async () => {
     const context = setup();
-    context.leadLifecycle.recordQuoteStatus.mockRejectedValue(
+    context.leadLifecycle.apply.mockRejectedValue(
       new ConflictException('transition refusée'),
     );
 

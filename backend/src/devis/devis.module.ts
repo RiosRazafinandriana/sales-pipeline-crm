@@ -30,6 +30,5 @@ import { QuoteTemplateService } from './templates/quote-template.service';
     QuoteTemplateService,
     QuoteTemplateRepository,
   ],
-  exports: [DevisService],
 })
 export class DevisModule {}

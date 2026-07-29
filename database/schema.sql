@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, devis_a_envoyer, a_recontacter, devis_envoyé, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu, a_relancer, acquis, perdu
 	"scoring" INTEGER,
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
@@ -129,6 +129,11 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"document_path" TEXT,
 	"line_items" JSONB,
 	"template_snapshot" JSONB,
+    "offer_name" TEXT,
+    "introduction" TEXT,
+    "terms" TEXT,
+    "validity_days" INT,
+    "updated_at" TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW() , 
 	"created_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );

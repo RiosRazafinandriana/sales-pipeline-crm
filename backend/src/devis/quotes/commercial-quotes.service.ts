@@ -129,9 +129,9 @@ export class CommercialQuotesService {
     // Le devis est inséré en brouillon : c'est la dérivation qui décide du
     // statut du lead correspondant, pas cette couche.
     try {
-      await this.leadLifecycle.recordQuoteStatus({
+      await this.leadLifecycle.apply({
         leadId: lead.id,
-        quoteStatus: StatutDevis.BROUILLON,
+        event: { source: 'devis', status: StatutDevis.BROUILLON },
         actor: user,
       });
     } catch (error) {

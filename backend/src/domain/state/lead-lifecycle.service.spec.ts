@@ -43,7 +43,10 @@ describe('LeadLifecycleService', () => {
 
   beforeEach(() => {
     lastPlan = undefined;
-    reader = { getStatus: jest.fn(), hasAppel: jest.fn().mockResolvedValue(true) };
+    reader = {
+      getStatus: jest.fn(),
+      hasAppel: jest.fn().mockResolvedValue(true),
+    };
     writer = {
       apply: jest.fn((plan: StateWritePlan) => {
         lastPlan = plan;
@@ -55,15 +58,40 @@ describe('LeadLifecycleService', () => {
 
   const types = () => lastPlan?.interactions.map((i) => i.type);
 
-  describe('changeLeadStatus (kanban)', () => {
+  // Raccourcis par source, pour que chaque test reste lisible.
+  const manuel = (target: LeadStatus, recontactDate?: string) =>
+    service.apply({
+      leadId: LEAD_ID,
+      event: { source: 'manuel', target },
+      actor: ACTOR,
+      recontactDate,
+    });
+
+  const surAppel = (
+    outcome: StatutAppel,
+    opts: { chosenLeadStatus?: LeadStatus; recontactDate?: string } = {},
+  ) =>
+    service.apply({
+      leadId: LEAD_ID,
+      event: { source: 'appel', outcome },
+      actor: ACTOR,
+      interactions: [appelRow(outcome)],
+      ...opts,
+    });
+
+  const surDevis = (status: StatutDevis, chosenLeadStatus?: LeadStatus) =>
+    service.apply({
+      leadId: LEAD_ID,
+      event: { source: 'devis', status },
+      actor: ACTOR,
+      chosenLeadStatus,
+    });
+
+  describe('événement manuel (kanban)', () => {
     it('applique une transition légale et trace un audit', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      const res = await service.changeLeadStatus(
-        LEAD_ID,
-        LeadStatus.INTERESSE,
-        ACTOR,
-      );
+      const res = await manuel(LeadStatus.INTERESSE);
 
       expect(res.changed).toBe(true);
       expect(res.rescheduled).toBe(false);
@@ -83,11 +111,7 @@ describe('LeadLifecycleService', () => {
     it('no-op si le lead est déjà au statut cible (aucune écriture)', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.INTERESSE);
 
-      const res = await service.changeLeadStatus(
-        LEAD_ID,
-        LeadStatus.INTERESSE,
-        ACTOR,
-      );
+      const res = await manuel(LeadStatus.INTERESSE);
 
       expect(res.changed).toBe(false);
       expect(res.rescheduled).toBe(false);
@@ -97,30 +121,25 @@ describe('LeadLifecycleService', () => {
     it('rejette une transition illégale en 422 sans écrire', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      await expect(
-        service.changeLeadStatus(LEAD_ID, LeadStatus.ACQUIS, ACTOR),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      await expect(manuel(LeadStatus.ACQUIS)).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
       expect(writer.apply).not.toHaveBeenCalled();
     });
 
     it('404 si le lead est introuvable', async () => {
       reader.getStatus.mockResolvedValue(null);
 
-      await expect(
-        service.changeLeadStatus(LEAD_ID, LeadStatus.INTERESSE, ACTOR),
-      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(manuel(LeadStatus.INTERESSE)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
     // Voie manuelle : le lead a demandé un rappel, le commercial fixe la date.
     it('entrée manuelle en a_recontacter : update + audit + rappel daté', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      const res = await service.changeLeadStatus(
-        LEAD_ID,
-        LeadStatus.A_RECONTACTER,
-        ACTOR,
-        FUTUR,
-      );
+      const res = await manuel(LeadStatus.A_RECONTACTER, FUTUR);
 
       expect(res.changed).toBe(true);
       expect(res.rescheduled).toBe(true);
@@ -136,9 +155,9 @@ describe('LeadLifecycleService', () => {
     it('entrée manuelle en a_recontacter sans date : 400, aucune écriture', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      await expect(
-        service.changeLeadStatus(LEAD_ID, LeadStatus.A_RECONTACTER, ACTOR),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(manuel(LeadStatus.A_RECONTACTER)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
       expect(writer.apply).not.toHaveBeenCalled();
     });
 
@@ -146,12 +165,7 @@ describe('LeadLifecycleService', () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
       await expect(
-        service.changeLeadStatus(
-          LEAD_ID,
-          LeadStatus.A_RECONTACTER,
-          ACTOR,
-          PASSE,
-        ),
+        manuel(LeadStatus.A_RECONTACTER, PASSE),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(writer.apply).not.toHaveBeenCalled();
     });
@@ -159,9 +173,9 @@ describe('LeadLifecycleService', () => {
     it('date fournie sur une autre cible : 400, aucune écriture', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      await expect(
-        service.changeLeadStatus(LEAD_ID, LeadStatus.INTERESSE, ACTOR, FUTUR),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(manuel(LeadStatus.INTERESSE, FUTUR)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
       expect(writer.apply).not.toHaveBeenCalled();
     });
 
@@ -172,12 +186,7 @@ describe('LeadLifecycleService', () => {
       reader.hasAppel.mockResolvedValue(false);
 
       await expect(
-        service.changeLeadStatus(
-          LEAD_ID,
-          LeadStatus.A_RECONTACTER,
-          ACTOR,
-          FUTUR,
-        ),
+        manuel(LeadStatus.A_RECONTACTER, FUTUR),
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
       expect(writer.apply).not.toHaveBeenCalled();
     });
@@ -186,12 +195,7 @@ describe('LeadLifecycleService', () => {
     it('lead déjà a_recontacter : rappel seul, ni update ni audit', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.A_RECONTACTER);
 
-      const res = await service.changeLeadStatus(
-        LEAD_ID,
-        LeadStatus.A_RECONTACTER,
-        ACTOR,
-        FUTUR,
-      );
+      const res = await manuel(LeadStatus.A_RECONTACTER, FUTUR);
 
       expect(res.changed).toBe(false);
       expect(res.rescheduled).toBe(true);
@@ -205,27 +209,17 @@ describe('LeadLifecycleService', () => {
       reader.getStatus.mockResolvedValue(LeadStatus.INTERESSE);
 
       await expect(
-        service.changeLeadStatus(
-          LEAD_ID,
-          LeadStatus.A_RECONTACTER,
-          ACTOR,
-          FUTUR,
-        ),
+        manuel(LeadStatus.A_RECONTACTER, FUTUR),
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
       expect(writer.apply).not.toHaveBeenCalled();
     });
   });
 
-  describe('recordCallOutcome (appel)', () => {
+  describe('événement appel', () => {
     it('nrp depuis nouveau : appel + update vers a_recontacter + audit', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      const res = await service.recordCallOutcome({
-        leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.NRP),
-        outcome: StatutAppel.NRP,
-        actor: ACTOR,
-      });
+      const res = await surAppel(StatutAppel.NRP);
 
       expect(res.changed).toBe(true);
       expect(res.rescheduled).toBe(false);
@@ -236,13 +230,7 @@ describe('LeadLifecycleService', () => {
     // Bascule automatique : personne n'a donné de moment, donc pas de rappel.
     it('nrp avec une date : 400, aucune écriture', async () => {
       await expect(
-        service.recordCallOutcome({
-          leadId: LEAD_ID,
-          appel: appelRow(StatutAppel.NRP),
-          outcome: StatutAppel.NRP,
-          recontactDate: FUTUR,
-          actor: ACTOR,
-        }),
+        surAppel(StatutAppel.NRP, { recontactDate: FUTUR }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(writer.apply).not.toHaveBeenCalled();
     });
@@ -251,12 +239,7 @@ describe('LeadLifecycleService', () => {
     it('nrp sur un lead déjà a_recontacter : appel tracé sans audit', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.A_RECONTACTER);
 
-      const res = await service.recordCallOutcome({
-        leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.NRP),
-        outcome: StatutAppel.NRP,
-        actor: ACTOR,
-      });
+      const res = await surAppel(StatutAppel.NRP);
 
       expect(res.changed).toBe(false);
       expect(res.rescheduled).toBe(false);
@@ -265,26 +248,17 @@ describe('LeadLifecycleService', () => {
     });
 
     it('a_repondu sans choix : 400, aucune écriture', async () => {
-      await expect(
-        service.recordCallOutcome({
-          leadId: LEAD_ID,
-          appel: appelRow(StatutAppel.A_REPONDU),
-          outcome: StatutAppel.A_REPONDU,
-          actor: ACTOR,
-        }),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(surAppel(StatutAppel.A_REPONDU)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
       expect(writer.apply).not.toHaveBeenCalled();
     });
 
     it('a_repondu + choix intéressé depuis nouveau : update vers intéressé', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      const res = await service.recordCallOutcome({
-        leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.A_REPONDU),
-        outcome: StatutAppel.A_REPONDU,
+      const res = await surAppel(StatutAppel.A_REPONDU, {
         chosenLeadStatus: LeadStatus.INTERESSE,
-        actor: ACTOR,
       });
 
       expect(res.changed).toBe(true);
@@ -295,18 +269,14 @@ describe('LeadLifecycleService', () => {
       });
     });
 
-    // Le cas central du nouveau modèle : le lead décroche et demande un rappel.
+    // Le cas central du modèle : le lead décroche et demande un rappel.
     // L'interaction `rappel` fait le lien entre l'appel et le statut du lead.
     it('a_repondu + a_recontacter + date : appel + audit + rappel', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      const res = await service.recordCallOutcome({
-        leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.A_REPONDU),
-        outcome: StatutAppel.A_REPONDU,
+      const res = await surAppel(StatutAppel.A_REPONDU, {
         chosenLeadStatus: LeadStatus.A_RECONTACTER,
         recontactDate: FUTUR,
-        actor: ACTOR,
       });
 
       expect(res.changed).toBe(true);
@@ -316,14 +286,26 @@ describe('LeadLifecycleService', () => {
       expect(lastPlan?.interactions[2].recontact_date).toBe(FUTUR);
     });
 
+    // L'appel EST la tentative de contact : aucun appel préalable n'est exigé,
+    // même si le lead n'en a jamais eu.
+    it('a_repondu + a_recontacter sur un lead jamais appelé : accepté', async () => {
+      reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
+      reader.hasAppel.mockResolvedValue(false);
+
+      const res = await surAppel(StatutAppel.A_REPONDU, {
+        chosenLeadStatus: LeadStatus.A_RECONTACTER,
+        recontactDate: FUTUR,
+      });
+
+      expect(res.rescheduled).toBe(true);
+      expect(reader.hasAppel).not.toHaveBeenCalled();
+      expect(types()).toEqual(['appel', 'changement_statut', 'rappel']);
+    });
+
     it('a_repondu + a_recontacter sans date : 400, aucune écriture', async () => {
       await expect(
-        service.recordCallOutcome({
-          leadId: LEAD_ID,
-          appel: appelRow(StatutAppel.A_REPONDU),
-          outcome: StatutAppel.A_REPONDU,
+        surAppel(StatutAppel.A_REPONDU, {
           chosenLeadStatus: LeadStatus.A_RECONTACTER,
-          actor: ACTOR,
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(writer.apply).not.toHaveBeenCalled();
@@ -334,13 +316,9 @@ describe('LeadLifecycleService', () => {
     it('a_repondu + a_recontacter sur un lead déjà en file : appel + rappel', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.A_RECONTACTER);
 
-      const res = await service.recordCallOutcome({
-        leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.A_REPONDU),
-        outcome: StatutAppel.A_REPONDU,
+      const res = await surAppel(StatutAppel.A_REPONDU, {
         chosenLeadStatus: LeadStatus.A_RECONTACTER,
         recontactDate: FUTUR,
-        actor: ACTOR,
       });
 
       expect(res.changed).toBe(false);
@@ -353,12 +331,8 @@ describe('LeadLifecycleService', () => {
     it('a_repondu + choix intéressé depuis a_recontacter : sortie de boucle', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.A_RECONTACTER);
 
-      const res = await service.recordCallOutcome({
-        leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.A_REPONDU),
-        outcome: StatutAppel.A_REPONDU,
+      const res = await surAppel(StatutAppel.A_REPONDU, {
         chosenLeadStatus: LeadStatus.INTERESSE,
-        actor: ACTOR,
       });
 
       expect(res.changed).toBe(true);
@@ -371,23 +345,14 @@ describe('LeadLifecycleService', () => {
 
     it("choix incohérent avec l'issue : 400", async () => {
       await expect(
-        service.recordCallOutcome({
-          leadId: LEAD_ID,
-          appel: appelRow(StatutAppel.A_REPONDU),
-          outcome: StatutAppel.A_REPONDU,
+        surAppel(StatutAppel.A_REPONDU, {
           chosenLeadStatus: LeadStatus.DEVIS_ENVOYE,
-          actor: ACTOR,
         }),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
     it("non_attribué : insère seulement l'appel, aucune lecture de statut", async () => {
-      const res = await service.recordCallOutcome({
-        leadId: LEAD_ID,
-        appel: appelRow(StatutAppel.NON_ATTRIBUE),
-        outcome: StatutAppel.NON_ATTRIBUE,
-        actor: ACTOR,
-      });
+      const res = await surAppel(StatutAppel.NON_ATTRIBUE);
 
       expect(res.changed).toBe(false);
       expect(res.rescheduled).toBe(false);
@@ -397,17 +362,13 @@ describe('LeadLifecycleService', () => {
     });
   });
 
-  describe('recordQuoteStatus (devis)', () => {
+  describe('événement devis', () => {
     // Le chemin réel de la création de devis : le brouillon vient d'être généré
     // depuis la colonne « Préparer le devis ».
     it('brouillon depuis intéressé : update vers devis_a_envoyer + audit', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.INTERESSE);
 
-      const res = await service.recordQuoteStatus({
-        leadId: LEAD_ID,
-        quoteStatus: StatutDevis.BROUILLON,
-        actor: ACTOR,
-      });
+      const res = await surDevis(StatutDevis.BROUILLON);
 
       expect(res.changed).toBe(true);
       expect(res.rescheduled).toBe(false);
@@ -422,50 +383,44 @@ describe('LeadLifecycleService', () => {
     it('brouillon depuis nouveau : 422, aucune écriture', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.NOUVEAU);
 
-      await expect(
-        service.recordQuoteStatus({
-          leadId: LEAD_ID,
-          quoteStatus: StatutDevis.BROUILLON,
-          actor: ACTOR,
-        }),
-      ).rejects.toBeInstanceOf(UnprocessableEntityException);
+      await expect(surDevis(StatutDevis.BROUILLON)).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
       expect(writer.apply).not.toHaveBeenCalled();
     });
 
     it('lead déjà devis_a_envoyer : no-op, aucune écriture', async () => {
       reader.getStatus.mockResolvedValue(LeadStatus.DEVIS_A_ENVOYER);
 
-      const res = await service.recordQuoteStatus({
-        leadId: LEAD_ID,
-        quoteStatus: StatutDevis.BROUILLON,
-        actor: ACTOR,
-      });
+      const res = await surDevis(StatutDevis.BROUILLON);
 
       expect(res.changed).toBe(false);
       expect(writer.apply).not.toHaveBeenCalled();
     });
 
-    // Aucune cible dérivée : on ne lit même pas le statut courant.
-    it('statut hors table : aucun changement, aucune lecture de statut', async () => {
-      const res = await service.recordQuoteStatus({
-        leadId: LEAD_ID,
-        quoteStatus: 'signé' as StatutDevis,
-        actor: ACTOR,
-      });
+    // Relance du devis : le lead suit, sans aucune échéance de rappel.
+    it('a_relancer depuis devis_envoyé : update vers a_relancer', async () => {
+      reader.getStatus.mockResolvedValue(LeadStatus.DEVIS_ENVOYE);
+
+      const res = await surDevis(StatutDevis.A_RELANCER);
+
+      expect(res.changed).toBe(true);
+      expect(res.rescheduled).toBe(false);
+      expect(lastPlan?.leadUpdate?.newStatus).toBe(LeadStatus.A_RELANCER);
+    });
+
+    // Statut de devis sans cible : on ne lit même pas le statut courant.
+    it('signé : aucun changement, aucune lecture de statut', async () => {
+      const res = await surDevis(StatutDevis.SIGNE);
 
       expect(res.changed).toBe(false);
       expect(reader.getStatus).not.toHaveBeenCalled();
       expect(writer.apply).not.toHaveBeenCalled();
     });
 
-    it("choix incohérent avec le statut du devis : 400", async () => {
+    it('choix incohérent avec le statut du devis : 400', async () => {
       await expect(
-        service.recordQuoteStatus({
-          leadId: LEAD_ID,
-          quoteStatus: StatutDevis.BROUILLON,
-          chosenLeadStatus: LeadStatus.ACQUIS,
-          actor: ACTOR,
-        }),
+        surDevis(StatutDevis.BROUILLON, LeadStatus.ACQUIS),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(writer.apply).not.toHaveBeenCalled();
     });

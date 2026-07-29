@@ -5,11 +5,7 @@ import {
   generateLast12MonthKeys,
   calculateChartAndEvolution,
 } from 'src/common/utils/dashboard.helper';
-
-// Statuts de devis (valeurs exactes en base).
-const REFUSED_STATUS = 'refusé';
-const SENT_STATUS = 'envoyé';
-const SIGNED_STATUS = 'signé';
+import { StatutDevis } from 'src/devis/quotes/quote.constants';
 
 @Injectable()
 export class KpiService {
@@ -59,9 +55,9 @@ export class KpiService {
 
     for (const devis of devisRows) {
       const montant = Number(devis.amount_ttc || 0);
-      const estRefuse = devis.devis_status === REFUSED_STATUS;
-      const estEnvoye = devis.devis_status === SENT_STATUS;
-      const estSigne = devis.devis_status === SIGNED_STATUS;
+      const estRefuse = devis.devis_status === StatutDevis.REFUSE;
+      const estEnvoye = devis.devis_status === StatutDevis.ENVOYE;
+      const estSigne = devis.devis_status === StatutDevis.SIGNE;
 
       // Le total et le CA excluent les devis refusés.
       if (!estRefuse) {

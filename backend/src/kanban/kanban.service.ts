@@ -15,19 +15,6 @@ export class KanbanService {
     return leads;
   }
 
-  async updateLeadStatus(idLead: string, newStatus: string) {
-    const updatedLead = await this.kanbanRepository.updateLeadStatus(
-      idLead,
-      newStatus,
-    );
-
-    if (!updatedLead) {
-      throw new NotFoundException(
-        `Le lead avec l'ID "${idLead}" n'existe pas.`,
-      );
-    }
-  }
-
   async setLeadPriority(idLead: string, priority: boolean) {
     const updatedLead = await this.kanbanRepository.setLeadPriority(
       idLead,
