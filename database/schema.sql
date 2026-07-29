@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"tax_rate" NUMERIC,
 	"tax_amount" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
-	"devis_status" TEXT DEFAULT 'envoyé', -- valeurs : brouillon, envoyé, signé, refusé, payé, a_relancer
+	"devis_status" TEXT DEFAULT 'brouillon', -- valeurs : brouillon, envoyé, signé, refusé, payé, a_relancer
 	"sent_at" TIMESTAMPTZ,
 	"valid_until" TIMESTAMPTZ,
 	"reponse" TEXT,
