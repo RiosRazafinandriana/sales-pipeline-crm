@@ -8,21 +8,15 @@ import type { AuthenticatedUser } from '../../auth/interfaces/jwt-payload.interf
 import {
   AuteurType,
   InteractionType,
-  StatutAppel,
 } from '../../interactions/interactions.constants';
-import { StatutDevis } from '../../devis/quotes/quote.constants';
 import { InteractionRow } from '../../interactions/interactions.repository';
 import { LeadStatus } from './lead-status.enum';
 import { LeadStateRepository } from './lead-state.repository';
 import { rethrowAsHttp } from './state-http.mapper';
-import {
-  assertLeadTransition,
-  resolveLeadTarget,
-  resolveLeadTargetFromQuote,
-  resolveRecontactDate,
-} from './state.rules';
+import { assertLeadTransition, resolveLeadEvent } from './lead-state.rules';
+import type { LeadEvent } from './lead-state.rules';
 import { STATE_WRITER } from './state-writer';
-import type { StateWritePlan, StateWriter } from './state-writer';
+import type { StateWriter } from './state-writer';
 
 export interface LeadLifecycleResult {
   changed: boolean;
@@ -31,6 +25,13 @@ export interface LeadLifecycleResult {
   interactions: Record<string, unknown>[];
 }
 
+const AUCUN_EFFET: LeadLifecycleResult = {
+  changed: false,
+  rescheduled: false,
+  lead: null,
+  interactions: [],
+};
+
 @Injectable()
 export class LeadLifecycleService {
   constructor(
@@ -38,134 +39,85 @@ export class LeadLifecycleService {
     @Inject(STATE_WRITER) private readonly writer: StateWriter,
   ) {}
 
-  async changeLeadStatus(
-    leadId: string,
-    target: LeadStatus,
-    actor: AuthenticatedUser,
-    recontactDate?: string,
-  ): Promise<LeadLifecycleResult> {
-    const date = this.mapRules(() =>
-      resolveRecontactDate({ target, date: recontactDate, now: new Date() }),
-    );
-
-    const current = await this.requireStatus(leadId);
-
-    if (date !== null && !(await this.reader.hasAppel(leadId))) {
-      throw new UnprocessableEntityException(
-        `Le lead "${leadId}" n'a jamais été appelé : impossible de programmer un rappel.`,
-      );
-    }
-
-    return this.applyPlan({ leadId, current, target, actor, date });
-  }
-
-  async recordCallOutcome(params: {
+  // Point d'entrée UNIQUE de toute mutation du statut d'un lead, quelle que
+  // soit la source de l'événement (kanban, appel, devis). Les règles décident
+  // de la cible et de l'échéance ; cette méthode se contente d'orchestrer les
+  // lectures, de tracer l'audit et de confier le tout à une écriture atomique.
+  async apply(params: {
     leadId: string;
-    appel: InteractionRow;
-    outcome: StatutAppel;
+    event: LeadEvent;
+    actor: AuthenticatedUser;
+    // Arbitrage de l'utilisateur quand l'événement laisse plusieurs cibles.
     chosenLeadStatus?: LeadStatus;
     recontactDate?: string;
-    actor: AuthenticatedUser;
+    // Interactions apportées par l'événement lui-même (ex. la ligne `appel`),
+    // insérées dans la même transaction que le changement de statut.
+    interactions?: InteractionRow[];
   }): Promise<LeadLifecycleResult> {
-    const { leadId, appel, outcome, chosenLeadStatus, recontactDate, actor } =
-      params;
+    const {
+      leadId,
+      event,
+      actor,
+      chosenLeadStatus,
+      recontactDate,
+      interactions = [],
+    } = params;
 
-    const target = this.mapRules(() =>
-      resolveLeadTarget(outcome, chosenLeadStatus),
-    );
-
-    const date = this.mapRules(() =>
-      resolveRecontactDate({
-        target,
-        outcome,
-        date: recontactDate,
+    const {
+      target,
+      recontactDate: date,
+      requiresExistingCall,
+    } = this.mapRules(() =>
+      resolveLeadEvent({
+        event,
+        chosen: chosenLeadStatus,
+        recontactDate,
         now: new Date(),
       }),
     );
 
+    // Aucune cible : l'événement ne touche pas au statut. On écrit ce qu'il
+    // apporte, et rien du tout s'il n'apporte rien — pas même une lecture.
     if (target === null) {
-      const result = await this.writer.apply({ interactions: [appel] });
+      if (interactions.length === 0) {
+        return { ...AUCUN_EFFET };
+      }
+      const result = await this.writer.apply({ interactions });
       return { changed: false, rescheduled: false, ...result };
     }
 
     const current = await this.requireStatus(leadId);
 
-    return this.applyPlan({
-      leadId,
-      current,
-      target,
-      actor,
-      date,
-      prepend: [appel],
-    });
-  }
-
-  // Point d'entrée 3 : changement de statut du lead induit par le statut d'un devis
-  // La cible vient de la dérivation devis ; aucune échéance de rappel n'est posée ici
-  async recordQuoteStatus(params: {
-    leadId: string;
-    quoteStatus: StatutDevis;
-    actor: AuthenticatedUser;
-    chosenLeadStatus?: LeadStatus;
-  }): Promise<LeadLifecycleResult> {
-    const { leadId, quoteStatus, actor, chosenLeadStatus } = params;
-
-    const target = this.mapRules(() =>
-      resolveLeadTargetFromQuote(quoteStatus, chosenLeadStatus),
-    );
-
-    if (target === null) {
-      return {
-        changed: false,
-        rescheduled: false,
-        lead: null,
-        interactions: [],
-      };
+    if (
+      requiresExistingCall &&
+      date !== null &&
+      !(await this.reader.hasAppel(leadId))
+    ) {
+      throw new UnprocessableEntityException(
+        `Le lead "${leadId}" n'a jamais été appelé : impossible de programmer un rappel.`,
+      );
     }
-
-    const current = await this.requireStatus(leadId);
-
-    return this.applyPlan({ leadId, current, target, actor, date: null });
-  }
-
-  // le COEUR du réacteur, prépare la mise à jour de l'état du lead et l'insertion des logs d'interactions qui lui sont rattachés selon le cas du statut du lead
-  // utilise la fonction .rpc() pour finaliser la transaction
-  private async applyPlan(params: {
-    leadId: string;
-    current: LeadStatus;
-    target: LeadStatus;
-    actor: AuthenticatedUser;
-    date: string | null;
-    prepend?: InteractionRow[];
-  }): Promise<LeadLifecycleResult> {
-    const { leadId, current, target, actor, date, prepend = [] } = params;
 
     const statusChange = current !== target;
     if (statusChange) {
       this.mapRules(() => assertLeadTransition(current, target));
     }
 
-    const interactions: InteractionRow[] = [
-      ...prepend,
+    const rows: InteractionRow[] = [
+      ...interactions,
       ...(statusChange ? [this.auditRow(leadId, current, target, actor)] : []),
       ...(date !== null ? [this.rappelRow(leadId, date, actor)] : []),
     ];
 
-    if (!statusChange && interactions.length === 0) {
-      return {
-        changed: false,
-        rescheduled: false,
-        lead: null,
-        interactions: [],
-      };
+    if (!statusChange && rows.length === 0) {
+      return { ...AUCUN_EFFET };
     }
 
-    const plan: StateWritePlan = {
+    const result = await this.writer.apply({
       leadUpdate: statusChange ? { leadId, newStatus: target } : undefined,
-      interactions,
-    };
+      interactions: rows,
+    });
 
-    const result = await this.writer.apply(plan);
     return { changed: statusChange, rescheduled: date !== null, ...result };
   }
 

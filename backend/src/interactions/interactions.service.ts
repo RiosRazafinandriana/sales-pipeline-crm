@@ -23,13 +23,13 @@ export class InteractionsService {
     // `appel` ET trace l'audit `changement_statut` dans une même opération.
     if (dto.type === InteractionType.APPEL) {
       const appel = dto as CreateAppelDto;
-      return this.leadLifecycle.recordCallOutcome({
+      return this.leadLifecycle.apply({
         leadId: dto.qualifiedLeadId,
-        appel: row,
-        outcome: appel.statutCommunication,
+        event: { source: 'appel', outcome: appel.statutCommunication },
+        actor: user,
         chosenLeadStatus: appel.resultingLeadStatus,
         recontactDate: appel.recontactDate,
-        actor: user,
+        interactions: [row],
       });
     }
 
