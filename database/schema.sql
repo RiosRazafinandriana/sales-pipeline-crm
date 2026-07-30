@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu, a_relancer, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu_devis, a_relancer, acquis, perdu
 	"scoring" INTEGER,
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
@@ -98,11 +98,11 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
 	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
-	"type" TEXT NOT NULL, -- ex: commentaire, appel, rappel, message, changement_statut
+	"type" TEXT NOT NULL, -- ex: commentaire, appel, rappel, message, changement_statut, rdv_closing, rdv_découverte, rdv 
 	"canal" TEXT, -- ex: gmail, whatsapp, sms
 	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
 	"contenu" TEXT,
-	"recontact_date" TIMESTAMPTZ,
+	"date_planifiee" TIMESTAMPTZ, -- tout dates futurs, ex: date de rappel, date de rdv
 	"duree_appel" INT,
 	"statut_communication" TEXT, -- ex: a_repondu, a_recontacter, envoyé, nrp, non_attribué
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -138,12 +138,27 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS "reponses" (
-	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"devis_id" UUID NOT NULL REFERENCES "devis"("id") ON DELETE CASCADE,
-	"canal" TEXT, -- valeurs : gmail, whatsapp, ...
-	"received_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW() 
-);
+-- CREATE TABLE IF NOT EXISTS "reponses" (
+--	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+--	"devis_id" UUID NOT NULL REFERENCES "devis"("id") ON DELETE CASCADE,
+--	"canal" TEXT, -- valeurs : gmail, whatsapp, ...
+--	"received_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW() 
+-- );
+
+-- CREATE TABLE IF NOT EXISTS "rdv" (
+--    "id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+--    "qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
+--    "commercial_id" UUID REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
+--   "title" TEXT NOT NULL,
+--    "description" TEXT,
+--    "start_time" TIMESTAMPTZ NOT NULL,
+--    "end_time" TIMESTAMPTZ NOT NULL,
+--    "meeting_link" TEXT,
+--    "status" TEXT DEFAULT 'planifie', -- 'planifie', 'confirme', 'effectue', 'no_show', 'annule'
+--    "cancel_reason" TEXT,
+--    "created_at" TIMESTAMPTZ DEFAULT NOW(),
+--    "updated_at" TIMESTAMPTZ DEFAULT NOW()
+--);
 
 CREATE TABLE IF NOT EXISTS "relances" (
     "id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -249,60 +264,6 @@ CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 -- FONCTIONS
 -- =============================================================================
 
-CREATE OR REPLACE FUNCTION apply_lead_state_change(
-    p_lead_update jsonb,
-    p_interactions jsonb
-)
-RETURNS jsonb
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_lead qualified_leads%ROWTYPE;
-    v_lead_json jsonb := NULL;
-    v_interactions jsonb := '[]'::jsonb;
-    v_row jsonb;
-    v_inserted interactions%ROWTYPE;
-BEGIN
-    IF p_lead_update IS NOT NULL AND p_lead_update <> 'null'::jsonb THEN
-        UPDATE qualified_leads
-            SET lead_status = p_lead_update->>'newStatus'
-            WHERE id = (p_lead_update->>'leadId')::uuid
-            RETURNING * INTO v_lead;
-
-        IF NOT FOUND THEN
-            RAISE EXCEPTION 'Lead % introuvable', p_lead_update->>'leadId'
-                USING ERRCODE = 'P0002';
-        END IF;
-
-        v_lead_json := to_jsonb(v_lead);
-    END IF;
-
-    FOR v_row IN
-        SELECT value FROM jsonb_array_elements(COALESCE(p_interactions, '[]'::jsonb))
-    LOOP
-        INSERT INTO interactions (
-            qualified_lead_id, commercial_id, type, auteur_type,
-            canal, contenu, duree_appel, statut_communication, recontact_date
-        )
-        VALUES (
-            (v_row->>'qualified_lead_id')::uuid,
-            (v_row->>'commercial_id')::uuid,
-            v_row->>'type',
-            v_row->>'auteur_type',
-            v_row->>'canal',
-            v_row->>'contenu',
-            (v_row->>'duree_appel')::int,
-            v_row->>'statut_communication',
-            (v_row->>'recontact_date')::timestamptz
-        )
-        RETURNING * INTO v_inserted;
-
-        v_interactions := v_interactions || to_jsonb(v_inserted);
-    END LOOP;
-
-    RETURN jsonb_build_object('lead', v_lead_json, 'interactions', v_interactions);
-END;
-$$;
 
 -- =============================================================================
 -- POLITIQUES RLS
