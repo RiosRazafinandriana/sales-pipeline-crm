@@ -18,6 +18,60 @@ export class KanbanRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
 
+  async setLeadStatus(idLead: string, status: string) {
+    const { error } = await this.supabase
+      .from('qualified_leads')
+      .update({ lead_status: status })
+      .eq('id', idLead)
+
+    if (error) {
+      this.handleError(
+        'setLeadStatus',
+        error,
+        'Erreur lors de la mise à jour du statut du lead.',
+      );
+    }
+  }
+
+  async createInteractionStatusChange(idLead: string, idCommercial: string, type: string, auteur: string, contenu: string) {
+    const { error } = await this.supabase
+      .from('interactions')
+      .insert([
+        {
+          qualified_lead_id: idLead,
+          commercial_id: idCommercial,
+          type: type,
+          auteur_type: auteur,
+          contenu: contenu
+        }
+      ])
+
+    if (error) {
+      this.handleError(
+        'createInteractionStatusChange',
+        error,
+        "Erreur lors de l'insertion de l'interaction.",
+      );
+    }
+  }
+
+  async setLeadPriority(idLead: string, priority: boolean) {
+    const { data, error } = await this.supabase
+      .from('qualified_leads')
+      .update({ est_priorite: priority })
+      .eq('id', idLead) 
+      .select() 
+      .single(); 
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Erreur lors de la mise à jour de la priorité : ${error.message}`,
+      );
+    }
+
+    return data;
+  }
+
   private handleError(
     context: string,
     error: PostgrestError,
@@ -87,22 +141,5 @@ export class KanbanRepository {
     }
 
     return { leads: data };
-  }
-
-  async setLeadPriority(idLead: string, priority: boolean) {
-    const { data, error } = await this.supabase
-      .from('qualified_leads') // Adaptez le nom de la table si nécessaire
-      .update({ est_priorite: priority }) // Le champ à mettre à jour
-      .eq('id', idLead) // Condition sur l'UUID du lead
-      .select() // Permet de retourner l'enregistrement mis à jour
-      .single(); // Retourne un objet unique au lieu d'un tableau
-
-    if (error) {
-      throw new InternalServerErrorException(
-        `Erreur lors de la mise à jour de la priorité : ${error.message}`,
-      );
-    }
-
-    return data;
   }
 }

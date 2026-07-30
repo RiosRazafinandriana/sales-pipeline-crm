@@ -1,0 +1,41 @@
+export enum Column {
+  NOUVEAU = 'nouveau',
+  EN_QUALIFICATION = 'en_qualification',
+  DEVIS_A_ENVOYER = 'devis_a_envoyer',
+  A_RECONTACTER = 'a_recontacter',
+  DEVIS_ENVOYE = 'devis_envoyé',
+  A_REPONDU = 'a_repondu',
+  A_RELANCER = 'a_relancer',
+  ACQUIS = 'acquis', 
+  PERDU = 'perdu',
+}
+
+export enum Transition {
+  // Nouveau
+  NOUVEAU_VERS_EN_QUALIFICATION = `${Column.NOUVEAU} - ${Column.EN_QUALIFICATION}`,
+
+  // En qualification
+  EN_QUALIFICATION_VERS_DEVIS_A_ENVOYER = `${Column.EN_QUALIFICATION} - ${Column.DEVIS_A_ENVOYER}`,
+  EN_QUALIFICATION_VERS_A_RECONTACTER = `${Column.EN_QUALIFICATION} - ${Column.A_RECONTACTER}`,
+  EN_QUALIFICATION_VERS_PERDU = `${Column.EN_QUALIFICATION} - ${Column.PERDU}`,
+
+  // Devis à envoyer
+  DEVIS_A_ENVOYER_VERS_DEVIS_ENVOYE = `${Column.DEVIS_A_ENVOYER} - ${Column.DEVIS_ENVOYE}`,
+
+  // À recontacter
+  A_RECONTACTER_VERS_PERDU = `${Column.A_RECONTACTER} - ${Column.PERDU}`,
+  A_RECONTACTER_VERS_DEVIS_A_ENVOYER = `${Column.A_RECONTACTER} - ${Column.DEVIS_A_ENVOYER}`,
+
+  // Devis envoyé
+  DEVIS_ENVOYE_VERS_A_REPONDU = `${Column.DEVIS_ENVOYE} - ${Column.A_REPONDU}`,
+  DEVIS_ENVOYE_VERS_A_RELANCER = `${Column.DEVIS_ENVOYE} - ${Column.A_RELANCER}`,
+
+  // À répondu
+  A_REPONDU_VERS_ACQUIS = `${Column.A_REPONDU} - ${Column.ACQUIS}`,
+  A_REPONDU_VERS_DEVIS_A_ENVOYER = `${Column.A_REPONDU} - ${Column.DEVIS_A_ENVOYER}`,
+  A_REPONDU_VERS_PERDU = `${Column.A_REPONDU} - ${Column.PERDU}`,
+
+  // À relancer
+  A_RELANCER_VERS_DEVIS_ENVOYE = `${Column.A_RELANCER} - ${Column.DEVIS_ENVOYE}`,
+  A_RELANCER_VERS_PERDU = `${Column.A_RELANCER} - ${Column.PERDU}`,
+}

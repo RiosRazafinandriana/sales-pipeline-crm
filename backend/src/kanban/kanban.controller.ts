@@ -16,6 +16,8 @@ import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interfac
 import { LeadLifecycleService } from 'src/domain/state/lead-lifecycle.service';
 import { GetLeadsStatusQueryDto } from './dto/get-leads-by-status-query.dto';
 import { UpdateLeadsStatusDto } from './dto/update-lead-status-query.dto';
+import { ColumnResolver } from './columns/column.resolver';
+import { Column, Transition } from './columns/column.transitions';
 
 @UseGuards(RolesGuard)
 @Roles('commercial')
@@ -24,6 +26,8 @@ export class KanbanController {
   constructor(
     private readonly kanbanService: KanbanService,
     private readonly leadLifecycle: LeadLifecycleService,
+
+    private readonly columnResolver: ColumnResolver
   ) {}
 
   @Get('leads')
@@ -38,7 +42,7 @@ export class KanbanController {
     return { success: true, data: data };
   }
 
-  @Patch('lead/:id')
+  /*@Patch('lead/:id')
   async updateLeadStatus(
     @Param('id') id: string,
     @Body() body: UpdateLeadsStatusDto,
@@ -51,6 +55,16 @@ export class KanbanController {
       recontactDate: body.recontactDate,
     });
     return { success: true, message: 'Statut mis à jour avec succès' };
+  }*/
+
+  @Patch('lead/:column/:tag_transition')
+  async updateLeadStatus(
+    @Param('column') column: Column, // colonne de départ
+    @Param('tag_transition') tag_transition: Transition, // direction de la transition
+    @Body() payload: Record<string, any>, // payload de la transition
+  ) {
+      const targetService = this.columnResolver.getService(column)
+      return targetService.process(tag_transition, payload)
   }
 
   @Patch('leads/:idLead/priority')
