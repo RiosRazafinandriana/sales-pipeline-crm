@@ -48,6 +48,7 @@ import { createPipelineFallbackAction } from "./commercialActionPresentation";
 import {
   cloneCommercialActionWithKind,
   executeCommercialLeadAction,
+  getCommercialLeadActionDefinition,
   getAvailableCommercialLeadActions,
   resolveCommercialLeadActionByPrimaryKind,
   resolveCommercialLeadAction,
@@ -670,9 +671,7 @@ export default function CommercialDashboardPage() {
     const actionId = resolveCommercialLeadAction(label);
     if (actionId) {
       await runLeadAction(lead, action, {
-        id: actionId,
-        label,
-        aliases: [label],
+        ...getCommercialLeadActionDefinition(actionId),
       });
       return;
     }

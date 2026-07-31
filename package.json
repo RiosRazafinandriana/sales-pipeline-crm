@@ -6,7 +6,8 @@
   "scripts": {
     "start:frontend": "cd frontend && npm run dev",
     "start:backend": "cd backend && npm start",
-    "dev": "concurrently \"npm run start:frontend\" \"npm run start:backend\""
+    "dev": "concurrently \"npm run start:frontend\" \"npm run start:backend\"",
+    "preview": "powershell -ExecutionPolicy Bypass -File .\\deploy-test.ps1"
   },
   "repository": {
     "type": "git",
