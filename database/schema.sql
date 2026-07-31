@@ -264,6 +264,42 @@ CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 -- FONCTIONS
 -- =============================================================================
 
+-- Applique une transition kanban en une seule transaction : le changement de
+-- statut et les interactions qui le tracent sont écrits ensemble ou pas du tout.
+-- Aucune règle métier, aucune validation : le statut cible et le type des
+-- interactions sont décidés par le module kanban du backend, la fonction se
+-- contente de les écrire.
+CREATE OR REPLACE FUNCTION kanban_apply_transition(
+    p_lead_id uuid,
+    p_lead_status text,
+    p_interactions jsonb
+)
+RETURNS void
+LANGUAGE sql
+SET search_path = public
+AS $$
+    UPDATE qualified_leads
+       SET lead_status = p_lead_status
+     WHERE id = p_lead_id;
+
+    INSERT INTO interactions (
+        qualified_lead_id, commercial_id, type, auteur_type,
+        canal, contenu, date_planifiee, duree_appel, statut_communication
+    )
+    SELECT
+        p_lead_id, i.commercial_id, i.type, i.auteur_type,
+        i.canal, i.contenu, i.date_planifiee, i.duree_appel, i.statut_communication
+      FROM jsonb_to_recordset(p_interactions) AS i(
+        commercial_id uuid,
+        type text,
+        auteur_type text,
+        canal text,
+        contenu text,
+        date_planifiee timestamptz,
+        duree_appel int,
+        statut_communication text
+    );
+$$;
 
 -- =============================================================================
 -- POLITIQUES RLS

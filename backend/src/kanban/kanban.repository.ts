@@ -5,10 +5,41 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { PostgrestError } from '@supabase/supabase-js';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
+import {
+  appelState,
+  Canal,
+  Column,
+  InteractionActorType,
+  InteractionsType,
+  StatutMessage,
+} from './kanban.constants';
+
+// La table interactions est polymorphe : le type détermine les colonnes remplies.
+// Les champs optionnels absents ne sont pas sérialisés, la colonne reste NULL.
+// Le lead n'y figure pas : il est porté par la transition, donc commun à toutes.
+export type InteractionInput = {
+  idCommercial: string;
+  type: InteractionsType;
+  auteur: InteractionActorType;
+  contenu?: string;
+  canal?: Canal;
+  date_planifiee?: string;
+  duree_appel?: number;
+  // Colonne partagée : issue d'appel pour un `appel`, statut d'envoi pour un
+  // `message`.
+  statut_communication?: appelState | StatutMessage;
+};
+
+export type TransitionInput = {
+  idLead: string;
+  leadStatus: Column;
+  interactions: InteractionInput[];
+};
 
 @Injectable()
 export class KanbanRepository {
@@ -18,40 +49,29 @@ export class KanbanRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
 
-  async setLeadStatus(idLead: string, status: string) {
-    const { error } = await this.supabase
-      .from('qualified_leads')
-      .update({ lead_status: status })
-      .eq('id', idLead)
+  // Un seul aller-retour : la fonction Postgres écrit le statut et les
+  // interactions dans la même transaction.
+  async applyTransition(transition: TransitionInput) {
+    const { error } = await this.supabase.rpc('kanban_apply_transition', {
+      p_lead_id: transition.idLead,
+      p_lead_status: transition.leadStatus,
+      p_interactions: transition.interactions.map((interaction) => ({
+        commercial_id: interaction.idCommercial,
+        type: interaction.type,
+        auteur_type: interaction.auteur,
+        canal: interaction.canal,
+        contenu: interaction.contenu,
+        date_planifiee: interaction.date_planifiee,
+        duree_appel: interaction.duree_appel,
+        statut_communication: interaction.statut_communication,
+      })),
+    })
 
     if (error) {
       this.handleError(
-        'setLeadStatus',
+        'applyTransition',
         error,
-        'Erreur lors de la mise à jour du statut du lead.',
-      );
-    }
-  }
-
-  // insertion d'une interaction de type changement_statut
-  async createInteractionStatusChange(idLead: string, idCommercial: string, type: string, auteur: string, contenu: string) {
-    const { error } = await this.supabase
-      .from('interactions')
-      .insert([
-        {
-          qualified_lead_id: idLead,
-          commercial_id: idCommercial,
-          type: type,
-          auteur_type: auteur,
-          contenu: contenu
-        }
-      ])
-
-    if (error) {
-      this.handleError(
-        'createInteractionStatusChange',
-        error,
-        "Erreur lors de l'insertion de l'interaction.",
+        "Erreur lors de l'application de la transition.",
       );
     }
   }
@@ -87,6 +107,12 @@ export class KanbanRepository {
       case '23505':
         throw new ConflictException(
           "Un conflit est survenu lors de l'opération.",
+        );
+      case '23503':
+        // Violation de FK sur interactions : qualified_lead_id ou commercial_id
+        // pointe vers une ligne absente. C'est une erreur du client, pas du serveur.
+        throw new NotFoundException(
+          "Le lead ou le commercial ciblé n'existe pas.",
         );
       case '22P02':
         throw new BadRequestException(
