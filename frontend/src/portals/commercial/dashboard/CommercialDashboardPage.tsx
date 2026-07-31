@@ -47,13 +47,13 @@ import { buildCommercialActions } from "./commercialActionEngine";
 import { createPipelineFallbackAction } from "./commercialActionPresentation";
 import {
   cloneCommercialActionWithKind,
-  executeCommercialLeadAction,
   getCommercialLeadActionDefinition,
   getAvailableCommercialLeadActions,
   resolveCommercialLeadActionByPrimaryKind,
   resolveCommercialLeadAction,
   type CommercialLeadActionDefinition,
 } from "./commercialActionRegistry";
+import { executeCommercialLeadAction } from "./commercialActionExecutor";
 import { buildSystemBadges } from "./commercialBadgeEngine";
 import {
   recordCallOutcome,
