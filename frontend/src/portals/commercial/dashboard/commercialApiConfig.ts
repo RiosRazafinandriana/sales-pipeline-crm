@@ -1,0 +1,17 @@
+import { env } from "@/app/config/env";
+
+export const COMMERCIAL_API_PREFIX = "/api/commercial";
+
+export const commercialApiConfig = {
+  baseUrl: env.apiUrl,
+  kanbanLeadsPath: `${COMMERCIAL_API_PREFIX}/kanban/leads`,
+  leadStatusPath: (leadId: string) =>
+    `${COMMERCIAL_API_PREFIX}/kanban/leads/${leadId}`,
+  leadPriorityPath: (leadId: string) =>
+    `${COMMERCIAL_API_PREFIX}/kanban/leads/${leadId}/priority`,
+  interactionsPath: `${COMMERCIAL_API_PREFIX}/interactions`,
+  commentsByLeadPath: (leadId: string) =>
+    `${COMMERCIAL_API_PREFIX}/interactions/commentaires/${leadId}`,
+};
+
+export type CommercialApiConfig = typeof commercialApiConfig;
