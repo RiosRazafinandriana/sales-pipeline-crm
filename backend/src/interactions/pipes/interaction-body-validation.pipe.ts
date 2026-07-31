@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
-import { InteractionType } from '../interactions.constants';
+import { InteractionsType } from '../../kanban/kanban.constants';
 import {
   CreateInteractionDto,
   INTERACTION_DTO_BY_TYPE,
@@ -27,7 +27,7 @@ export class InteractionBodyValidationPipe implements PipeTransform {
     }
 
     const type = (value as Record<string, unknown>).type;
-    const dtoClass = INTERACTION_DTO_BY_TYPE[type as InteractionType];
+    const dtoClass = INTERACTION_DTO_BY_TYPE[type as InteractionsType];
 
     if (!dtoClass) {
       throw new BadRequestException(

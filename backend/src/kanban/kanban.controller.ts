@@ -1,8 +1,10 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Patch,
   Query,
@@ -11,11 +13,25 @@ import {
 import { KanbanService } from './kanban.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
-import { CurrentUser } from 'src/auth/current-user.decorator';
-import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
-import { LeadLifecycleService } from 'src/domain/state/lead-lifecycle.service';
 import { GetLeadsStatusQueryDto } from './dto/get-leads-by-status-query.dto';
-import { UpdateLeadsStatusDto } from './dto/update-lead-status-query.dto';
+import { ColumnResolver } from './columns/column.resolver';
+import { Column, Transition } from './kanban.constants';
+
+// Instanciés une fois : les paramètres d'URL sont typés Column/Transition, mais
+// le type s'efface à l'exécution — sans ces pipes, n'importe quelle chaîne passe.
+const COLUMN_PARAM = new ParseEnumPipe(Column, {
+  exceptionFactory: () =>
+    new BadRequestException(
+      `Colonne inconnue. Attendu : ${Object.values(Column).join(', ')}`,
+    ),
+});
+
+const TRANSITION_PARAM = new ParseEnumPipe(Transition, {
+  exceptionFactory: () =>
+    new BadRequestException(
+      `Transition inconnue. Attendu : ${Object.values(Transition).join(', ')}`,
+    ),
+});
 
 @UseGuards(RolesGuard)
 @Roles('commercial')
@@ -23,7 +39,7 @@ import { UpdateLeadsStatusDto } from './dto/update-lead-status-query.dto';
 export class KanbanController {
   constructor(
     private readonly kanbanService: KanbanService,
-    private readonly leadLifecycle: LeadLifecycleService,
+    private readonly columnResolver: ColumnResolver
   ) {}
 
   @Get('leads')
@@ -38,19 +54,14 @@ export class KanbanController {
     return { success: true, data: data };
   }
 
-  @Patch('lead/:id')
+  @Patch('lead/:column/:tag_transition')
   async updateLeadStatus(
-    @Param('id') id: string,
-    @Body() body: UpdateLeadsStatusDto,
-    @CurrentUser() user: AuthenticatedUser,
+    @Param('column', COLUMN_PARAM) column: Column, // colonne de départ
+    @Param('tag_transition', TRANSITION_PARAM) tag_transition: Transition, // direction de la transition
+    @Body() payload: Record<string, any>, // payload de la transition
   ) {
-    await this.leadLifecycle.apply({
-      leadId: id,
-      event: { source: 'manuel', target: body.newStatus },
-      actor: user,
-      recontactDate: body.recontactDate,
-    });
-    return { success: true, message: 'Statut mis à jour avec succès' };
+      const targetService = this.columnResolver.getService(column)
+      return targetService.process(tag_transition, payload)
   }
 
   @Patch('leads/:idLead/priority')

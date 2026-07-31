@@ -5,10 +5,41 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { PostgrestError } from '@supabase/supabase-js';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
+import {
+  appelState,
+  Canal,
+  Column,
+  InteractionActorType,
+  InteractionsType,
+  StatutMessage,
+} from './kanban.constants';
+
+// La table interactions est polymorphe : le type détermine les colonnes remplies.
+// Les champs optionnels absents ne sont pas sérialisés, la colonne reste NULL.
+// Le lead n'y figure pas : il est porté par la transition, donc commun à toutes.
+export type InteractionInput = {
+  idCommercial: string;
+  type: InteractionsType;
+  auteur: InteractionActorType;
+  contenu?: string;
+  canal?: Canal;
+  date_planifiee?: string;
+  duree_appel?: number;
+  // Colonne partagée : issue d'appel pour un `appel`, statut d'envoi pour un
+  // `message`.
+  statut_communication?: appelState | StatutMessage;
+};
+
+export type TransitionInput = {
+  idLead: string;
+  leadStatus: Column;
+  interactions: InteractionInput[];
+};
 
 @Injectable()
 export class KanbanRepository {
@@ -17,6 +48,50 @@ export class KanbanRepository {
   constructor(
     @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
   ) {}
+
+  // Un seul aller-retour : la fonction Postgres écrit le statut et les
+  // interactions dans la même transaction.
+  async applyTransition(transition: TransitionInput) {
+    const { error } = await this.supabase.rpc('kanban_apply_transition', {
+      p_lead_id: transition.idLead,
+      p_lead_status: transition.leadStatus,
+      p_interactions: transition.interactions.map((interaction) => ({
+        commercial_id: interaction.idCommercial,
+        type: interaction.type,
+        auteur_type: interaction.auteur,
+        canal: interaction.canal,
+        contenu: interaction.contenu,
+        date_planifiee: interaction.date_planifiee,
+        duree_appel: interaction.duree_appel,
+        statut_communication: interaction.statut_communication,
+      })),
+    })
+
+    if (error) {
+      this.handleError(
+        'applyTransition',
+        error,
+        "Erreur lors de l'application de la transition.",
+      );
+    }
+  }
+
+  async setLeadPriority(idLead: string, priority: boolean) {
+    const { data, error } = await this.supabase
+      .from('qualified_leads')
+      .update({ est_priorite: priority })
+      .eq('id', idLead) 
+      .select() 
+      .single(); 
+
+    if (error) {
+      throw new InternalServerErrorException(
+        `Erreur lors de la mise à jour de la priorité : ${error.message}`,
+      );
+    }
+
+    return data;
+  }
 
   private handleError(
     context: string,
@@ -32,6 +107,12 @@ export class KanbanRepository {
       case '23505':
         throw new ConflictException(
           "Un conflit est survenu lors de l'opération.",
+        );
+      case '23503':
+        // Violation de FK sur interactions : qualified_lead_id ou commercial_id
+        // pointe vers une ligne absente. C'est une erreur du client, pas du serveur.
+        throw new NotFoundException(
+          "Le lead ou le commercial ciblé n'existe pas.",
         );
       case '22P02':
         throw new BadRequestException(
@@ -87,22 +168,5 @@ export class KanbanRepository {
     }
 
     return { leads: data };
-  }
-
-  async setLeadPriority(idLead: string, priority: boolean) {
-    const { data, error } = await this.supabase
-      .from('qualified_leads') // Adaptez le nom de la table si nécessaire
-      .update({ est_priorite: priority }) // Le champ à mettre à jour
-      .eq('id', idLead) // Condition sur l'UUID du lead
-      .select() // Permet de retourner l'enregistrement mis à jour
-      .single(); // Retourne un objet unique au lieu d'un tableau
-
-    if (error) {
-      throw new InternalServerErrorException(
-        `Erreur lors de la mise à jour de la priorité : ${error.message}`,
-      );
-    }
-
-    return data;
   }
 }

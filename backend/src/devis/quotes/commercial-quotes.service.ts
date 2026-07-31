@@ -5,14 +5,12 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
-import { LeadStatus } from 'src/domain/state/lead-status.enum';
-import { LeadLifecycleService } from 'src/domain/state/lead-lifecycle.service';
+import { Column } from 'src/kanban/kanban.constants';
 import { ProjectsService } from 'src/projects/projects.service';
 import {
   CommercialQuotesRepository,
   type GeneratedQuoteRecord,
 } from './commercial-quotes.repository';
-import { StatutDevis } from './quote.constants';
 import type { CreateQuoteDto } from './dto/create-quote.dto';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import { QuoteDocumentService } from '../documents/quote-document.service';
@@ -25,7 +23,6 @@ export class CommercialQuotesService {
     private readonly templateService: QuoteTemplateService,
     private readonly documentService: QuoteDocumentService,
     private readonly projectsService: ProjectsService,
-    private readonly leadLifecycle: LeadLifecycleService,
   ) {}
 
   async createForLead(
@@ -43,7 +40,7 @@ export class CommercialQuotesService {
       lead.project_id,
     );
 
-    if (lead.lead_status !== LeadStatus.INTERESSE) {
+    if (lead.lead_status !== Column.EN_QUALIFICATION) {
       throw new ConflictException(
         'Le devis ne peut être créé que depuis la colonne « Préparer le devis ».',
       );
@@ -126,19 +123,8 @@ export class CommercialQuotesService {
       throw error;
     }
 
-    // Le devis est inséré en brouillon : c'est la dérivation qui décide du
-    // statut du lead correspondant, pas cette couche.
-    try {
-      await this.leadLifecycle.apply({
-        leadId: lead.id,
-        event: { source: 'devis', status: StatutDevis.BROUILLON },
-        actor: user,
-      });
-    } catch (error) {
-      await this.repository.cleanupGeneratedQuote(quote.id, documentPath);
-      throw error;
-    }
-
+    // Le devis est inséré en brouillon et n'a aucun effet sur le statut du lead :
+    // seul le module kanban fait évoluer `lead_status`.
     return this.toView(quote);
   }
 

@@ -21,9 +21,9 @@ export interface InteractionRow {
   contenu: string | null;
   duree_appel: number | null;
   statut_communication: string | null;
-  // Échéance de rappel (ISO 8601), renseignée uniquement sur type = 'rappel'.
-  // Propagée par la fonction `apply_lead_state_change` (cf. database/schema.sql).
-  recontact_date: string | null;
+  // Toute date future (ISO 8601) : échéance de rappel aujourd'hui, date de rdv
+  // à terme. Nulle sur les types qui n'en portent pas.
+  date_planifiee: string | null;
 }
 
 @Injectable()
@@ -82,6 +82,26 @@ export class InteractionsRepository {
 
     return data;
   }
+
+  // Plusieurs lignes en une seule instruction : un appel et le rappel qu'il
+  // programme sont insérés ensemble ou pas du tout.
+  async createMany(rows: InteractionRow[]) {
+    const { data, error } = await this.supabase
+      .from('interactions')
+      .insert(rows)
+      .select();
+
+    if (error) {
+      this.handleError(
+        'createMany',
+        error,
+        "Erreur lors de l'enregistrement des interactions.",
+      );
+    }
+
+    return data ?? [];
+  }
+
   async findCommentsByLeadId(leadId: string) {
     const { data, error } = await this.supabase
       .from('interactions')

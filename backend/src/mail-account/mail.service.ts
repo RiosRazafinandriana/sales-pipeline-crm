@@ -12,9 +12,9 @@ import * as nodemailer from 'nodemailer';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import {
   Canal,
-  InteractionType,
+  InteractionsType,
   StatutMessage,
-} from 'src/interactions/interactions.constants';
+} from 'src/kanban/kanban.constants';
 import { InteractionsService } from 'src/interactions/interactions.service';
 import { SendMailDto } from './dto/send-mail.dto';
 import type { MailAttachment } from './mail-attachment.util';
@@ -169,7 +169,7 @@ export class MailService {
         await this.interactionsService.create(
           {
             qualifiedLeadId: dto.qualifiedLeadId,
-            type: InteractionType.MESSAGE,
+            type: InteractionsType.MESSAGE,
             canal: Canal.GMAIL,
             contenu: `Objet : ${dto.subject}\n\n${dto.body}`,
             statutCommunication: StatutMessage.ENVOYE,

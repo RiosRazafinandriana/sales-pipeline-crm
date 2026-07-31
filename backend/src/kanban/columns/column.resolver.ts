@@ -1,0 +1,30 @@
+import { Injectable, NotImplementedException } from "@nestjs/common";
+import { Column } from "../kanban.constants";
+import { IColumnService } from "./column-service.interface";
+import { NouveauColumnService } from "./nouveau/nouveau.service";
+import { EnQualificationColumnService } from "./en-qualification/en-qualification.service";
+
+@Injectable()
+export class ColumnResolver {
+    private readonly servicesMap = new Map<Column, IColumnService>()
+
+    constructor(
+        private readonly nouveauService: NouveauColumnService,
+        private readonly enqualificationService: EnQualificationColumnService
+    ){
+        this.servicesMap.set(Column.NOUVEAU, nouveauService)
+        this.servicesMap.set(Column.EN_QUALIFICATION, enqualificationService)
+    }
+
+    getService(column: Column): IColumnService {
+        const service = this.servicesMap.get(column)
+
+        // La colonne est déjà garantie valide par ParseEnumPipe : une absence ici
+        // ne peut signifier que « colonne légitime, pas encore implémentée ».
+        if (!service) {
+            throw new NotImplementedException(`La colonne "${column}" n'est pas encore prise en charge.`);
+        }
+
+        return service
+    }
+}
