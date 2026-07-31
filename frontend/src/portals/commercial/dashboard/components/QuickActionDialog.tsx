@@ -16,6 +16,10 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import type { CallOutcome } from "../commercialDashboard.api";
+import {
+  getCommercialDialogBehavior,
+  getCommercialDialogCopy,
+} from "../commercialActionUi";
 import type {
   AppointmentType,
   CommercialAction,
@@ -73,87 +77,6 @@ function defaultReminder(): string {
   return toLocalInputValue(value);
 }
 
-function getDialogCopy(action: CommercialAction): {
-  eyebrow: string;
-  title: string;
-  description: string;
-  submitLabel: string;
-} {
-  switch (action.primaryKind) {
-    case "take-lead":
-      return {
-        eyebrow: "Prise en charge",
-        title: "Démarrer la qualification",
-        description:
-          "Le lead passera en qualification et restera accessible dans le pipeline.",
-        submitLabel: "Prendre en charge",
-      };
-    case "call":
-      return {
-        eyebrow: "Compte rendu d’appel",
-        title: "Quel est le résultat de l’appel ?",
-        description:
-          "Le résultat détermine automatiquement la prochaine action proposée.",
-        submitLabel: "Enregistrer le résultat",
-      };
-    case "send-quote":
-      return {
-        eyebrow: "Envoi rapide",
-        title: "Vérifier et envoyer le devis",
-        description:
-          "Contrôlez le destinataire, le message et le document avant l’envoi.",
-        submitLabel: "Envoyer le devis",
-      };
-    case "validate-follow-up":
-      return {
-        eyebrow: "Validation humaine",
-        title: "Relance prête à être envoyée",
-        description:
-          "Le contenu a été préparé automatiquement. Vous gardez le contrôle de l’envoi.",
-        submitLabel: "Valider et envoyer",
-      };
-    case "process-response":
-      return {
-        eyebrow: "Réponse client",
-        title: "Traiter la réponse reçue",
-        description:
-          "Choisissez la prochaine étape commerciale après lecture du message.",
-        submitLabel: "Appliquer la prochaine étape",
-      };
-    case "fix-phone":
-      return {
-        eyebrow: "Coordonnées",
-        title: "Corriger le numéro du prospect",
-        description:
-          "La modification est simulée côté frontend tant qu’aucun endpoint dédié n’est disponible.",
-        submitLabel: "Enregistrer le numéro",
-      };
-    case "prepare-appointment":
-      return {
-        eyebrow: "Rendez-vous",
-        title: "Préparer le prochain rendez-vous",
-        description:
-          "Centralisez l’échéance et les points à aborder avec le prospect.",
-        submitLabel: "Enregistrer le rendez-vous",
-      };
-    case "quote-tracking":
-      return {
-        eyebrow: "Suivi du devis",
-        title: "Chronologie commerciale",
-        description:
-          "Retrouvez les derniers événements et préparez la prochaine relance.",
-        submitLabel: "Fermer",
-      };
-    default:
-      return {
-        eyebrow: "Historique",
-        title: "Activité du lead",
-        description: "Consultez les informations utiles avant d’agir.",
-        submitLabel: "Fermer",
-      };
-  }
-}
-
 export function QuickActionDialog({
   lead,
   action,
@@ -192,7 +115,8 @@ export function QuickActionDialog({
         ? "rdv_closing"
         : "rdv",
   );
-  const copy = getDialogCopy(action);
+  const copy = getCommercialDialogCopy(action);
+  const dialogBehavior = getCommercialDialogBehavior(action);
 
   const reminderIso = useMemo(() => {
     const value = new Date(reminderAt);
@@ -317,12 +241,8 @@ export function QuickActionDialog({
     }
   };
 
-  const isEmailDialog =
-    action.primaryKind === "send-quote" ||
-    action.primaryKind === "validate-follow-up";
-  const isHistoryDialog =
-    action.primaryKind === "quote-tracking" ||
-    action.primaryKind === "view-history";
+  const isEmailDialog = dialogBehavior.isEmailDialog;
+  const isHistoryDialog = dialogBehavior.isHistoryDialog;
 
   return (
     <div className={styles.dialogLayer}>
@@ -759,3 +679,4 @@ export function QuickActionDialog({
     </div>
   );
 }
+
