@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { ScaleLoader } from "react-spinners";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { routes } from "@/shared/constants/routes";
 
@@ -18,11 +17,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
 
   // Affiche un loader pendant le chargement de la session
   if (loading) {
-    return (
-      <div className="loaderOverlay">
-        <ScaleLoader color="var(--brand-gold-light)" />
-      </div>
-    );
+    return null;
   }
 
   // Si une erreur s'est produite, redirige vers login

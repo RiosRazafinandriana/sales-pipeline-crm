@@ -1,614 +1,1219 @@
 import {
-  Activity,
+  AlertTriangle,
   ArrowRight,
-  Bell,
   CalendarDays,
-  Check,
-  ChevronDown,
-  ChevronUp,
+  CheckCircle2,
+  CircleAlert,
   Clock3,
-  Download,
   FileText,
-  FilePlus2,
-  History,
-  LockKeyhole,
+  LayoutDashboard,
+  ListChecks,
+  LoaderCircle,
   Mail,
-  MessageCircle,
-  Mic,
-  Pin,
   Phone,
+  RefreshCw,
   RotateCcw,
   Search,
-  Send,
+  SlidersHorizontal,
+  Sparkles,
   Star,
-  UserRoundCheck,
-  UsersRound,
-  Zap,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { CSSProperties, FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
+import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
+import { sendMail } from "@/features/mail-account/api/mailAccount.api";
 import {
   downloadQuoteDocument,
-  getQuoteApiErrorMessage,
+  getQuoteDocumentFile,
 } from "@/features/quotes/api/quote.api";
 import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
 import { QuoteCreationDialog } from "@/features/quotes/ui/QuoteCreationDialog";
-
-import { RingoverDialer } from "@/features/calling/RingoverDialer";
-import { KanbanColumn } from "./components/KanbanColumn";
-import { KanbanSkeleton } from "./components/KanbanSkeleton";
-import { MetricCard } from "./components/MetricCard";
-import { KANBAN_STAGES } from "./commercialDashboard.constants";
-
-import type { CommercialLead, LeadStage } from "./commercialDashboard.types";
-import styles from "./CommercialDashboardPage.module.css";
-import { useProject } from "@/app/providers/useProject";
+import { ActionCard } from "./components/ActionCard";
+import { LeadDetailsDialog } from "./components/LeadDetailsDialog";
+import {
+  QuickActionDialog,
+  type QuickActionResult,
+} from "./components/QuickActionDialog";
+import {
+  ACTION_BUCKETS,
+  ACTION_FILTERS,
+  PIPELINE_STAGES,
+} from "./commercialDashboard.constants";
+import { buildCommercialActions } from "./commercialActionEngine";
+import { createPipelineFallbackAction } from "./commercialActionPresentation";
+import {
+  cloneCommercialActionWithKind,
+  executeCommercialLeadAction,
+  getAvailableCommercialLeadActions,
+  resolveCommercialLeadActionByPrimaryKind,
+  resolveCommercialLeadAction,
+  type CommercialLeadActionDefinition,
+} from "./commercialActionRegistry";
+import { buildSystemBadges } from "./commercialBadgeEngine";
+import {
+  recordCallOutcome,
+  setLeadPriority,
+  type Commentaire,
+} from "./commercialDashboard.api";
+import type {
+  ActionBucket,
+  ActionCategory,
+  CommercialAction,
+  CommercialLead,
+  LeadBadge,
+  LeadComment,
+  LeadStatus,
+  LeadTreatment,
+} from "./commercialDashboard.types";
+import { useAddCommentaire, useCommentaires } from "./useCommentaires";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
-import { useAddCommentaire, useCommentaires } from "./useCommentaires";
-import { setLeadPriority, type Commentaire } from "./commercialDashboard.api";
+import styles from "./CommercialActionsPage.module.css";
 
-const ALL_FILTERS = "all";
+type DashboardView = "actions" | "pipeline";
+type ActionFilter = "all" | ActionCategory;
+type BucketFilter = "all" | ActionBucket;
 
-type LeadAction = {
-  label: string;
-  targetStage: LeadStage;
-  nextAction: string;
-  newStatusLead?: string;
+type ActionDialogState = {
+  lead: CommercialLead;
+  action: CommercialAction;
 };
 
-const LEAD_ACTIONS: Record<LeadStage, LeadAction[]> = {
-  "to-contact": [
-    {
-      label: "Contact établi",
-      targetStage: "quote-preparation",
-      nextAction: "Préparer la proposition",
-      newStatusLead: "intéressé",
-    },
-  ],
-  // La sortie de cette colonne passe exclusivement par la création du PDF.
-  "quote-preparation": [],
-  "quote-to-send": [
-    {
-      label: "Devis envoyé",
-      targetStage: "waiting",
-      nextAction: "En attente de retour",
-      newStatusLead: "en_attente_reponse",
-    },
-  ],
-  "follow-up": [
-    {
-      label: "Valider la relance",
-      targetStage: "waiting",
-      nextAction: "En attente de retour",
-      newStatusLead: "en_attente_reponse",
-    },
-  ],
-  replied: [
-    {
-      label: "Préparer un devis",
-      targetStage: "quote-preparation",
-      nextAction: "Préparer la proposition",
-    },
-    {
-      label: "Attendre une confirmation",
-      targetStage: "waiting",
-      nextAction: "En attente de confirmation",
-    },
-  ],
-  waiting: [
-    {
-      label: "Client a répondu",
-      targetStage: "replied",
-      nextAction: "Traiter la réponse",
-      newStatusLead: "a_repondu",
-    },
-  ],
+type BadgeStore = {
+  definitions: LeadBadge[];
+  assignments: Record<string, string[]>;
 };
 
-const STAGE_LABELS = Object.fromEntries(
-  KANBAN_STAGES.map((stage) => [stage.id, stage.label]),
-) as Record<LeadStage, string>;
+const BADGE_STORAGE_KEY = "monetiq-flow-commercial-badges";
+const TREATMENT_STORAGE_KEY = "monetiq-flow-commercial-treatments";
 
-function formatArrivalDate(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Date inconnue";
+function loadBadgeStore(): BadgeStore {
+  try {
+    const value = window.localStorage.getItem(BADGE_STORAGE_KEY);
+    if (!value) return { definitions: [], assignments: {} };
+    const parsed = JSON.parse(value) as Partial<BadgeStore>;
+    return {
+      definitions: Array.isArray(parsed.definitions)
+        ? parsed.definitions
+        : [],
+      assignments: parsed.assignments ?? {},
+    };
+  } catch {
+    return { definitions: [], assignments: {} };
   }
-
-  return new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "medium",
-  }).format(date);
 }
 
-function formatReminderDate(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "Date inconnue";
+function loadTreatmentStore(): Record<string, LeadTreatment> {
+  try {
+    const value = window.localStorage.getItem(TREATMENT_STORAGE_KEY);
+    return value
+      ? (JSON.parse(value) as Record<string, LeadTreatment>)
+      : {};
+  } catch {
+    return {};
   }
-
-  return new Intl.DateTimeFormat("fr-FR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
 }
 
-function formatCommentDate(value: string) {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "À l’instant";
-  }
-
-  return new Intl.DateTimeFormat("fr-FR", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
-}
-
-function getUserDisplayName(email?: string) {
-  if (!email) {
-    return "Utilisateur connecté";
-  }
-
-  const localPart = email.split("@")[0] ?? "";
-  const parts = localPart.split(/[._-]+/).filter(Boolean);
-
-  if (parts.length < 2) {
-    return localPart || "Utilisateur connecté";
-  }
-
-  return parts
+function getUserDisplayName(email?: string): string {
+  if (!email) return "Commercial";
+  return email
+    .split("@")[0]
+    .split(/[._-]+/)
+    .filter(Boolean)
     .slice(0, 2)
     .map((part) => `${part.charAt(0).toUpperCase()}${part.slice(1)}`)
     .join(" ");
 }
 
-function getCommentAuthorName(comment: Commentaire) {
+function mapComment(comment: Commentaire): LeadComment {
   const account = comment.commercial_accounts;
-
-  if (account) {
-    const fullName =
-      `${account.first_name ?? ""} ${account.last_name ?? ""}`.trim();
-    if (fullName) {
-      return fullName;
-    }
-  }
-
-  if (comment.auteur_type === "lead" || comment.auteur_type === "client") {
-    return "Client";
-  }
-
-  return "Équipe commerciale";
-}
-
-function getInitials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-}
-
-function getReminderInputValues(value?: string) {
-  const date = value ? new Date(value) : new Date();
-
-  if (!value) {
-    date.setDate(date.getDate() + 1);
-    date.setHours(9, 0, 0, 0);
-  }
-
-  const localDate = new Date(
-    date.getTime() - date.getTimezoneOffset() * 60_000,
-  );
-
+  const accountName = account
+    ? `${account.first_name ?? ""} ${account.last_name ?? ""}`.trim()
+    : "";
   return {
-    date: localDate.toISOString().slice(0, 10),
-    time: localDate.toISOString().slice(11, 16),
+    id: comment.id,
+    authorId: comment.commercial_id ?? comment.auteur_type,
+    authorName:
+      accountName ||
+      (comment.auteur_type === "lead" || comment.auteur_type === "client"
+        ? "Client"
+        : "Équipe commerciale"),
+    content: comment.contenu ?? "",
+    createdAt: comment.created_at,
   };
+}
+
+function matchesSearch(lead: CommercialLead, search: string): boolean {
+  const value = search.trim().toLocaleLowerCase("fr");
+  if (!value) return true;
+
+  return [
+    lead.company,
+    lead.email,
+    lead.phone,
+    lead.source,
+    lead.description,
+    ...Object.values(lead.customFields).map(String),
+  ].some((field) => field.toLocaleLowerCase("fr").includes(value));
 }
 
 export default function CommercialDashboardPage() {
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { currentProject } = useProject();
+  const { user } = useAuth();
   const projectId = currentProject?.id;
-
+  const currentUserId = user?.id ?? "local-commercial";
+  const currentUserName = getUserDisplayName(user?.email);
+  const statusMutation = useUpdateLeadStatus();
+  const addCommentMutation = useAddCommentaire();
   const {
     data: fetchedLeads,
-    isLoading: isLeadsLoading,
-    isError: isLeadsError,
-    refetch: refetchLeads,
+    isLoading,
+    isError,
+    refetch,
   } = useCommercialKanbanLeads(projectId);
 
-  // Copie locale modifiable (actions rapides, drag&drop, commentaires...)
-  // resynchronisée à chaque nouveau fetch réussi. On ajuste le state pendant
-  // le rendu plutôt que dans un effect, pour éviter un rendu en cascade
-  // (voir https://react.dev/learn/you-might-not-need-an-effect).
-  const [leads, setLeads] = useState<CommercialLead[]>([]);
-  const [syncedFetchedLeads, setSyncedFetchedLeads] = useState<
-    CommercialLead[] | undefined
-  >(undefined);
-
-  if (fetchedLeads && fetchedLeads !== syncedFetchedLeads) {
-    setSyncedFetchedLeads(fetchedLeads);
-    setLeads(fetchedLeads);
-    console.log(fetchedLeads);
-  }
-
+  const [overrides, setOverrides] = useState<
+    Record<string, Partial<CommercialLead>>
+  >({});
   const [search, setSearch] = useState("");
-  const [source, setSource] = useState(ALL_FILTERS);
-  const [priority, setPriority] = useState(ALL_FILTERS);
-  const [owner, setOwner] = useState(ALL_FILTERS);
-
-  const [selectedLead, setSelectedLead] = useState<CommercialLead | null>(null);
-  const [ringoverLead, setRingoverLead] = useState<CommercialLead | null>(null);
+  const [actionFilter, setActionFilter] = useState<ActionFilter>("all");
+  const [bucketFilter, setBucketFilter] = useState<BucketFilter>("all");
+  const [priorityOnly, setPriorityOnly] = useState(false);
+  const [dialog, setDialog] = useState<ActionDialogState | null>(null);
+  const [ringoverAction, setRingoverAction] =
+    useState<ActionDialogState | null>(null);
   const [quoteLead, setQuoteLead] = useState<CommercialLead | null>(null);
+  const [detailsLeadId, setDetailsLeadId] = useState<string | null>(() =>
+    searchParams.get("lead"),
+  );
+  const [badgeStore, setBadgeStore] = useState<BadgeStore>(loadBadgeStore);
+  const [treatmentStore, setTreatmentStore] =
+    useState<Record<string, LeadTreatment>>(loadTreatmentStore);
+  const [localComments, setLocalComments] = useState<
+    Record<string, LeadComment[]>
+  >({});
+  const [isExecuting, setIsExecuting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [downloadingQuoteId, setDownloadingQuoteId] = useState<string | null>(
     null,
   );
-  const [quoteDownloadError, setQuoteDownloadError] = useState<string | null>(
-    null,
+  const commentsQuery = useCommentaires(detailsLeadId ?? "");
+
+  const view: DashboardView =
+    searchParams.get("view") === "pipeline" ? "pipeline" : "actions";
+  const leads = useMemo(
+    () =>
+      fetchedLeads.map((lead) => ({
+        ...lead,
+        ...overrides[lead.id],
+        ...(treatmentStore[lead.id]
+          ? { treatment: treatmentStore[lead.id] }
+          : {}),
+      })),
+    [fetchedLeads, overrides, treatmentStore],
   );
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [reminderOpen, setReminderOpen] = useState(false);
-  const [reminderDate, setReminderDate] = useState("");
-  const [reminderTime, setReminderTime] = useState("");
-  const [newComment, setNewComment] = useState("");
-  const [isModalClosing, setIsModalClosing] = useState(false);
-  const [pendingActionKey, setPendingActionKey] = useState<string | null>(null);
-  const [justMovedLeadId, setJustMovedLeadId] = useState<string | null>(null);
-
-  const currentUserId = user?.id ?? "local-user";
-  const currentUserName = getUserDisplayName(user?.email);
-
-  // const { mutate, isPending } = useUpdateLeadStatus();
-  const { mutate } = useUpdateLeadStatus();
-
-  const {
-    data: commentairesResponse,
-    isLoading: isCommentsLoading,
-    isError: isCommentsError,
-  } = useCommentaires(selectedLead?.id ?? "");
-  const comments = commentairesResponse?.data ?? [];
-
-  const { mutate: addCommentaireMutate, isPending: isAddingComment } =
-    useAddCommentaire();
-
-  const metrics = useMemo(
-    () => ({
-      total: leads.length,
-      overdue: leads.filter((lead) => lead.overdue).length,
-      dueToday: leads.filter((lead) => lead.dueToday).length,
-      noRecentActivity: leads.filter((lead) => lead.noRecentActivity).length,
-    }),
+  const actions = useMemo(() => buildCommercialActions(leads), [leads]);
+  const leadById = useMemo(
+    () => new Map(leads.map((lead) => [lead.id, lead])),
     [leads],
   );
+  const actionByLeadId = useMemo(
+    () => new Map(actions.map((action) => [action.leadId, action])),
+    [actions],
+  );
+  const detailsLead = detailsLeadId ? leadById.get(detailsLeadId) : undefined;
+  const detailsAction = detailsLeadId
+    ? actionByLeadId.get(detailsLeadId)
+    : undefined;
+  const apiComments = useMemo(
+    () => (commentsQuery.data?.data ?? []).map(mapComment),
+    [commentsQuery.data],
+  );
+  const detailsComments = useMemo(() => {
+    if (!detailsLeadId) return [];
+    const allComments = [
+      ...(detailsLead?.comments ?? []),
+      ...apiComments,
+      ...(localComments[detailsLeadId] ?? []),
+    ];
+    return Array.from(
+      new Map(allComments.map((comment) => [comment.id, comment])).values(),
+    ).sort(
+      (left, right) =>
+        new Date(left.createdAt).getTime() -
+        new Date(right.createdAt).getTime(),
+    );
+  }, [apiComments, detailsLead?.comments, detailsLeadId, localComments]);
 
-  const filteredLeads = useMemo(() => {
-    const normalizedSearch = search.trim().toLocaleLowerCase("fr");
+  const detailsAvailableActions = useMemo(
+    () =>
+      detailsLead
+        ? getAvailableCommercialLeadActions(detailsLead, detailsAction ?? null)
+        : [],
+    [detailsAction, detailsLead],
+  );
 
-    return leads.filter((lead) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        [lead.company, lead.country, lead.source, lead.action].some((value) =>
-          value.toLocaleLowerCase("fr").includes(normalizedSearch),
+  const filteredActions = useMemo(
+    () =>
+      actions.filter((action) => {
+        const lead = leadById.get(action.leadId);
+        if (!lead) return false;
+        return (
+          matchesSearch(lead, search) &&
+          (actionFilter === "all" || action.category === actionFilter) &&
+          (bucketFilter === "all" || action.bucket === bucketFilter) &&
+          (!priorityOnly || lead.isPriority)
         );
+      }),
+    [
+      actionFilter,
+      actions,
+      bucketFilter,
+      leadById,
+      priorityOnly,
+      search,
+    ],
+  );
 
-      return (
-        matchesSearch &&
-        (source === ALL_FILTERS || lead.source === source) &&
-        (priority === ALL_FILTERS || lead.isPriority) &&
-        (owner === ALL_FILTERS || lead.owner === owner)
-      );
-    });
-  }, [leads, owner, priority, search, source]);
-
-  const activeFilters = [source, priority, owner].filter(
-    (value) => value !== ALL_FILTERS,
-  ).length;
-
-  const resetFilters = () => {
-    setSearch("");
-    setSource(ALL_FILTERS);
-    setPriority(ALL_FILTERS);
-    setOwner(ALL_FILTERS);
-  };
-
-  useEffect(() => {
-    if (!selectedLead) {
-      return;
-    }
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setSelectedLead(null);
-        setHistoryOpen(false);
-      }
-    };
-
-    window.addEventListener("keydown", handleEscape);
-
-    return () => {
-      window.removeEventListener("keydown", handleEscape);
-    };
-  }, [selectedLead]);
-
-  const openLead = (lead: CommercialLead) => {
-    const reminderValues = getReminderInputValues(lead.appointmentAt);
-
-    setHistoryOpen(false);
-    setReminderOpen(false);
-    setReminderDate(reminderValues.date);
-    setReminderTime(reminderValues.time);
-    setNewComment("");
-    setSelectedLead(lead);
-  };
-
-  const closeLead = () => {
-    if (!selectedLead) return;
-    setIsModalClosing(true);
-    window.setTimeout(() => {
-      setSelectedLead(null);
-      setHistoryOpen(false);
-      setReminderOpen(false);
-      setNewComment("");
-      setIsModalClosing(false);
-    }, 200);
-  };
-
-  useEffect(() => {
-    if (!justMovedLeadId) return;
-    const timeout = window.setTimeout(() => setJustMovedLeadId(null), 900);
-    return () => window.clearTimeout(timeout);
-  }, [justMovedLeadId]);
-
-  const updateLead = (leadId: string, updates: Partial<CommercialLead>) => {
-    setLeads((currentLeads) =>
-      currentLeads.map((lead) =>
-        lead.id === leadId ? { ...lead, ...updates } : lead,
+  const filteredPipelineLeads = useMemo(
+    () =>
+      leads.filter(
+        (lead) =>
+          matchesSearch(lead, search) && (!priorityOnly || lead.isPriority),
       ),
+    [leads, priorityOnly, search],
+  );
+
+  const summary = useMemo(
+    () => ({
+      overdue: actions.filter((action) => action.bucket === "overdue").length,
+      calls: actions.filter((action) => action.category === "call").length,
+      quotes: actions.filter((action) => action.category === "quote").length,
+      followUps: actions.filter(
+        (action) => action.category === "follow-up",
+      ).length,
+      responses: actions.filter(
+        (action) => action.category === "response",
+      ).length,
+    }),
+    [actions],
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const timeout = window.setTimeout(() => setToast(null), 4200);
+    return () => window.clearTimeout(timeout);
+  }, [toast]);
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      BADGE_STORAGE_KEY,
+      JSON.stringify(badgeStore),
     );
-    setSelectedLead((currentLead) =>
-      currentLead?.id === leadId ? { ...currentLead, ...updates } : currentLead,
+  }, [badgeStore]);
+
+  useEffect(() => {
+    window.localStorage.setItem(
+      TREATMENT_STORAGE_KEY,
+      JSON.stringify(treatmentStore),
     );
-  };
+  }, [treatmentStore]);
 
-  const performAction = (leadId: string, action: LeadAction) => {
-    if (pendingActionKey) return;
+  useEffect(() => {
+    const syncTreatments = (event: StorageEvent) => {
+      if (event.key !== TREATMENT_STORAGE_KEY) return;
+      setTreatmentStore(loadTreatmentStore());
+    };
+    window.addEventListener("storage", syncTreatments);
+    return () => window.removeEventListener("storage", syncTreatments);
+  }, []);
 
-    const actionKey = `${action.label}-${action.targetStage}`;
-    setPendingActionKey(actionKey);
-
-    updateLead(leadId, {
-      stage: action.targetStage,
-      action: action.nextAction,
-      responseLabel:
-        action.targetStage === "replied"
-          ? "Réponse reçue à l'instant"
-          : undefined,
-    });
-    if (action.newStatusLead) {
-      mutate({ leadId, status: action.newStatusLead });
-    }
-
-    window.setTimeout(() => {
-      setPendingActionKey(null);
-      closeLead();
-      setJustMovedLeadId(leadId);
-    }, 320);
-  };
-
-  const togglePriority = (lead: CommercialLead) => {
-    updateLead(lead.id, { isPriority: !lead.isPriority });
-    setLeadPriority(lead.id, !lead.isPriority);
-  };
-
-  const scheduleReminder = (
-    event: FormEvent<HTMLFormElement>,
+  const updateLocalLead = (
     leadId: string,
+    updates: Partial<CommercialLead>,
   ) => {
-    event.preventDefault();
-    const nextReminder = new Date(`${reminderDate}T${reminderTime}`);
+    setOverrides((current) => ({
+      ...current,
+      [leadId]: { ...current[leadId], ...updates },
+    }));
+  };
 
-    if (Number.isNaN(nextReminder.getTime())) {
+  const changeView = (nextView: DashboardView) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextView === "actions") next.delete("view");
+    else next.set("view", nextView);
+    setSearchParams(next, { replace: true });
+  };
+
+  const selectSummaryFilter = (
+    category: ActionFilter,
+    bucket: BucketFilter = "all",
+  ) => {
+    setActionFilter(category);
+    setBucketFilter(bucket);
+    changeView("actions");
+  };
+
+  const openDialog = (lead: CommercialLead, action: CommercialAction) => {
+    setActionError(null);
+    setDialog({ lead, action });
+  };
+
+  const openCall = (lead: CommercialLead, action: CommercialAction) => {
+    if (!lead.phone) {
+      openDialog(
+        lead,
+        cloneCommercialActionWithKind(action, "fix-phone", "Corriger"),
+      );
       return;
     }
-
-    updateLead(leadId, { appointmentAt: nextReminder.toISOString() });
-    setReminderOpen(false);
+    setRingoverAction({
+      lead,
+      action: cloneCommercialActionWithKind(
+        action,
+        "call",
+        "Enregistrer le résultat",
+      ),
+    });
   };
 
   const toggleTreatment = (lead: CommercialLead) => {
-    if (!lead.treatment) {
-      updateLead(lead.id, {
-        treatment: {
+    if (lead.treatment && lead.treatment.userId !== currentUserId) {
+      setToast(
+        `${lead.company} est déjà en traitement par ${lead.treatment.userName}.`,
+      );
+      return;
+    }
+
+    const releasing = lead.treatment?.userId === currentUserId;
+    const nextTreatment: LeadTreatment | undefined = releasing
+      ? undefined
+      : {
           userId: currentUserId,
           userName: currentUserName,
           startedAt: new Date().toISOString(),
-        },
+        };
+    updateLocalLead(lead.id, { treatment: nextTreatment });
+    setTreatmentStore((current) => {
+      const next = { ...current };
+      if (nextTreatment) next[lead.id] = nextTreatment;
+      else delete next[lead.id];
+      return next;
+    });
+    setToast(
+      lead.treatment?.userId === currentUserId
+        ? `${lead.company} est de nouveau disponible pour l’équipe.`
+        : `Traitement de ${lead.company} démarré par vous.`,
+    );
+  };
+
+  const handlePrimary = (
+    lead: CommercialLead,
+    action: CommercialAction,
+  ) => {
+    if (lead.treatment && lead.treatment.userId !== currentUserId) {
+      setToast(
+        `Action verrouillée : ${lead.treatment.userName} traite cette carte.`,
+      );
+      return;
+    }
+
+    if (!lead.treatment) {
+      const nextTreatment: LeadTreatment = {
+        userId: currentUserId,
+        userName: currentUserName,
+        startedAt: new Date().toISOString(),
+      };
+      updateLocalLead(lead.id, { treatment: nextTreatment });
+      setTreatmentStore((current) => ({
+        ...current,
+        [lead.id]: nextTreatment,
+      }));
+    }
+    setDetailsLeadId(null);
+
+    const registryActionId = resolveCommercialLeadActionByPrimaryKind(
+      action.primaryKind,
+    );
+
+    if (registryActionId) {
+      void executeCommercialLeadAction(registryActionId, {
+        lead,
+        action,
+        openCall,
+        openDialog,
+        openMessage: openLeadMessage,
+        openQuoteCreation: setQuoteLead,
+        openQuoteEdition,
+        downloadQuote: downloadLeadQuote,
+        updateStatus,
+        openDetails: (value) => setDetailsLeadId(value.id),
+        showToast: setToast,
       });
       return;
     }
 
-    if (lead.treatment.userId === currentUserId) {
-      updateLead(lead.id, { treatment: undefined });
-    }
+    openDialog(lead, action);
   };
 
-  const addComment = (
-    event: FormEvent<HTMLFormElement>,
+  const updateStatus = async (
     lead: CommercialLead,
+    status: LeadStatus,
+    simulate: boolean,
   ) => {
-    event.preventDefault();
-    const content = newComment.trim();
-
-    if (!content || isAddingComment) {
-      return;
+    if (!simulate) {
+      await statusMutation.mutateAsync({ leadId: lead.id, status });
     }
-
-    addCommentaireMutate(
-      { leadId: lead.id, contenu: content },
-      {
-        onSuccess: () => setNewComment(""),
-      },
-    );
+    updateLocalLead(lead.id, { leadStatus: status });
   };
 
-  const downloadQuote = async (lead: CommercialLead) => {
-    if (!lead.quote || downloadingQuoteId) return;
-    setDownloadingQuoteId(lead.quote.id);
-    setQuoteDownloadError(null);
+  const completeQuickAction = async (result: QuickActionResult) => {
+    if (!dialog) return;
+    const { lead } = dialog;
+    const qaSimulation =
+      lead.id.startsWith("qa-") ||
+      import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
+    const simulateState = result.mockOnly || qaSimulation;
+
+    setIsExecuting(true);
+    setActionError(null);
 
     try {
-      await downloadQuoteDocument(lead.quote);
-    } catch (error) {
-      setQuoteDownloadError(
-        getQuoteApiErrorMessage(
-          error,
-          "Le fichier du devis n’a pas pu être téléchargé.",
-        ),
+      if (result.email && !qaSimulation) {
+        const attachments: File[] = [];
+        if (lead.quote?.documentUrl) {
+          attachments.push(await getQuoteDocumentFile(lead.quote));
+        }
+        await sendMail({
+          to: result.email.to,
+          subject: result.email.subject,
+          body: result.email.body,
+          qualifiedLeadId: lead.id,
+          attachments,
+        });
+      }
+
+      if (
+        result.call &&
+        !qaSimulation &&
+        !result.mockOnly &&
+        result.call.outcome !== "messagerie"
+      ) {
+        const targetAfterCall =
+          result.call.outcome === "a_repondu" &&
+          result.call.resultingLeadStatus === "devis_a_envoyer"
+            ? "intéressé"
+            : result.call.resultingLeadStatus;
+        const needsSeparateReminder =
+          result.call.outcome === "nrp" &&
+          Boolean(result.call.recontactDate);
+
+        await recordCallOutcome({
+          leadId: lead.id,
+          outcome: result.call.outcome,
+          content: result.call.content,
+          resultingLeadStatus: targetAfterCall,
+          recontactDate: needsSeparateReminder
+            ? undefined
+            : result.call.recontactDate,
+        });
+
+        if (needsSeparateReminder) {
+          await statusMutation.mutateAsync({
+            leadId: lead.id,
+            status: "a_recontacter",
+            recontactDate: result.call.recontactDate,
+          });
+        }
+
+        if (result.call.resultingLeadStatus === "devis_a_envoyer") {
+          await statusMutation.mutateAsync({
+            leadId: lead.id,
+            status: "devis_a_envoyer",
+          });
+        }
+      } else if (result.status) {
+        await updateStatus(lead, result.status, simulateState);
+      }
+
+      updateLocalLead(lead.id, {
+        ...(result.status ? { leadStatus: result.status } : {}),
+        ...(result.appointmentAt
+          ? { appointmentAt: result.appointmentAt }
+          : {}),
+        ...(result.phone ? { phone: result.phone } : {}),
+        ...(result.appointmentType
+          ? {
+              customFields: {
+                ...lead.customFields,
+                appointment_type: result.appointmentType,
+                type_rdv: result.appointmentType,
+                prochaine_action: result.appointmentType,
+              },
+            }
+          : {}),
+        ...(result.call
+          ? {
+              customFields: {
+                ...lead.customFields,
+                ...(result.appointmentType
+                  ? {
+                      appointment_type: result.appointmentType,
+                      type_rdv: result.appointmentType,
+                    }
+                  : {}),
+                statut_communication: result.call.outcome,
+              },
+            }
+          : {}),
+      });
+      setDialog(null);
+      setToast(
+        result.mockOnly
+          ? `${result.toast} Donnée simulée côté frontend.`
+          : result.toast,
       );
+      if (!qaSimulation) refetch();
+    } catch (error) {
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : "L’action n’a pas pu être finalisée.",
+      );
+    } finally {
+      setIsExecuting(false);
+    }
+  };
+
+  const downloadQuote = async (quote: QuoteAttachment) => {
+    if (downloadingQuoteId) return;
+    setDownloadingQuoteId(quote.id);
+    try {
+      await downloadQuoteDocument(quote);
+      setToast(`Téléchargement de ${quote.fileName} lancé.`);
+    } catch {
+      setToast("Le document du devis n’est pas disponible.");
     } finally {
       setDownloadingQuoteId(null);
     }
   };
 
+  const openLeadMessage = (lead: CommercialLead) => {
+    navigate(
+      buildMailComposePath({
+        to: lead.email,
+        name: lead.company,
+        leadId: lead.id,
+      }),
+    );
+  };
+
+  const openQuoteEdition = (lead: CommercialLead) => {
+    if (lead.quote) {
+      navigate(`/commercial/devis/${lead.quote.id}`);
+      return;
+    }
+    setQuoteLead(lead);
+  };
+
+  const downloadLeadQuote = async (lead: CommercialLead) => {
+    if (!lead.quote) {
+      setToast("Aucun devis actif n’est disponible pour ce lead.");
+      return;
+    }
+    await downloadQuote(lead.quote);
+  };
+
+  const runLeadAction = async (
+    lead: CommercialLead,
+    action: CommercialAction,
+    actionDefinition: CommercialLeadActionDefinition,
+  ) => {
+    if (lead.treatment && lead.treatment.userId !== currentUserId) {
+      setToast(
+        `Action verrouillée : ${lead.treatment.userName} traite cette carte.`,
+      );
+      return;
+    }
+
+    try {
+      await executeCommercialLeadAction(actionDefinition.id, {
+        lead,
+        action,
+        openCall,
+        openDialog,
+        openMessage: openLeadMessage,
+        openQuoteCreation: setQuoteLead,
+        openQuoteEdition,
+        downloadQuote: downloadLeadQuote,
+        updateStatus,
+        openDetails: (value) => setDetailsLeadId(value.id),
+        showToast: setToast,
+      });
+    } catch {
+      setToast("L’action n’a pas pu être exécutée.");
+    }
+  };
+
+  const handleSecondary = async (
+    lead: CommercialLead,
+    action: CommercialAction,
+    label: string,
+  ) => {
+    const actionId = resolveCommercialLeadAction(label);
+    if (actionId) {
+      await runLeadAction(lead, action, {
+        id: actionId,
+        label,
+        aliases: [label],
+      });
+      return;
+    }
+
+    setToast(`${label} : action préparée côté frontend.`);
+  };
+
   const quoteCreated = (quote: QuoteAttachment) => {
     if (!quoteLead) return;
-
-    updateLead(quoteLead.id, {
-      stage: "quote-to-send",
-      action: "Envoyer le devis",
+    updateLocalLead(quoteLead.id, {
       quote,
+      leadStatus: "devis_a_envoyer",
     });
     setQuoteLead(null);
-    setSelectedLead(null);
-    setJustMovedLeadId(quoteLead.id);
-    refetchLeads();
+    setToast(`Le devis ${quote.number} est prêt à être complété.`);
+    refetch();
+  };
+
+  const togglePriority = async (lead: CommercialLead) => {
+    const nextPriority = !lead.isPriority;
+    updateLocalLead(lead.id, { isPriority: nextPriority });
+    if (!lead.id.startsWith("qa-")) {
+      try {
+        await setLeadPriority(lead.id, nextPriority);
+      } catch {
+        updateLocalLead(lead.id, { isPriority: !nextPriority });
+        setToast("La priorité n’a pas pu être enregistrée.");
+      }
+    }
+  };
+
+  const toggleCustomBadge = (leadId: string, badgeId: string) => {
+    setBadgeStore((current) => {
+      const assigned = current.assignments[leadId] ?? [];
+      const nextAssigned = assigned.includes(badgeId)
+        ? assigned.filter((id) => id !== badgeId)
+        : [...assigned, badgeId];
+      return {
+        ...current,
+        assignments: {
+          ...current.assignments,
+          [leadId]: nextAssigned,
+        },
+      };
+    });
+  };
+
+  const createCustomBadge = (
+    leadId: string,
+    label: string,
+    color: string,
+  ) => {
+    const badge: LeadBadge = {
+      id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      label,
+      color,
+      source: "custom",
+      description: "Badge personnalisé créé par un utilisateur.",
+    };
+    setBadgeStore((current) => ({
+      definitions: [...current.definitions, badge],
+      assignments: {
+        ...current.assignments,
+        [leadId]: [...(current.assignments[leadId] ?? []), badge.id],
+      },
+    }));
+    setToast(`Badge « ${label} » créé et ajouté à la carte.`);
+  };
+
+  const addLeadComment = (lead: CommercialLead, content: string) => {
+    const localComment: LeadComment = {
+      id: `local-comment-${Date.now()}`,
+      authorId: currentUserId,
+      authorName: currentUserName,
+      content,
+      createdAt: new Date().toISOString(),
+    };
+    const simulate =
+      lead.id.startsWith("qa-") ||
+      import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
+
+    if (simulate) {
+      setLocalComments((current) => ({
+        ...current,
+        [lead.id]: [...(current[lead.id] ?? []), localComment],
+      }));
+      updateLocalLead(lead.id, {
+        comments: [...lead.comments, localComment],
+      });
+      return;
+    }
+
+    addCommentMutation.mutate(
+      { leadId: lead.id, contenu: content },
+      {
+        onSuccess: () => {
+          updateLocalLead(lead.id, {
+            comments: [...lead.comments, localComment],
+          });
+        },
+        onError: () => {
+          setToast("Le commentaire n’a pas pu être ajouté.");
+        },
+      },
+    );
+  };
+
+  const resetFilters = () => {
+    setSearch("");
+    setActionFilter("all");
+    setBucketFilter("all");
+    setPriorityOnly(false);
   };
 
   return (
     <section className={styles.page}>
-      <div className={styles.metricsGrid}>
-        <MetricCard
-          label="À traiter"
-          value={metrics.total}
-          caption="Leads à prendre en charge"
-          icon={UsersRound}
-          tone="blue"
-        />
-        <MetricCard
-          label="En retard"
-          value={metrics.overdue}
-          caption="Actions dépassées"
-          icon={Clock3}
-          tone="amber"
-        />
-        <MetricCard
-          label="Aujourd'hui"
-          value={metrics.dueToday}
-          caption="Actions prévues aujourd'hui"
-          icon={CalendarDays}
-          tone="cyan"
-        />
-        <MetricCard
-          label="Sans activité"
-          value={metrics.noRecentActivity}
-          caption="Leads sans activité récente"
-          icon={Activity}
-          tone="teal"
-        />
+      <div className={styles.viewBar}>
+        <div
+          className={styles.viewTabs}
+          role="tablist"
+          aria-label="Vue commerciale"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "actions"}
+            className={view === "actions" ? styles.viewTabActive : ""}
+            onClick={() => changeView("actions")}
+          >
+            <ListChecks size={16} />
+            Mes actions
+            <span>{actions.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={view === "pipeline"}
+            className={view === "pipeline" ? styles.viewTabActive : ""}
+            onClick={() => changeView("pipeline")}
+          >
+            <LayoutDashboard size={16} />
+            Pipeline commercial
+            <span>{leads.length}</span>
+          </button>
+        </div>
+        <div className={styles.viewContext}>
+          <span className={styles.liveDot} />
+          <span>Données synchronisées</span>
+          <strong>{currentProject?.name ?? "Projet actif"}</strong>
+        </div>
       </div>
 
-      <section className={styles.toolbar} aria-label="Filtres des leads">
-        <label className={styles.searchBox}>
-          <Search size={17} aria-hidden="true" />
-          <span className={styles.srOnly}>Rechercher un lead</span>
+      {view === "actions" && (
+        <section className={styles.summaryGrid} aria-label="Résumé des actions">
+          <button
+            type="button"
+            data-tone="danger"
+            data-active={bucketFilter === "overdue"}
+            onClick={() => selectSummaryFilter("all", "overdue")}
+          >
+            <span className={styles.summaryIcon}>
+              <Clock3 size={18} />
+            </span>
+            <span>
+              <strong>{summary.overdue}</strong>
+              <small>En retard</small>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+          <button
+            type="button"
+            data-tone="info"
+            data-active={actionFilter === "call"}
+            onClick={() => selectSummaryFilter("call")}
+          >
+            <span className={styles.summaryIcon}>
+              <Phone size={18} />
+            </span>
+            <span>
+              <strong>{summary.calls}</strong>
+              <small>Appels à effectuer</small>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+          <button
+            type="button"
+            data-tone="warning"
+            data-active={actionFilter === "quote"}
+            onClick={() => selectSummaryFilter("quote")}
+          >
+            <span className={styles.summaryIcon}>
+              <FileText size={18} />
+            </span>
+            <span>
+              <strong>{summary.quotes}</strong>
+              <small>Devis à traiter</small>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+          <button
+            type="button"
+            data-tone="warning"
+            data-active={actionFilter === "follow-up"}
+            onClick={() => selectSummaryFilter("follow-up")}
+          >
+            <span className={styles.summaryIcon}>
+              <RefreshCw size={18} />
+            </span>
+            <span>
+              <strong>{summary.followUps}</strong>
+              <small>Relances à valider</small>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+          <button
+            type="button"
+            data-tone="success"
+            data-active={actionFilter === "response"}
+            onClick={() => selectSummaryFilter("response")}
+          >
+            <span className={styles.summaryIcon}>
+              <Mail size={18} />
+            </span>
+            <span>
+              <strong>{summary.responses}</strong>
+              <small>Réponses clients</small>
+            </span>
+            <ArrowRight size={15} />
+          </button>
+        </section>
+      )}
+
+      <section className={styles.toolbar}>
+        <label className={styles.searchField}>
+          <Search size={16} />
           <input
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Rechercher un lead..."
+            placeholder="Rechercher un lead, un e-mail, un projet…"
           />
+          {search && (
+            <button
+              type="button"
+              aria-label="Effacer la recherche"
+              onClick={() => setSearch("")}
+            >
+              <X size={14} />
+            </button>
+          )}
         </label>
+
+        {view === "actions" && (
+          <div className={styles.filterScroller}>
+            {ACTION_FILTERS.map((filter) => {
+              const count =
+                filter.id === "all"
+                  ? actions.length
+                  : actions.filter((action) => action.category === filter.id)
+                      .length;
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  className={
+                    actionFilter === filter.id ? styles.filterActive : ""
+                  }
+                  onClick={() => {
+                    setActionFilter(filter.id);
+                    setBucketFilter("all");
+                  }}
+                >
+                  {filter.label}
+                  <span>{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <button
           type="button"
-          className={styles.resetButton}
-          onClick={resetFilters}
-          disabled={!search && activeFilters === 0}
+          className={`${styles.priorityFilter} ${
+            priorityOnly ? styles.priorityFilterActive : ""
+          }`}
+          onClick={() => setPriorityOnly((value) => !value)}
+        >
+          <Star size={14} fill={priorityOnly ? "currentColor" : "none"} />
+          Prioritaires
+        </button>
+
+        <button
+          type="button"
+          className={styles.refreshButton}
+          aria-label="Actualiser les données"
+          onClick={refetch}
         >
           <RotateCcw size={15} />
-          Réinitialiser
         </button>
       </section>
 
-      <div className={styles.boardMeta} aria-live="polite">
-        <span>
-          {isLeadsLoading
-            ? "Chargement des opportunités…"
-            : `${filteredLeads.length} opportunités affichées`}
-        </span>
-        <span className={styles.dragHint}>
-          Ouvrez une carte pour effectuer une action
-        </span>
-      </div>
-
-      {quoteDownloadError && (
-        <div className={styles.boardMeta} role="alert">
-          {quoteDownloadError}
-        </div>
-      )}
-
-      {isLeadsLoading && (
-        <div className={styles.boardScroll}>
-          <KanbanSkeleton />
-        </div>
-      )}
-
-      {isLeadsError && !isLeadsLoading && (
-        <div className={styles.boardMeta}>
-          Impossible de charger les leads.{" "}
-          <button type="button" onClick={() => refetchLeads()}>
-            Réessayer
+      {(search ||
+        actionFilter !== "all" ||
+        bucketFilter !== "all" ||
+        priorityOnly) && (
+        <div className={styles.activeFilterLine}>
+          <SlidersHorizontal size={13} />
+          <span>
+            {view === "actions"
+              ? `${filteredActions.length} action${filteredActions.length > 1 ? "s" : ""}`
+              : `${filteredPipelineLeads.length} lead${filteredPipelineLeads.length > 1 ? "s" : ""}`}
+          </span>
+          {bucketFilter !== "all" && (
+            <button type="button" onClick={() => setBucketFilter("all")}>
+              {ACTION_BUCKETS.find((bucket) => bucket.id === bucketFilter)
+                ?.label ?? bucketFilter}
+              <X size={11} />
+            </button>
+          )}
+          <button type="button" onClick={resetFilters}>
+            Réinitialiser
           </button>
         </div>
       )}
 
-      {!isLeadsLoading && !isLeadsError && (
-        <div className={styles.boardScroll}>
-          <div className={styles.kanbanBoard}>
-            {KANBAN_STAGES.map((stage) => (
-              <KanbanColumn
-                key={stage.id}
-                stage={stage}
-                leads={filteredLeads.filter((lead) => lead.stage === stage.id)}
-                onOpenLead={openLead}
-                onCallLead={setRingoverLead}
-                onCreateQuote={setQuoteLead}
-                onDownloadQuote={downloadQuote}
-                downloadingQuoteId={downloadingQuoteId}
-                justMovedLeadId={justMovedLeadId}
-              />
-            ))}
+      {isLoading ? (
+        <div className={styles.loadingState}>
+          <LoaderCircle size={24} />
+          <strong>Organisation de vos actions commerciales…</strong>
+          <span>Les priorités et échéances sont en cours de calcul.</span>
+        </div>
+      ) : isError ? (
+        <div className={styles.errorState}>
+          <CircleAlert size={24} />
+          <div>
+            <strong>Impossible de charger les leads</strong>
+            <span>Vérifiez la connexion, puis réessayez.</span>
           </div>
+          <button type="button" onClick={refetch}>
+            Réessayer
+          </button>
+        </div>
+      ) : view === "actions" ? (
+        <div className={styles.actionsBoard}>
+          {ACTION_BUCKETS.map((bucket) => {
+            const bucketActions = filteredActions.filter(
+              (action) => action.bucket === bucket.id,
+            );
+            return (
+              <section
+                key={bucket.id}
+                className={styles.actionColumn}
+                data-bucket={bucket.id}
+              >
+                <header className={styles.actionColumnHeader}>
+                  <span className={styles.columnMarker}>
+                    {bucket.id === "overdue" ? (
+                      <AlertTriangle size={14} />
+                    ) : bucket.id === "now" ? (
+                      <Sparkles size={14} />
+                    ) : (
+                      <CalendarDays size={14} />
+                    )}
+                  </span>
+                  <div>
+                    <h2>{bucket.label}</h2>
+                    <p>{bucket.caption}</p>
+                  </div>
+                  <span className={styles.columnCount}>
+                    {bucketActions.length}
+                  </span>
+                </header>
+                <div className={styles.actionColumnBody}>
+                  {bucketActions.length > 0 ? (
+                    bucketActions.map((action) => {
+                      const lead = leadById.get(action.leadId);
+                      if (!lead) return null;
+                      const assignedIds =
+                        badgeStore.assignments[lead.id] ?? [];
+                      const badges = [
+                        ...buildSystemBadges(lead, action),
+                        ...badgeStore.definitions.filter((badge) =>
+                          assignedIds.includes(badge.id),
+                        ),
+                      ];
+                      return (
+                        <ActionCard
+                          key={action.id}
+                          action={action}
+                          lead={lead}
+                          badges={badges}
+                          currentUserId={currentUserId}
+                          onPrimary={handlePrimary}
+                          onOpenDetails={(value) =>
+                            setDetailsLeadId(value.id)
+                          }
+                          onSecondary={handleSecondary}
+                        />
+                      );
+                    })
+                  ) : (
+                    <div className={styles.emptyColumn}>
+                      <CheckCircle2 size={18} />
+                      <strong>Tout est à jour</strong>
+                      <span>Aucune action pour ces filtres.</span>
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={styles.pipelineBoard}>
+          {PIPELINE_STAGES.map((stage) => {
+            const stageLeads = filteredPipelineLeads.filter(
+              (lead) => lead.leadStatus === stage.status,
+            );
+            return (
+              <section
+                key={stage.status}
+                className={styles.pipelineColumn}
+                data-tone={stage.tone}
+              >
+                <header className={styles.pipelineColumnHeader}>
+                  <span className={styles.pipelineStatusDot} />
+                  <div>
+                    <h2>{stage.shortLabel}</h2>
+                    <p>{stage.label}</p>
+                  </div>
+                  <span>{stageLeads.length}</span>
+                </header>
+                <div className={styles.pipelineColumnBody}>
+                  {stageLeads.length > 0 ? (
+                    stageLeads.map((lead) => {
+                      const action =
+                        actionByLeadId.get(lead.id) ??
+                        createPipelineFallbackAction(lead);
+                      const assignedIds =
+                        badgeStore.assignments[lead.id] ?? [];
+                      const badges = [
+                        ...buildSystemBadges(lead, action),
+                        ...badgeStore.definitions.filter((badge) =>
+                          assignedIds.includes(badge.id),
+                        ),
+                      ];
+                      return (
+                        <ActionCard
+                          key={action.id}
+                          lead={lead}
+                          action={action}
+                          badges={badges}
+                          currentUserId={currentUserId}
+                          onPrimary={handlePrimary}
+                          onOpenDetails={(value) =>
+                            setDetailsLeadId(value.id)
+                          }
+                          onSecondary={handleSecondary}
+                        />
+                      );
+                    })
+                  ) : (
+                    <div className={styles.pipelineEmpty}>
+                      Aucun lead
+                    </div>
+                  )}
+                </div>
+              </section>
+            );
+          })}
         </div>
       )}
 
-      {ringoverLead && (
+      {detailsLead && (
+        <LeadDetailsDialog
+          lead={detailsLead}
+          action={detailsAction ?? null}
+          systemBadges={buildSystemBadges(
+            detailsLead,
+            detailsAction ?? null,
+          )}
+          customBadges={badgeStore.definitions}
+          assignedBadgeIds={badgeStore.assignments[detailsLead.id] ?? []}
+          comments={detailsComments}
+          commentsLoading={
+            commentsQuery.isLoading && !detailsLead.id.startsWith("qa-")
+          }
+          commentsError={
+            commentsQuery.isError && !detailsLead.id.startsWith("qa-")
+          }
+          isCommentPending={addCommentMutation.isPending}
+          downloadingQuoteId={downloadingQuoteId}
+          currentUserId={currentUserId}
+          currentUserName={currentUserName}
+          onClose={() => setDetailsLeadId(null)}
+          onPrimary={handlePrimary}
+          availableActions={detailsAvailableActions}
+          onCommercialAction={(actionDefinition) => {
+            const fallbackAction =
+              detailsAction ?? createPipelineFallbackAction(detailsLead);
+            void runLeadAction(detailsLead, fallbackAction, actionDefinition);
+          }}
+          onTogglePriority={togglePriority}
+          onToggleTreatment={toggleTreatment}
+          onAddComment={(content) => addLeadComment(detailsLead, content)}
+          onToggleBadge={(badgeId) =>
+            toggleCustomBadge(detailsLead.id, badgeId)
+          }
+          onCreateBadge={(label, color) =>
+            createCustomBadge(detailsLead.id, label, color)
+          }
+          onDownloadQuote={() => {
+            if (detailsLead.quote) downloadQuote(detailsLead.quote);
+          }}
+          onOpenFullLead={() =>
+            navigate(`/commercial/leads/${detailsLead.id}`)
+          }
+        />
+      )}
+
+      {ringoverAction && (
         <RingoverDialer
-          contactName={ringoverLead.company}
-          phone={ringoverLead.phone}
-          onClose={() => setRingoverLead(null)}
+          contactName={ringoverAction.lead.company}
+          phone={ringoverAction.lead.phone}
+          onClose={() => {
+            setRingoverAction(null);
+            setDialog(ringoverAction);
+          }}
+        />
+      )}
+
+      {dialog && (
+        <QuickActionDialog
+          lead={leadById.get(dialog.lead.id) ?? dialog.lead}
+          action={dialog.action}
+          isPending={isExecuting}
+          error={actionError}
+          onClose={() => {
+            if (!isExecuting) setDialog(null);
+          }}
+          onComplete={completeQuickAction}
         />
       )}
 
@@ -625,584 +1230,18 @@ export default function CommercialDashboardPage() {
         />
       )}
 
-      {selectedLead && (
-        <>
+      {toast && (
+        <div className={styles.toast} role="status">
+          <CheckCircle2 size={17} />
+          <span>{toast}</span>
           <button
-            className={`${styles.modalBackdrop} ${
-              isModalClosing ? styles.modalBackdropClosing : ""
-            }`}
             type="button"
-            aria-label="Fermer la fiche lead"
-            onClick={closeLead}
-          />
-          <section
-            className={`${styles.leadModal} ${
-              isModalClosing ? styles.leadModalClosing : ""
-            }`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="lead-modal-title"
+            aria-label="Fermer la notification"
+            onClick={() => setToast(null)}
           >
-            <header className={styles.modalHeader}>
-              <div className={styles.modalHeading}>
-                <div className={styles.modalTitleRow}>
-                  <h2 id="lead-modal-title">{selectedLead.company}</h2>
-                  <span className={styles.stageBadge}>
-                    {STAGE_LABELS[selectedLead.stage]}
-                  </span>
-                </div>
-                <div className={styles.modalMeta}>
-                  <span>
-                    <CalendarDays size={14} aria-hidden="true" />
-                    Arrivé le {formatArrivalDate(selectedLead.createdAt)}
-                  </span>
-                  <span>
-                    <Zap size={14} aria-hidden="true" />
-                    Source : {selectedLead.source}
-                  </span>
-                </div>
-              </div>
-              <div className={styles.modalHeaderActions}>
-                <button
-                  type="button"
-                  className={`${styles.treatmentButton} ${
-                    selectedLead.treatment
-                      ? selectedLead.treatment.userId === currentUserId
-                        ? styles.treatmentButtonMine
-                        : styles.treatmentButtonLocked
-                      : ""
-                  }`}
-                  aria-pressed={
-                    selectedLead.treatment?.userId === currentUserId
-                  }
-                  disabled={
-                    Boolean(selectedLead.treatment) &&
-                    selectedLead.treatment?.userId !== currentUserId
-                  }
-                  title={
-                    selectedLead.treatment &&
-                    selectedLead.treatment.userId !== currentUserId
-                      ? `Cette fiche est traitée par ${selectedLead.treatment.userName}`
-                      : selectedLead.treatment
-                        ? "Cliquer pour libérer la fiche"
-                        : "Indiquer que vous traitez cette fiche"
-                  }
-                  onClick={() => toggleTreatment(selectedLead)}
-                >
-                  {selectedLead.treatment &&
-                  selectedLead.treatment.userId !== currentUserId ? (
-                    <LockKeyhole size={16} aria-hidden="true" />
-                  ) : (
-                    <UserRoundCheck size={16} aria-hidden="true" />
-                  )}
-                  <span>
-                    {selectedLead.treatment
-                      ? selectedLead.treatment.userId === currentUserId
-                        ? "En traitement par vous"
-                        : `Traité par ${selectedLead.treatment.userName}`
-                      : "Prendre en charge"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.priorityToggle} ${
-                    selectedLead.isPriority ? styles.priorityToggleActive : ""
-                  }`}
-                  aria-pressed={selectedLead.isPriority}
-                  onClick={() => togglePriority(selectedLead)}
-                >
-                  <Star
-                    size={15}
-                    fill={selectedLead.isPriority ? "currentColor" : "none"}
-                    aria-hidden="true"
-                  />
-                  {selectedLead.isPriority
-                    ? "En priorité"
-                    : "Marquer en priorité"}
-                </button>
-                <button
-                  className={styles.modalClose}
-                  type="button"
-                  onClick={closeLead}
-                  aria-label="Fermer"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-            </header>
-
-            <div className={styles.modalBody}>
-              <div className={styles.modalMain}>
-                <section
-                  className={`${styles.modalSection} ${styles.descriptionSection}`}
-                >
-                  <div className={styles.sectionTitle}>
-                    <FileText size={17} aria-hidden="true" />
-                    <div>
-                      <span className={styles.importantLabel}>
-                        Information clé
-                      </span>
-                      <h3>Description du besoin</h3>
-                    </div>
-                  </div>
-                  <p className={styles.leadDescription}>
-                    {selectedLead.description}
-                  </p>
-                </section>
-
-                <div
-                  className={`${styles.modalSection} ${styles.quickInfoGrid}`}
-                >
-                  <section className={styles.modalScoreCard}>
-                    <div>
-                      <span>Score</span>
-                      <small>Potentiel commercial</small>
-                    </div>
-                    <div className={styles.modalScoreVisual}>
-                      <span
-                        className={`${styles.scoreRing} ${styles.modalScoreRing}`}
-                        style={
-                          {
-                            "--lead-score": `${selectedLead.score * 3.6}deg`,
-                          } as CSSProperties
-                        }
-                        aria-label={`Score ${selectedLead.score} sur 100`}
-                      >
-                        <strong>{selectedLead.score}</strong>
-                      </span>
-                      <small>/100</small>
-                    </div>
-                  </section>
-
-                  <section className={styles.reminderCard}>
-                    <button
-                      type="button"
-                      className={`${styles.reminderLauncher} ${
-                        selectedLead.appointmentAt
-                          ? styles.reminderLauncherActive
-                          : ""
-                      }`}
-                      aria-expanded={reminderOpen}
-                      onClick={() => {
-                        const reminderValues = getReminderInputValues(
-                          selectedLead.appointmentAt,
-                        );
-                        setReminderDate(reminderValues.date);
-                        setReminderTime(reminderValues.time);
-                        setReminderOpen((value) => !value);
-                      }}
-                    >
-                      <span className={styles.reminderPin}>
-                        <Pin
-                          size={17}
-                          fill={
-                            selectedLead.appointmentAt ? "currentColor" : "none"
-                          }
-                          aria-hidden="true"
-                        />
-                      </span>
-                      <span>
-                        <strong>
-                          {selectedLead.appointmentAt
-                            ? "Rappel épinglé"
-                            : "Créer un rappel"}
-                        </strong>
-                        <small>
-                          {selectedLead.appointmentAt
-                            ? formatReminderDate(selectedLead.appointmentAt)
-                            : "Choisir une date et une heure"}
-                        </small>
-                      </span>
-                      <ChevronDown
-                        size={17}
-                        className={reminderOpen ? styles.chevronOpen : ""}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    {reminderOpen && (
-                      <form
-                        className={styles.reminderForm}
-                        onSubmit={(event) =>
-                          scheduleReminder(event, selectedLead.id)
-                        }
-                      >
-                        <div className={styles.reminderFields}>
-                          <label>
-                            <span>Date</span>
-                            <input
-                              type="date"
-                              value={reminderDate}
-                              min={new Date().toISOString().slice(0, 10)}
-                              required
-                              onChange={(event) =>
-                                setReminderDate(event.target.value)
-                              }
-                            />
-                          </label>
-                          <label>
-                            <span>Heure</span>
-                            <input
-                              type="time"
-                              value={reminderTime}
-                              required
-                              onChange={(event) =>
-                                setReminderTime(event.target.value)
-                              }
-                            />
-                          </label>
-                        </div>
-                        <div className={styles.reminderFormActions}>
-                          {selectedLead.appointmentAt && (
-                            <button
-                              type="button"
-                              className={styles.reminderRemove}
-                              onClick={() => {
-                                updateLead(selectedLead.id, {
-                                  appointmentAt: undefined,
-                                });
-                                setReminderOpen(false);
-                              }}
-                            >
-                              Retirer
-                            </button>
-                          )}
-                          <button type="submit" className={styles.reminderSave}>
-                            <Check size={15} aria-hidden="true" />
-                            Enregistrer
-                          </button>
-                        </div>
-                      </form>
-                    )}
-                  </section>
-
-                  <section className={styles.contactCard}>
-                    <h3>Coordonnées</h3>
-                    <div className={styles.contactRow}>
-                      <button
-                        type="button"
-                        aria-label={`Appeler ${selectedLead.company} avec Ringover`}
-                        title={selectedLead.phone}
-                        onClick={() => setRingoverLead(selectedLead)}
-                      >
-                        <Phone size={16} aria-hidden="true" />
-                        <span>
-                          <small>Numéro</small>
-                          <strong>{selectedLead.phone}</strong>
-                        </span>
-                      </button>
-                      <Link
-                        to={buildMailComposePath({
-                          to: selectedLead.email,
-                          name: selectedLead.company,
-                          leadId: selectedLead.id,
-                        })}
-                        title={selectedLead.email}
-                      >
-                        <Mail size={16} aria-hidden="true" />
-                        <span>
-                          <small>E-mail</small>
-                          <strong>{selectedLead.email}</strong>
-                        </span>
-                      </Link>
-                    </div>
-                  </section>
-
-                  {selectedLead.treatment && (
-                    <section
-                      className={`${styles.treatmentNotice} ${
-                        selectedLead.treatment.userId === currentUserId
-                          ? styles.treatmentNoticeMine
-                          : ""
-                      }`}
-                    >
-                      {selectedLead.treatment.userId === currentUserId ? (
-                        <UserRoundCheck size={18} aria-hidden="true" />
-                      ) : (
-                        <LockKeyhole size={18} aria-hidden="true" />
-                      )}
-                      <div>
-                        <strong>
-                          {selectedLead.treatment.userId === currentUserId
-                            ? "Vous traitez cette fiche"
-                            : `Traitée par ${selectedLead.treatment.userName}`}
-                        </strong>
-                        <small>
-                          Depuis{" "}
-                          {formatCommentDate(selectedLead.treatment.startedAt)}
-                        </small>
-                      </div>
-                    </section>
-                  )}
-                </div>
-              </div>
-
-              <aside className={styles.modalAside}>
-                <section
-                  className={`${styles.modalSection} ${styles.commentsSection}`}
-                  aria-labelledby="lead-comments-title"
-                >
-                  <div className={styles.commentsHeader}>
-                    <div className={styles.sectionTitle}>
-                      <MessageCircle size={17} aria-hidden="true" />
-                      <h3 id="lead-comments-title">Commentaires et activité</h3>
-                    </div>
-                    <span>
-                      {isCommentsLoading
-                        ? "…"
-                        : `${comments.length} échange${comments.length > 1 ? "s" : ""}`}
-                    </span>
-                  </div>
-
-                  <form
-                    className={styles.commentComposer}
-                    onSubmit={(event) => addComment(event, selectedLead)}
-                  >
-                    <input
-                      id="lead-comment"
-                      type="text"
-                      value={newComment}
-                      maxLength={500}
-                      placeholder="Écrivez un commentaire…"
-                      disabled={isAddingComment}
-                      onChange={(event) => setNewComment(event.target.value)}
-                    />
-                    <button
-                      type="submit"
-                      disabled={!newComment.trim() || isAddingComment}
-                      aria-label="Publier le commentaire"
-                    >
-                      <Send size={15} aria-hidden="true" />
-                    </button>
-                  </form>
-
-                  <div className={styles.commentsList} aria-live="polite">
-                    {isCommentsLoading ? (
-                      <div className={styles.emptyComments}>
-                        <MessageCircle size={20} aria-hidden="true" />
-                        <p>Chargement des commentaires…</p>
-                      </div>
-                    ) : isCommentsError ? (
-                      <div className={styles.emptyComments}>
-                        <MessageCircle size={20} aria-hidden="true" />
-                        <p>Impossible de charger les commentaires.</p>
-                      </div>
-                    ) : comments.length > 0 ? (
-                      comments.map((comment) => {
-                        const authorName = getCommentAuthorName(comment);
-
-                        return (
-                          <div key={comment.id} className={styles.commentItem}>
-                            <span
-                              className={styles.commentAvatar}
-                              aria-hidden="true"
-                            >
-                              {getInitials(authorName)}
-                            </span>
-                            <div>
-                              <p>
-                                <strong>{authorName}</strong>{" "}
-                                {comment.contenu ?? ""}
-                              </p>
-                              <time dateTime={comment.created_at}>
-                                {formatCommentDate(comment.created_at)}
-                              </time>
-                            </div>
-                          </div>
-                        );
-                      })
-                    ) : (
-                      <div className={styles.emptyComments}>
-                        <MessageCircle size={20} aria-hidden="true" />
-                        <p>Aucun commentaire pour le moment.</p>
-                        <span>
-                          Partagez une information utile avec toute l’équipe.
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </section>
-              </aside>
-            </div>
-
-            <section className={styles.historySection}>
-              <button
-                className={styles.historyToggle}
-                type="button"
-                aria-expanded={historyOpen}
-                onClick={() => setHistoryOpen((value) => !value)}
-              >
-                <span>
-                  <History size={17} aria-hidden="true" />
-                  <span>
-                    <strong>Historique</strong>
-                    <small>Interactions et activité du lead</small>
-                  </span>
-                </span>
-                {historyOpen ? (
-                  <ChevronUp size={17} aria-hidden="true" />
-                ) : (
-                  <ChevronDown size={17} aria-hidden="true" />
-                )}
-              </button>
-
-              {historyOpen && (
-                <div className={styles.historyList}>
-                  <div>
-                    <CalendarDays size={16} aria-hidden="true" />
-                    <span>
-                      <strong>Lead ajouté</strong>
-                      <small>{formatArrivalDate(selectedLead.createdAt)}</small>
-                    </span>
-                  </div>
-                  {selectedLead.callCount > 0 && (
-                    <div>
-                      <Phone size={16} aria-hidden="true" />
-                      <span>
-                        <strong>
-                          {selectedLead.callCount} appel
-                          {selectedLead.callCount > 1 ? "s" : ""}
-                        </strong>
-                        <small>Historique téléphonique disponible</small>
-                      </span>
-                    </div>
-                  )}
-                  {selectedLead.messageCount > 0 && (
-                    <div>
-                      <Mail size={16} aria-hidden="true" />
-                      <span>
-                        <strong>
-                          {selectedLead.messageCount} message
-                          {selectedLead.messageCount > 1 ? "s" : ""}
-                        </strong>
-                        <small>Échanges enregistrés</small>
-                      </span>
-                    </div>
-                  )}
-                  {selectedLead.appointmentAt && (
-                    <div>
-                      <Bell size={16} aria-hidden="true" />
-                      <span>
-                        <strong>Rappel planifié</strong>
-                        <small>
-                          {formatReminderDate(selectedLead.appointmentAt)}
-                        </small>
-                      </span>
-                    </div>
-                  )}
-                  {selectedLead.quote && (
-                    <div>
-                      <FileText size={16} aria-hidden="true" />
-                      <span>
-                        <strong>Devis {selectedLead.quote.number}</strong>
-                        <button
-                          type="button"
-                          className={styles.historyDownload}
-                          disabled={
-                            downloadingQuoteId === selectedLead.quote.id
-                          }
-                          onClick={() => downloadQuote(selectedLead)}
-                        >
-                          <Download size={12} />
-                          Télécharger le PDF
-                        </button>
-                      </span>
-                    </div>
-                  )}
-                  {selectedLead.hasCallSummary && (
-                    <div>
-                      <FileText size={16} aria-hidden="true" />
-                      <span>
-                        <strong>Résumé d’appel disponible</strong>
-                        <small>Compte-rendu ajouté à la fiche</small>
-                      </span>
-                    </div>
-                  )}
-                  {selectedLead.hasCallRecording && (
-                    <div>
-                      <Mic size={16} aria-hidden="true" />
-                      <span>
-                        <strong>Enregistrement disponible</strong>
-                        <small>Audio ajouté à l’historique</small>
-                      </span>
-                    </div>
-                  )}
-                </div>
-              )}
-            </section>
-
-            <footer
-              className={styles.modalActionBar}
-              aria-labelledby="lead-actions-title"
-            >
-              <div className={styles.actionBarHeading}>
-                <span className={styles.actionStep}>Dernière étape</span>
-                <strong id="lead-actions-title">Finaliser cette action</strong>
-                <small>
-                  {selectedLead.treatment &&
-                  selectedLead.treatment.userId !== currentUserId
-                    ? `Seul ${selectedLead.treatment.userName} peut faire avancer cette fiche.`
-                    : "Choisissez le résultat pour faire avancer la fiche."}
-                </small>
-              </div>
-              <div className={styles.availableActions}>
-                {selectedLead.stage === "quote-preparation" &&
-                  !selectedLead.quote && (
-                    <button
-                      type="button"
-                      disabled={
-                        Boolean(selectedLead.treatment) &&
-                        selectedLead.treatment?.userId !== currentUserId
-                      }
-                      onClick={() => setQuoteLead(selectedLead)}
-                    >
-                      <span>
-                        <strong>Créer le devis</strong>
-                        <small>Générer le PDF depuis le modèle du projet</small>
-                      </span>
-                      <FilePlus2 size={16} aria-hidden="true" />
-                    </button>
-                  )}
-                {LEAD_ACTIONS[selectedLead.stage].map((action) => {
-                  const actionKey = `${action.label}-${action.targetStage}`;
-                  const isPendingAction = pendingActionKey === actionKey;
-
-                  return (
-                    <button
-                      key={actionKey}
-                      type="button"
-                      className={`${styles.actionButton} ${
-                        isPendingAction ? styles.actionButtonConfirmed : ""
-                      }`}
-                      disabled={
-                        Boolean(selectedLead.treatment) &&
-                        selectedLead.treatment?.userId !== currentUserId
-                      }
-                      onClick={() => performAction(selectedLead.id, action)}
-                    >
-                      <span>
-                        <strong>
-                          {isPendingAction ? "Déplacement…" : action.label}
-                        </strong>
-                        <small>
-                          Vers « {STAGE_LABELS[action.targetStage]} »
-                        </small>
-                      </span>
-                      {isPendingAction ? (
-                        <Check size={16} aria-hidden="true" />
-                      ) : selectedLead.treatment &&
-                        selectedLead.treatment.userId !== currentUserId ? (
-                        <LockKeyhole size={16} aria-hidden="true" />
-                      ) : (
-                        <ArrowRight size={16} aria-hidden="true" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </footer>
-          </section>
-        </>
+            <X size={14} />
+          </button>
+        </div>
       )}
     </section>
   );

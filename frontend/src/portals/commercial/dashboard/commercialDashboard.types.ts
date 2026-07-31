@@ -2,6 +2,17 @@ import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
 
 export type LeadPriority = "Basse" | "Moyenne" | "Haute";
 
+export type LeadStatus =
+  | "nouveau"
+  | "intéressé"
+  | "devis_a_envoyer"
+  | "a_recontacter"
+  | "devis_envoyé"
+  | "a_repondu"
+  | "a_relancer"
+  | "acquis"
+  | "perdu";
+
 export type LeadStage =
   | "to-contact"
   | "quote-preparation"
@@ -28,6 +39,7 @@ export interface LeadTreatment {
 
 export interface CommercialLead {
   id: string;
+  leadStatus: LeadStatus;
   company: string;
   createdAt: string;
   description: string;
@@ -54,10 +66,97 @@ export interface CommercialLead {
   dueToday?: boolean;
   noRecentActivity?: boolean;
   quote?: QuoteAttachment;
+  customFields: Record<string, string | number | boolean | null>;
 }
 
 export interface KanbanStage {
   id: LeadStage;
   label: string;
   tone: StageTone;
+}
+
+export type ActionCategory =
+  | "call"
+  | "quote"
+  | "follow-up"
+  | "response"
+  | "appointment"
+  | "other";
+
+export type ActionBucket = "overdue" | "now" | "today" | "upcoming";
+
+export type ActionTone =
+  | "danger"
+  | "warning"
+  | "info"
+  | "success"
+  | "neutral";
+
+export type AppointmentType = "rdv_decouverte" | "rdv" | "rdv_closing";
+
+export type BadgeSource = "system" | "custom";
+
+export interface LeadBadge {
+  id: string;
+  label: string;
+  color: string;
+  source: BadgeSource;
+  description?: string;
+}
+
+export type LeadActivityType =
+  | "lead"
+  | "call"
+  | "message"
+  | "quote"
+  | "reminder"
+  | "appointment"
+  | "status"
+  | "comment";
+
+export interface LeadActivity {
+  id: string;
+  type: LeadActivityType;
+  title: string;
+  description: string;
+  createdAt: string;
+  metadata?: string[];
+}
+
+export type QuickActionKind =
+  | "take-lead"
+  | "call"
+  | "create-quote"
+  | "complete-quote"
+  | "send-quote"
+  | "quote-tracking"
+  | "validate-follow-up"
+  | "process-response"
+  | "fix-phone"
+  | "prepare-appointment"
+  | "view-history";
+
+export interface CommercialAction {
+  id: string;
+  leadId: string;
+  category: ActionCategory;
+  bucket: ActionBucket;
+  tone: ActionTone;
+  label: string;
+  reason: string;
+  deadlineLabel: string;
+  context: string[];
+  primaryLabel: string;
+  primaryKind: QuickActionKind;
+  secondaryActions: string[];
+  priorityRank: number;
+  nrpAttempt?: number;
+  nrpLimit?: number;
+}
+
+export interface PipelineStage {
+  status: LeadStatus;
+  label: string;
+  shortLabel: string;
+  tone: ActionTone;
 }

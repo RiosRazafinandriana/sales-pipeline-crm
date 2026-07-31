@@ -59,6 +59,19 @@ export async function downloadQuoteDocument(
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+export async function getQuoteDocumentFile(
+  quote: Pick<QuoteAttachment, "id" | "fileName">,
+): Promise<File> {
+  const { data } = await apiClient.get<Blob>(
+    `/api/commercial/quotes/${quote.id}/document`,
+    { responseType: "blob" },
+  );
+
+  return new File([data], quote.fileName, {
+    type: data.type || "application/pdf",
+  });
+}
+
 export function getQuoteApiErrorMessage(
   error: unknown,
   fallback: string,

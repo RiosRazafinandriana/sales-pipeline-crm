@@ -1,0 +1,436 @@
+import type {
+  ActionBucket,
+  CommercialAction,
+  CommercialLead,
+} from "./commercialDashboard.types";
+import {
+  CommercialLeadAction,
+  getCommercialLeadActionLabel,
+} from "./commercialActionRegistry";
+
+function stableNumber(value: string): number {
+  return [...value].reduce(
+    (total, character) => (total * 31 + character.charCodeAt(0)) % 997,
+    17,
+  );
+}
+
+function formatMoney(value: number, currency = "EUR"): string {
+  return new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
+function getProjectContext(lead: CommercialLead): string {
+  const values = lead.customFields;
+  const destination =
+    values.destination ??
+    values.projet ??
+    values.type_de_service ??
+    values.type_service;
+
+  return destination ? `Projet : ${String(destination)}` : lead.description;
+}
+
+function getBucketFromDate(value: string): ActionBucket {
+  const deadline = new Date(value);
+  const now = new Date();
+
+  if (Number.isNaN(deadline.getTime())) return "upcoming";
+  if (deadline.getTime() < now.getTime() - 15 * 60_000) return "overdue";
+  if (deadline.getTime() <= now.getTime() + 30 * 60_000) return "now";
+
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+  return deadline <= endOfToday ? "today" : "upcoming";
+}
+
+function formatDeadline(value: string): string {
+  const date = new Date(value);
+  const now = new Date();
+
+  if (Number.isNaN(date.getTime())) return "Échéance à définir";
+
+  const time = new Intl.DateTimeFormat("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+  const day = new Intl.DateTimeFormat("fr-FR", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(date);
+
+  if (date.toDateString() === now.toDateString()) {
+    return `Aujourd’hui · ${time}`;
+  }
+
+  return `${day} · ${time}`;
+}
+
+function projectedSchedule(
+  lead: CommercialLead,
+  preferredBucket: ActionBucket,
+): Pick<CommercialAction, "bucket" | "deadlineLabel"> {
+  if (lead.appointmentAt) {
+    return {
+      bucket: getBucketFromDate(lead.appointmentAt),
+      deadlineLabel: formatDeadline(lead.appointmentAt),
+    };
+  }
+
+  const hash = stableNumber(lead.id);
+  const hour = 9 + (hash % 9);
+  const minute = hash % 2 === 0 ? "00" : "30";
+
+  switch (preferredBucket) {
+    case "overdue":
+      return {
+        bucket: "overdue",
+        deadlineLabel: `En retard · ${1 + (hash % 6)} h`,
+      };
+    case "now":
+      return { bucket: "now", deadlineLabel: "Maintenant" };
+    case "today":
+      return {
+        bucket: "today",
+        deadlineLabel: `Aujourd’hui · ${hour} h ${minute}`,
+      };
+    default:
+      return {
+        bucket: "upcoming",
+        deadlineLabel: `${hash % 3 === 0 ? "Demain" : "Dans 2 jours"} · ${hour} h ${minute}`,
+      };
+  }
+}
+
+function projectedBucket(
+  lead: CommercialLead,
+  fallback: ActionBucket,
+): ActionBucket {
+  if (lead.appointmentAt) return getBucketFromDate(lead.appointmentAt);
+  if (lead.isPriority && fallback === "today") return "now";
+  return fallback;
+}
+
+function createAction(
+  lead: CommercialLead,
+  input: Omit<
+    CommercialAction,
+    "id" | "leadId" | "bucket" | "deadlineLabel"
+  > & { preferredBucket: ActionBucket; statusLabel: string },
+): CommercialAction {
+  const preferredBucket = projectedBucket(lead, input.preferredBucket);
+  const schedule = projectedSchedule(lead, preferredBucket);
+
+  return {
+    ...input,
+    label: lead.company,
+    id: `${lead.id}-${input.primaryKind}`,
+    leadId: lead.id,
+    bucket: schedule.bucket,
+    deadlineLabel: schedule.deadlineLabel,
+  };
+}
+
+function getCustomString(lead: CommercialLead, ...keys: string[]): string {
+  for (const key of keys) {
+    const value = lead.customFields[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+export function buildCommercialAction(
+  lead: CommercialLead,
+): CommercialAction | null {
+  const project = getProjectContext(lead);
+  const communicationStatus = getCustomString(
+    lead,
+    "statut_communication",
+    "communication_status",
+    "dernier_statut_appel",
+  );
+  const plannedType = getCustomString(
+    lead,
+    "next_action",
+    "prochaine_action",
+    "type_rdv",
+  ).toLocaleLowerCase("fr");
+
+  if (lead.leadStatus === "acquis" || lead.leadStatus === "perdu") {
+    return null;
+  }
+
+  if (plannedType.includes("rdv") || plannedType.includes("rendez-vous")) {
+    return createAction(lead, {
+      category: "appointment",
+      tone: "info",
+      statusLabel: "RDV",
+      label: "RDV À PRÉPARER", // Maintenu pour la cohérence, mais le nom du lead sera le titre
+      reason: "Un rendez-vous commercial est planifié",
+      context: [project, "Vérifier les objectifs et les points de décision"],
+      primaryLabel: getCommercialLeadActionLabel(
+        CommercialLeadAction.PlanAppointment,
+      ),
+      primaryKind: "prepare-appointment",
+      secondaryActions: [
+        getCommercialLeadActionLabel(CommercialLeadAction.EditAppointment),
+        getCommercialLeadActionLabel(CommercialLeadAction.SendConfirmation),
+        getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+      ],
+      priorityRank: 55,
+      preferredBucket: "upcoming",
+    });
+  }
+
+  if (!lead.phone || communicationStatus === "non_attribué") {
+    return createAction(lead, {
+      category: "other",
+      tone: "danger",
+      statusLabel: "CONTACT",
+      label: "NUMÉRO À VÉRIFIER",
+      reason: "Le numéro actuel ne permet pas de joindre ce prospect",
+      context: [project, lead.email || "Aucune adresse e-mail disponible"],
+      primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.FixPhone),
+      primaryKind: "fix-phone",
+      secondaryActions: [
+        getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+        getCommercialLeadActionLabel(CommercialLeadAction.SearchContact),
+        getCommercialLeadActionLabel(CommercialLeadAction.AddComment),
+        getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
+      ],
+      priorityRank: 82,
+      preferredBucket: "now",
+    });
+  }
+
+  switch (lead.leadStatus) {
+    case "nouveau":
+      return createAction(lead, {
+        category: "other",
+        tone: lead.isPriority ? "warning" : "info",
+        statusLabel: "NOUVEAU",
+        label: "NOUVEAU LEAD À PRENDRE EN CHARGE",
+        reason: lead.isPriority
+          ? "Score élevé · prise en charge prioritaire"
+          : "Lead reçu et pas encore qualifié",
+        context: [project, `Source : ${lead.source}`],
+        primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.TakeLead),
+        primaryKind: "take-lead",
+        secondaryActions: [
+          getCommercialLeadActionLabel(CommercialLeadAction.Call),
+          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+        ],
+        priorityRank: lead.isPriority ? 78 : 35,
+        preferredBucket: lead.isPriority ? "now" : "today",
+      });
+
+    case "intéressé":
+      return createAction(lead, {
+        category: "call",
+        tone: lead.isPriority ? "warning" : "info",
+        statusLabel: "APPEL",
+        label: "PREMIER CONTACT À EFFECTUER",
+        reason: "Qualification à poursuivre avec le prospect",
+        context: [project, `Score commercial : ${lead.score}/100`],
+        primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.Call),
+        primaryKind: "call",
+        secondaryActions: [
+          getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),
+          getCommercialLeadActionLabel(CommercialLeadAction.CreateQuote),
+          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+        ],
+        priorityRank: 50,
+        preferredBucket: lead.isPriority ? "now" : "today",
+      });
+
+    case "a_recontacter": {
+      const attemptValue = Number(
+        lead.customFields.nrp_attempts ??
+          lead.customFields.tentatives_nrp ??
+          (stableNumber(lead.id) % 4) + 1,
+      );
+      const limitValue = Number(
+        lead.customFields.nrp_max_attempts ?? lead.customFields.nrp_limit ?? 5,
+      );
+      const isVoicemail = communicationStatus === "messagerie";
+
+      return createAction(lead, {
+        category: "call",
+        tone: "warning",
+        statusLabel: isVoicemail ? "MESSAGERIE" : "RAPPEL",
+        label: isVoicemail ? "RAPPEL APRÈS MESSAGERIE" : "RAPPEL NRP",
+        reason: isVoicemail
+          ? "Un message vocal a été laissé lors du dernier appel"
+          : "Le prospect n’a pas répondu à la dernière tentative",
+        context: [project, `Tentative NRP : ${attemptValue}/${limitValue}`],
+        primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.Call),
+        primaryKind: "call",
+        secondaryActions: [
+          getCommercialLeadActionLabel(
+            CommercialLeadAction.RescheduleReminder,
+          ),
+          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.ViewHistory),
+        ],
+        priorityRank: 80,
+        preferredBucket: stableNumber(lead.id) % 3 === 0 ? "overdue" : "today",
+        nrpAttempt: attemptValue,
+        nrpLimit: limitValue,
+      });
+    }
+
+    case "devis_a_envoyer": {
+      const quoteReady = Boolean(lead.quote?.documentUrl);
+      const quoteAmount = lead.quote?.amountTtc;
+
+      return createAction(lead, {
+        category: "quote",
+        tone: quoteReady ? "warning" : "info",
+        statusLabel: "DEVIS",
+        label: quoteReady ? "DEVIS À ENVOYER" : "DEVIS À COMPLÉTER",
+        reason: quoteReady
+          ? "Le document est prêt et attend votre validation"
+          : "Le brouillon doit être finalisé avant envoi",
+        context: [
+          project,
+          lead.quote
+            ? `${lead.quote.number}${quoteAmount ? ` · ${formatMoney(quoteAmount, lead.quote.currency)}` : ""}`
+            : "Aucun devis créé pour ce lead",
+        ],
+        primaryLabel: quoteReady
+          ? getCommercialLeadActionLabel(CommercialLeadAction.SendQuote)
+          : lead.quote
+            ? getCommercialLeadActionLabel(
+                CommercialLeadAction.CompleteQuote,
+              )
+            : getCommercialLeadActionLabel(CommercialLeadAction.CreateQuote),
+        primaryKind: quoteReady
+          ? "send-quote"
+          : lead.quote
+            ? "complete-quote"
+            : "create-quote",
+        secondaryActions: [
+          getCommercialLeadActionLabel(CommercialLeadAction.PreviewQuote),
+          getCommercialLeadActionLabel(CommercialLeadAction.DownloadQuote),
+          getCommercialLeadActionLabel(CommercialLeadAction.EditQuote),
+          getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+        ],
+        priorityRank: quoteReady ? 60 : 40,
+        preferredBucket: quoteReady ? "now" : "today",
+      });
+    }
+
+    case "devis_envoyé":
+      return createAction(lead, {
+        category: "quote",
+        tone: "neutral",
+        statusLabel: "ENVOYÉ",
+        label: "DEVIS EN ATTENTE",
+        reason: "Le devis a été envoyé, une réponse est attendue",
+        context: [
+          project,
+          lead.quote
+            ? `${lead.quote.number}${lead.quote.amountTtc ? ` · ${formatMoney(lead.quote.amountTtc, lead.quote.currency)}` : ""}`
+            : "Proposition envoyée",
+        ],
+        primaryLabel: getCommercialLeadActionLabel(
+          CommercialLeadAction.QuoteTracking,
+        ),
+        primaryKind: "quote-tracking",
+        secondaryActions: [
+          getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
+          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.DownloadQuote),
+          getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+        ],
+        priorityRank: 20,
+        preferredBucket: "upcoming",
+      });
+
+    case "a_repondu":
+      return createAction(lead, {
+        category: "response",
+        tone: "success",
+        statusLabel: "RÉPONSE",
+        label: "RÉPONSE CLIENT À TRAITER",
+        reason: "Une réponse a été reçue après l’envoi du devis",
+        context: [
+          project,
+          lead.quote?.number
+            ? `Concerne le devis ${lead.quote.number}`
+            : "Réponse commerciale reçue",
+        ],
+        primaryLabel: getCommercialLeadActionLabel(
+          CommercialLeadAction.ProcessResponse,
+        ),
+        primaryKind: "process-response",
+        secondaryActions: [
+          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
+          getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),
+          getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+        ],
+        priorityRank: 90,
+        preferredBucket: "now",
+      });
+
+    case "a_relancer": {
+      const followUpType =
+        getCustomString(lead, "type_relance", "follow_up_type") ||
+        `J+${[1, 3, 7][stableNumber(lead.id) % 3]}`;
+
+      return createAction(lead, {
+        category: "follow-up",
+        tone: "danger",
+        statusLabel: "RELANCE",
+        label: `RELANCE ${followUpType.toUpperCase()} À VALIDER`,
+        reason: "Relance préparée automatiquement · validation humaine requise",
+        context: [
+          project,
+          lead.quote
+            ? `${lead.quote.number}${lead.quote.amountTtc ? ` · ${formatMoney(lead.quote.amountTtc, lead.quote.currency)}` : ""}`
+            : "Relance commerciale",
+        ],
+        primaryLabel: getCommercialLeadActionLabel(
+          CommercialLeadAction.ValidateFollowUp,
+        ),
+        primaryKind: "validate-follow-up",
+        secondaryActions: [
+          getCommercialLeadActionLabel(CommercialLeadAction.EditQuote),
+          getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
+          getCommercialLeadActionLabel(CommercialLeadAction.Cancel),
+          getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+        ],
+        priorityRank: 70,
+        preferredBucket: "overdue",
+      });
+    }
+  }
+}
+
+export function buildCommercialActions(
+  leads: CommercialLead[],
+): CommercialAction[] {
+  return leads
+    .map(buildCommercialAction)
+    .filter((action): action is CommercialAction => Boolean(action))
+    .sort((left, right) => {
+      const bucketOrder: Record<ActionBucket, number> = {
+        overdue: 0,
+        now: 1,
+        today: 2,
+        upcoming: 3,
+      };
+      return (
+        bucketOrder[left.bucket] - bucketOrder[right.bucket] ||
+        right.priorityRank - left.priorityRank
+      );
+    });
+}

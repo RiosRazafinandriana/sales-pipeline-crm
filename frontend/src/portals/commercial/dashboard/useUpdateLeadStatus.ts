@@ -4,14 +4,15 @@ import { updateUser } from "./commercialDashboard.api";
 interface UpdateLeadParams {
   leadId: string;
   status: string;
+  recontactDate?: string;
 }
 
 export function useUpdateLeadStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ leadId, status }: UpdateLeadParams) =>
-      updateUser(leadId, status),
+    mutationFn: ({ leadId, status, recontactDate }: UpdateLeadParams) =>
+      updateUser(leadId, status, recontactDate),
 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
