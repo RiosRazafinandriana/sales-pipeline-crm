@@ -3,6 +3,7 @@ import type {
   CommercialLead,
   LeadPriority,
   LeadStage,
+  LeadStatus,
 } from "./commercialDashboard.types";
 import { resolveStage } from "./commercialDashboard.constants";
 
@@ -24,7 +25,7 @@ export interface ApiKanbanLead {
   scoring?: number;
   est_priorite?: boolean;
   is_email_bienvenue_sent?: boolean;
-  custom_fields_value?: Record<string, string | number>;
+  custom_fields_value?: Record<string, string | number | boolean | null>;
   devis?: ApiKanbanQuote[] | ApiKanbanQuote | null;
 }
 
@@ -111,15 +112,16 @@ export function mapApiLeadToCommercialLead(
       : [raw.devis]
     : [];
   const latestQuote = quoteRows
-    .filter((quote) => Boolean(quote.pdf_url))
     .sort(
       (left, right) =>
         new Date(right.created_at).getTime() -
         new Date(left.created_at).getTime(),
     )[0];
+  const leadStatus = raw.lead_status as LeadStatus;
 
   return {
     id: raw.id,
+    leadStatus,
     company: raw.full_name || "Contact sans nom",
     email: raw.email ?? "",
     phone: raw.phone ?? "",
@@ -160,6 +162,7 @@ export function mapApiLeadToCommercialLead(
           createdAt: latestQuote.created_at,
         }
       : undefined,
+    customFields: raw.custom_fields_value ?? {},
   };
 }
 
@@ -205,10 +208,11 @@ interface UpdateLeadStatusResponse {
 export async function updateUser(
   leadId: string,
   status: string,
+  recontactDate?: string,
 ): Promise<UpdateLeadStatusResponse> {
   const response = await apiClient.patch<UpdateLeadStatusResponse>(
     `/api/commercial/kanban/lead/${leadId}`,
-    { newStatus: status },
+    { newStatus: status, recontactDate },
   );
 
   return response.data;
@@ -285,4 +289,34 @@ export async function setLeadPriority(
     { priority },
   );
   return response.data;
+}
+
+export type CallOutcome = "a_repondu" | "nrp" | "non_attribué";
+
+export interface RecordCallOutcomeInput {
+  leadId: string;
+  outcome: CallOutcome;
+  content?: string;
+  durationSeconds?: number;
+  resultingLeadStatus?: LeadStatus;
+  recontactDate?: string;
+}
+
+export async function recordCallOutcome({
+  leadId,
+  outcome,
+  content,
+  durationSeconds = 0,
+  resultingLeadStatus,
+  recontactDate,
+}: RecordCallOutcomeInput): Promise<void> {
+  await apiClient.post("/api/commercial/interactions", {
+    type: "appel",
+    qualifiedLeadId: leadId,
+    dureeAppel: durationSeconds,
+    statutCommunication: outcome,
+    contenu: content,
+    resultingLeadStatus,
+    recontactDate,
+  });
 }
