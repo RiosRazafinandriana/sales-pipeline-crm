@@ -40,7 +40,17 @@ export type CommercialLeadActionDefinition = {
   label: string;
   primaryKind?: QuickActionKind;
   aliases: string[];
+  surfaces: CommercialLeadActionSurface[];
+  backendKey: string;
+  requiresLock?: boolean;
+  requiresPhone?: boolean;
+  requiresEmail?: boolean;
+  requiresQuote?: boolean;
+  requiresAppointment?: boolean;
+  requiresLeadOwner?: boolean;
 };
+
+export type CommercialLeadActionSurface = "card" | "details" | "menu";
 
 export type CommercialLeadActionContext = {
   lead: CommercialLead;
@@ -69,6 +79,9 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     label: "Appeler",
     primaryKind: "call",
     aliases: ["appeler", "appel", "appeler maintenant"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.call",
+    requiresPhone: true,
   },
   [CommercialLeadAction.SendMessage]: {
     id: CommercialLeadAction.SendMessage,
@@ -81,16 +94,25 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
       "message",
       "e-mail",
     ],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.message.send",
+    requiresEmail: true,
   },
   [CommercialLeadAction.PlanReminder]: {
     id: CommercialLeadAction.PlanReminder,
     label: "Planifier un rappel",
     aliases: ["planifier un rappel", "programmer une relance", "reporter"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.reminder.plan",
+    requiresLock: true,
   },
   [CommercialLeadAction.RescheduleReminder]: {
     id: CommercialLeadAction.RescheduleReminder,
     label: "Reporter le rappel",
     aliases: ["reporter le rappel", "reporter"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.reminder.reschedule",
+    requiresLock: true,
   },
   [CommercialLeadAction.PlanAppointment]: {
     id: CommercialLeadAction.PlanAppointment,
@@ -103,103 +125,165 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
       "rendez-vous",
       "rdv",
     ],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.appointment.plan",
+    requiresLock: true,
+    requiresAppointment: true,
   },
   [CommercialLeadAction.EditAppointment]: {
     id: CommercialLeadAction.EditAppointment,
     label: "Modifier le rendez-vous",
     aliases: ["modifier le rendez-vous", "modifier le rdv", "modifier"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.appointment.edit",
+    requiresLock: true,
+    requiresAppointment: true,
   },
   [CommercialLeadAction.TakeLead]: {
     id: CommercialLeadAction.TakeLead,
     label: "Prendre en charge",
     aliases: ["prendre en charge", "prendre", "traiter"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.assign.self",
+    requiresLeadOwner: true,
   },
   [CommercialLeadAction.FixPhone]: {
     id: CommercialLeadAction.FixPhone,
     label: "Corriger le numéro",
     aliases: ["corriger le numéro", "corriger", "numéro"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.phone.fix",
+    requiresPhone: true,
   },
   [CommercialLeadAction.CreateQuote]: {
     id: CommercialLeadAction.CreateQuote,
     label: "Créer un devis",
     primaryKind: "create-quote",
     aliases: ["créer un devis", "creer un devis", "continuer le devis"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "quote.create",
+    requiresLock: true,
+    requiresLeadOwner: true,
   },
   [CommercialLeadAction.CompleteQuote]: {
     id: CommercialLeadAction.CompleteQuote,
     label: "Continuer le devis",
     aliases: ["continuer le devis", "compléter le devis"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "quote.complete",
+    requiresQuote: true,
+    requiresLock: true,
   },
   [CommercialLeadAction.SendQuote]: {
     id: CommercialLeadAction.SendQuote,
     label: "Envoyer le devis",
     aliases: ["envoyer le devis", "transmettre le devis"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "quote.send",
+    requiresQuote: true,
+    requiresLock: true,
   },
   [CommercialLeadAction.QuoteTracking]: {
     id: CommercialLeadAction.QuoteTracking,
     label: "Voir le suivi",
     aliases: ["voir le suivi", "suivi"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "quote.tracking",
+    requiresQuote: true,
   },
   [CommercialLeadAction.ProcessResponse]: {
     id: CommercialLeadAction.ProcessResponse,
     label: "Lire et traiter",
     aliases: ["lire et traiter", "traiter la réponse"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.response.process",
+    requiresQuote: true,
+    requiresLock: true,
   },
   [CommercialLeadAction.ValidateFollowUp]: {
     id: CommercialLeadAction.ValidateFollowUp,
     label: "Vérifier et envoyer",
     aliases: ["vérifier et envoyer", "verifier et envoyer"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.followup.validate",
+    requiresLock: true,
   },
   [CommercialLeadAction.EditQuote]: {
     id: CommercialLeadAction.EditQuote,
     label: "Modifier le devis",
     aliases: ["modifier le devis", "modifier"],
+    surfaces: ["details", "menu"],
+    backendKey: "quote.edit",
+    requiresQuote: true,
+    requiresLock: true,
   },
   [CommercialLeadAction.DownloadQuote]: {
     id: CommercialLeadAction.DownloadQuote,
     label: "Télécharger le devis",
     aliases: ["télécharger", "telecharger", "télécharger le pdf"],
+    surfaces: ["details", "menu"],
+    backendKey: "quote.download",
+    requiresQuote: true,
   },
   [CommercialLeadAction.ViewHistory]: {
     id: CommercialLeadAction.ViewHistory,
     label: "Voir l’historique",
     primaryKind: "view-history",
     aliases: ["voir l’historique", "voir l'historique", "historique", "suivi"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.history.view",
   },
   [CommercialLeadAction.OpenDetails]: {
     id: CommercialLeadAction.OpenDetails,
     label: "Ouvrir la fiche",
     aliases: ["ouvrir la fiche", "fiche"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.details.open",
   },
   [CommercialLeadAction.MarkLost]: {
     id: CommercialLeadAction.MarkLost,
     label: "Classer comme perdu",
     aliases: ["classer comme perdu", "perdu"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.status.lost",
+    requiresLock: true,
   },
   [CommercialLeadAction.AddComment]: {
     id: CommercialLeadAction.AddComment,
     label: "Ajouter un commentaire",
     aliases: ["ajouter un commentaire", "commentaire"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.comment.add",
   },
   [CommercialLeadAction.SearchContact]: {
     id: CommercialLeadAction.SearchContact,
     label: "Rechercher un contact",
     aliases: ["rechercher un autre contact", "rechercher un contact"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.contact.search",
   },
   [CommercialLeadAction.SendConfirmation]: {
     id: CommercialLeadAction.SendConfirmation,
     label: "Envoyer une confirmation",
     aliases: ["envoyer une confirmation", "confirmation"],
+    surfaces: ["details", "menu"],
+    backendKey: "lead.appointment.confirm",
+    requiresAppointment: true,
   },
   [CommercialLeadAction.PreviewQuote]: {
     id: CommercialLeadAction.PreviewQuote,
     label: "Prévisualiser",
     aliases: ["prévisualiser", "previsualiser"],
+    surfaces: ["details", "menu"],
+    backendKey: "quote.preview",
+    requiresQuote: true,
   },
   [CommercialLeadAction.Cancel]: {
     id: CommercialLeadAction.Cancel,
     label: "Annuler",
     aliases: ["annuler"],
+    surfaces: ["details", "menu"],
+    backendKey: "action.cancel",
   },
 };
 
@@ -250,6 +334,27 @@ export function getCommercialLeadActionLabel(
   actionId: CommercialLeadAction,
 ): string {
   return COMMERCIAL_LEAD_ACTIONS[actionId].label;
+}
+
+export function getCommercialLeadActionsForSurface(
+  surface: CommercialLeadActionSurface,
+): CommercialLeadActionDefinition[] {
+  return Object.values(COMMERCIAL_LEAD_ACTIONS).filter((action) =>
+    action.surfaces.includes(surface),
+  );
+}
+
+export function supportsCommercialLeadAction(
+  actionId: CommercialLeadAction,
+  lead: CommercialLead,
+): boolean {
+  const action = COMMERCIAL_LEAD_ACTIONS[actionId];
+  if (action.requiresPhone && !lead.phone) return false;
+  if (action.requiresEmail && !lead.email) return false;
+  if (action.requiresQuote && !lead.quote) return false;
+  if (action.requiresAppointment && !lead.appointmentAt) return false;
+  if (action.requiresLeadOwner && lead.leadStatus === "perdu") return false;
+  return true;
 }
 
 export function getAvailableCommercialLeadActions(
