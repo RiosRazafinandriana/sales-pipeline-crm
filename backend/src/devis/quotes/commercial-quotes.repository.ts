@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
-import { LeadStatus } from 'src/domain/state/lead-status.enum';
+import { Column } from 'src/kanban/kanban.constants';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
 import { StatutDevis } from './quote.constants';
@@ -20,7 +20,7 @@ export interface QuoteLeadRecord {
   full_name: string | null;
   email: string | null;
   phone: string | null;
-  lead_status: LeadStatus;
+  lead_status: Column;
 }
 
 export interface GeneratedQuoteRecord {
@@ -215,23 +215,6 @@ export class CommercialQuotesRepository {
     }
 
     return Buffer.from(await data.arrayBuffer());
-  }
-
-  async cleanupGeneratedQuote(quoteId: string, path: string): Promise<void> {
-    const [databaseResult, storageResult] = await Promise.all([
-      this.supabase.from('devis').delete().eq('id', quoteId),
-      this.supabase.storage.from(QUOTE_DOCUMENTS_BUCKET).remove([path]),
-    ]);
-
-    if (databaseResult.error || storageResult.error) {
-      this.logger.warn(
-        `Nettoyage incomplet du devis ${quoteId}: ${
-          databaseResult.error?.message ??
-          storageResult.error?.message ??
-          'erreur inconnue'
-        }`,
-      );
-    }
   }
 
   async cleanupDocument(path: string): Promise<void> {

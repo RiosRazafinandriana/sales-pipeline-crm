@@ -1,8 +1,7 @@
 import { ConflictException } from '@nestjs/common';
-import { LeadStatus } from 'src/domain/state/lead-status.enum';
+import { Column } from 'src/kanban/kanban.constants';
 import type { InsertGeneratedQuote } from './commercial-quotes.repository';
 import { CommercialQuotesService } from './commercial-quotes.service';
-import { StatutDevis } from './quote.constants';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 describe('CommercialQuotesService', () => {
@@ -13,7 +12,7 @@ describe('CommercialQuotesService', () => {
     full_name: 'Client Démo',
     email: 'client@example.com',
     phone: '+33600000000',
-    lead_status: LeadStatus.INTERESSE,
+    lead_status: Column.EN_QUALIFICATION,
   };
   const template: QuoteTemplateView = {
     id: 'template-id',
@@ -60,7 +59,6 @@ describe('CommercialQuotesService', () => {
           }),
         ),
       cleanupDocument: jest.fn().mockResolvedValue(undefined),
-      cleanupGeneratedQuote: jest.fn().mockResolvedValue(undefined),
     };
     const templateService = {
       requireForProject: jest.fn().mockResolvedValue(template),
@@ -73,15 +71,11 @@ describe('CommercialQuotesService', () => {
         .fn()
         .mockResolvedValue({ id: 'project-id' }),
     };
-    const leadLifecycle = {
-      apply: jest.fn().mockResolvedValue({ changed: true }),
-    };
     const service = new CommercialQuotesService(
       repository as never,
       templateService as never,
       documentService as never,
       projectsService as never,
-      leadLifecycle as never,
     );
 
     return {
@@ -90,7 +84,6 @@ describe('CommercialQuotesService', () => {
       templateService,
       documentService,
       projectsService,
-      leadLifecycle,
     };
   }
 
@@ -103,7 +96,7 @@ describe('CommercialQuotesService', () => {
     lineItems: [{ description: 'Prestation', quantity: 2, unitPriceHt: 100 }],
   };
 
-  it('génère, sauvegarde puis fait transiter le lead par le lifecycle', async () => {
+  it('génère et sauvegarde le devis sans toucher au statut du lead', async () => {
     const context = setup();
 
     const result = await context.service.createForLead('lead-id', dto, user);
@@ -117,13 +110,6 @@ describe('CommercialQuotesService', () => {
         totalTtc: 240,
       }),
     );
-    // Le devis part en brouillon : le lead doit suivre la dérivation
-    // brouillon -> devis_a_envoyer, décidée par la couche domaine.
-    expect(context.leadLifecycle.apply).toHaveBeenCalledWith({
-      leadId: 'lead-id',
-      event: { source: 'devis', status: StatutDevis.BROUILLON },
-      actor: user,
-    });
     expect(result).toEqual(
       expect.objectContaining({
         leadId: 'lead-id',
@@ -133,26 +119,11 @@ describe('CommercialQuotesService', () => {
     );
   });
 
-  it('nettoie le devis et le PDF si la transition métier échoue', async () => {
-    const context = setup();
-    context.leadLifecycle.apply.mockRejectedValue(
-      new ConflictException('transition refusée'),
-    );
-
-    await expect(
-      context.service.createForLead('lead-id', dto, user),
-    ).rejects.toThrow(ConflictException);
-    expect(context.repository.cleanupGeneratedQuote).toHaveBeenCalledWith(
-      expect.any(String),
-      expect.stringMatching(/^project-id\/lead-id\/.+\.pdf$/),
-    );
-  });
-
   it('refuse une création hors de la colonne préparer le devis', async () => {
     const context = setup();
     context.repository.findLeadById.mockResolvedValue({
       ...lead,
-      lead_status: LeadStatus.NOUVEAU,
+      lead_status: Column.NOUVEAU,
     });
 
     await expect(
