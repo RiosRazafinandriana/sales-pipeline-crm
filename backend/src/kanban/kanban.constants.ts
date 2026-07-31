@@ -51,11 +51,24 @@ export enum InteractionsType {
   RAPPEL = 'rappel',
   COMMENTAIRE = 'commentaire',
   RDV = 'rdv', // plusieurs types
-  CHANGEMENT_STATUT = 'changement_state',
+  CHANGEMENT_STATUT = 'changement_statut',
   MESSAGE = 'message' // plusieurs canaux
 }
 
 export enum InteractionActorType {
   COMMERCIAL = 'commercial',
   SYSTEME = 'système'
+}
+
+// Canaux d'une interaction sortante, colonne `interactions.canal`.
+export enum Canal {
+  GMAIL = 'gmail',
+  WHATSAPP = 'whatsapp',
+  SMS = 'sms',
+}
+
+// Statut d'un message sortant. Partage la colonne `statut_communication` avec
+// `appelState` : la valeur attendue dépend du type de l'interaction.
+export enum StatutMessage {
+  ENVOYE = 'envoyé',
 }
