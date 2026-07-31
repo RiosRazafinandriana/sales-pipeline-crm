@@ -7,3 +7,5 @@ frontend/.visual-qa/
 
 # Ignorer les modules et packages
 node_modules/
+
+deploy-test.ps1

@@ -1,5 +1,4 @@
 import {
-  Bot,
   FileText,
   ListChecks,
   Settings,
@@ -33,7 +32,7 @@ export const commercialNavigation: CommercialNavigationItem[] = [
     icon: FileText,
     permission: "quotes:read",
   },
-  { label: "Automatisations", to: "/commercial/automations", icon: Bot },
+
   {
     label: "Paramètres",
     to: "/commercial/settings/quotes",
