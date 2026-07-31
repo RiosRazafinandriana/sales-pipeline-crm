@@ -1,7 +1,6 @@
 import {
-  BarChart3,
-  Bot,
   FileText,
+  ListChecks,
   Settings,
   Users,
   type LucideIcon,
@@ -17,9 +16,9 @@ export type CommercialNavigationItem = {
 
 export const commercialNavigation: CommercialNavigationItem[] = [
   {
-    label: "Actions commerciales",
+    label: "Mes actions",
     to: "/commercial/dashboard",
-    icon: BarChart3,
+    icon: ListChecks,
   },
   {
     label: "Leads",
@@ -33,7 +32,7 @@ export const commercialNavigation: CommercialNavigationItem[] = [
     icon: FileText,
     permission: "quotes:read",
   },
-  { label: "Automatisations", to: "/commercial/automations", icon: Bot },
+
   {
     label: "Paramètres",
     to: "/commercial/settings/quotes",

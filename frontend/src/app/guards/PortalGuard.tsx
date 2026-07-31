@@ -1,5 +1,4 @@
 import { Navigate } from "react-router-dom";
-import { ScaleLoader } from "react-spinners";
 import { appConfig } from "@/app/config/app.config";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { ROLES } from "@/shared/constants/roles";
@@ -14,11 +13,7 @@ export function PortalGuard() {
 
   // Afficher un loader pendant le chargement
   if (loading) {
-    return (
-      <div className="loaderOverlay">
-        <ScaleLoader color="var(--brand-gold-light)" />
-      </div>
-    );
+    return null;
   }
 
   // Si pas authentifié, rediriger vers login

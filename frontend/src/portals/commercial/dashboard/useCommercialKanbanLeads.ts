@@ -1,8 +1,11 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryKeys"; // ⚠️ adapte le chemin si besoin
 import { fetchCommercialKanbanLeadsByStatus } from "./commercialDashboard.api";
-import { ALL_STATUS_KEYS } from "./commercialDashboard.constants";
+import { ALL_PIPELINE_STATUS_KEYS } from "./commercialDashboard.constants";
 import type { CommercialLead } from "./commercialDashboard.types";
+import { getCommercialDashboardMockLeads } from "./commercialDashboard.mock";
+
+const QA_MOCK_LEADS = getCommercialDashboardMockLeads();
 
 export interface UseCommercialKanbanLeadsResult {
   data: CommercialLead[];
@@ -27,9 +30,12 @@ export function useCommercialKanbanLeads(
   projectId: string | undefined,
 ): UseCommercialKanbanLeadsResult {
   const queryClient = useQueryClient();
+  const useMocks =
+    projectId === "qa-project" ||
+    import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
 
   const { data, isLoading, isError } = useQueries({
-    queries: ALL_STATUS_KEYS.map((status) => ({
+    queries: ALL_PIPELINE_STATUS_KEYS.map((status) => ({
       queryKey: queryKeys.leads.dashboard(projectId ?? "", { status }),
       queryFn: () =>
         fetchCommercialKanbanLeadsByStatus({
@@ -39,21 +45,24 @@ export function useCommercialKanbanLeads(
       enabled: Boolean(projectId),
       staleTime: 30_000,
     })),
-    combine: (results) => ({
-      data: results.flatMap((result) => result.data ?? []),
-      isLoading: results.some((result) => result.isLoading),
-      isError: results.some((result) => result.isError),
-    }),
+    combine: (results) => {
+      const apiLeads = results.flatMap((result) => result.data ?? []);
+
+      return {
+        data: useMocks && apiLeads.length === 0 ? QA_MOCK_LEADS : apiLeads,
+        isLoading:
+          !useMocks && results.some((result) => result.isLoading),
+        isError: !useMocks && results.some((result) => result.isError),
+      };
+    },
   });
 
   const refetch = () => {
-    ALL_STATUS_KEYS.forEach((status) => {
+    ALL_PIPELINE_STATUS_KEYS.forEach((status) => {
       queryClient.invalidateQueries({
         queryKey: queryKeys.leads.dashboard(projectId ?? "", { status }),
       });
     });
   };
-  console.log(data);
-
   return { data, isLoading, isError, refetch };
 }
