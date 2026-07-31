@@ -287,6 +287,12 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
   },
 };
 
+export const COMMERCIAL_ACTION_SURFACES: CommercialLeadActionSurface[] = [
+  "card",
+  "details",
+  "menu",
+];
+
 export function cloneCommercialActionWithKind(
   action: CommercialAction,
   primaryKind: QuickActionKind,
@@ -355,6 +361,54 @@ export function supportsCommercialLeadAction(
   if (action.requiresAppointment && !lead.appointmentAt) return false;
   if (action.requiresLeadOwner && lead.leadStatus === "perdu") return false;
   return true;
+}
+
+export function getCommercialActionRegistryIssues(): string[] {
+  const issues: string[] = [];
+  const seenBackendKeys = new Set<string>();
+
+  for (const action of Object.values(COMMERCIAL_LEAD_ACTIONS)) {
+    if (!action.surfaces.length) {
+      issues.push(`${action.id} n’a aucune surface déclarée.`);
+    }
+    for (const surface of action.surfaces) {
+      if (!COMMERCIAL_ACTION_SURFACES.includes(surface)) {
+        issues.push(`${action.id} utilise une surface inconnue: ${surface}.`);
+      }
+    }
+    if (!action.backendKey.trim()) {
+      issues.push(`${action.id} n’a pas de backendKey.`);
+    } else if (seenBackendKeys.has(action.backendKey)) {
+      issues.push(`backendKey dupliquée: ${action.backendKey}.`);
+    } else {
+      seenBackendKeys.add(action.backendKey);
+    }
+    if (!action.aliases.length) {
+      issues.push(`${action.id} n’a aucun alias.`);
+    }
+  }
+
+  return issues;
+}
+
+export function assertCommercialActionRegistry(): void {
+  const issues = getCommercialActionRegistryIssues();
+  if (issues.length === 0) return;
+
+  const message = `Registre d’actions commerciales incohérent:\n- ${issues.join(
+    "\n- ",
+  )}`;
+
+  if (import.meta.env.DEV) {
+    console.warn(message);
+    return;
+  }
+
+  throw new Error(message);
+}
+
+if (import.meta.env.DEV) {
+  assertCommercialActionRegistry();
 }
 
 export function getAvailableCommercialLeadActions(
