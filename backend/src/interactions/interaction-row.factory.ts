@@ -1,10 +1,10 @@
 import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
 import {
-  AuteurType,
-  InteractionType,
-  PostableInteractionType,
-} from './interactions.constants';
+  InteractionActorType,
+  InteractionsType,
+} from '../kanban/kanban.constants';
 import { InteractionRow } from './interactions.repository';
+import type { PostableInteractionType } from './dto/base-interaction.dto';
 import {
   CreateAppelDto,
   CreateChangementStatutDto,
@@ -27,23 +27,23 @@ function base(
     qualified_lead_id: dto.qualifiedLeadId,
     commercial_id: user.id,
     type: dto.type,
-    auteur_type: AuteurType.COMMERCIAL,
+    auteur_type: InteractionActorType.COMMERCIAL,
     canal: null,
     contenu: null,
     duree_appel: null,
     statut_communication: null,
-    recontact_date: null,
+    date_planifiee: null,
     ...specific,
   };
 }
 
 const builders: Record<PostableInteractionType, InteractionBuilder> = {
-  [InteractionType.COMMENTAIRE]: (dto, user) =>
+  [InteractionsType.COMMENTAIRE]: (dto, user) =>
     base(dto, user, {
       contenu: (dto as CreateCommentaireDto).contenu,
     }),
 
-  [InteractionType.APPEL]: (dto, user) => {
+  [InteractionsType.APPEL]: (dto, user) => {
     const appel = dto as CreateAppelDto;
     return base(dto, user, {
       contenu: appel.contenu ?? null,
@@ -53,7 +53,7 @@ const builders: Record<PostableInteractionType, InteractionBuilder> = {
     });
   },
 
-  [InteractionType.MESSAGE]: (dto, user) => {
+  [InteractionsType.MESSAGE]: (dto, user) => {
     const message = dto as CreateMessageDto;
     return base(dto, user, {
       canal: message.canal,
@@ -62,7 +62,7 @@ const builders: Record<PostableInteractionType, InteractionBuilder> = {
     });
   },
 
-  [InteractionType.CHANGEMENT_STATUT]: (dto, user) =>
+  [InteractionsType.CHANGEMENT_STATUT]: (dto, user) =>
     base(dto, user, {
       contenu: (dto as CreateChangementStatutDto).contenu ?? null,
     }),

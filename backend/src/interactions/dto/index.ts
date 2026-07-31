@@ -1,8 +1,8 @@
+import { InteractionsType } from '../../kanban/kanban.constants';
 import {
-  InteractionType,
+  BaseInteractionDto,
   PostableInteractionType,
-} from '../interactions.constants';
-import { BaseInteractionDto } from './base-interaction.dto';
+} from './base-interaction.dto';
 import { CreateCommentaireDto } from './create-commentaire.dto';
 import { CreateAppelDto } from './create-appel.dto';
 import { CreateMessageDto } from './create-message.dto';
@@ -18,10 +18,10 @@ export const INTERACTION_DTO_BY_TYPE: Record<
   PostableInteractionType,
   new () => BaseInteractionDto
 > = {
-  [InteractionType.COMMENTAIRE]: CreateCommentaireDto,
-  [InteractionType.APPEL]: CreateAppelDto,
-  [InteractionType.MESSAGE]: CreateMessageDto,
-  [InteractionType.CHANGEMENT_STATUT]: CreateChangementStatutDto,
+  [InteractionsType.COMMENTAIRE]: CreateCommentaireDto,
+  [InteractionsType.APPEL]: CreateAppelDto,
+  [InteractionsType.MESSAGE]: CreateMessageDto,
+  [InteractionsType.CHANGEMENT_STATUT]: CreateChangementStatutDto,
 };
 
 export {
