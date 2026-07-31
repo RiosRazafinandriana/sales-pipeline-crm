@@ -5,7 +5,6 @@ import { DevisRepository } from './pipeline/devis.repository';
 import { AuthModule } from 'src/auth/auth.module';
 import { SupabaseModule } from 'src/config/supabase.module';
 import { ProjectsModule } from 'src/projects/projects.module';
-import { StateModule } from 'src/domain/state/state.module';
 import { CommercialQuotesController } from './quotes/commercial-quotes.controller';
 import { CommercialQuotesRepository } from './quotes/commercial-quotes.repository';
 import { CommercialQuotesService } from './quotes/commercial-quotes.service';
@@ -15,7 +14,7 @@ import { QuoteTemplateRepository } from './templates/quote-template.repository';
 import { QuoteTemplateService } from './templates/quote-template.service';
 
 @Module({
-  imports: [AuthModule, SupabaseModule, ProjectsModule, StateModule],
+  imports: [AuthModule, SupabaseModule, ProjectsModule],
   controllers: [
     DevisController,
     CommercialQuotesController,

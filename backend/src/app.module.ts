@@ -16,7 +16,6 @@ import { KanbanModule } from './kanban/kanban.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { InteractionsModule } from './interactions/interactions.module';
 import { MailModule } from './mail-account/mail.module';
-import { StateModule } from './domain/state/state.module';
 
 @Module({
   imports: [
@@ -32,7 +31,6 @@ import { StateModule } from './domain/state/state.module';
     KanbanModule,
     InteractionsModule,
     MailModule,
-    StateModule,
   ],
   controllers: [AppController],
   providers: [
