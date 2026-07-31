@@ -39,3 +39,23 @@ export enum Transition {
   A_RELANCER_VERS_DEVIS_ENVOYE = `${Column.A_RELANCER} - ${Column.DEVIS_ENVOYE}`,
   A_RELANCER_VERS_PERDU = `${Column.A_RELANCER} - ${Column.PERDU}`,
 }
+
+export enum appelState {
+  A_REPONDU = 'a_repondu',
+  NRP = 'nrp',
+  NON_ATTRIBUE = 'non_attribué',
+}
+
+export enum InteractionsType {
+  APPEL = 'appel',
+  RAPPEL = 'rappel',
+  COMMENTAIRE = 'commentaire',
+  RDV = 'rdv', // plusieurs types
+  CHANGEMENT_STATUT = 'changement_state',
+  MESSAGE = 'message' // plusieurs canaux
+}
+
+export enum InteractionActorType {
+  COMMERCIAL = 'commercial',
+  SYSTEME = 'système'
+}

@@ -17,7 +17,7 @@ import { LeadLifecycleService } from 'src/domain/state/lead-lifecycle.service';
 import { GetLeadsStatusQueryDto } from './dto/get-leads-by-status-query.dto';
 import { UpdateLeadsStatusDto } from './dto/update-lead-status-query.dto';
 import { ColumnResolver } from './columns/column.resolver';
-import { Column, Transition } from './columns/column.transitions';
+import { Column, Transition } from './kanban.constants';
 
 @UseGuards(RolesGuard)
 @Roles('commercial')

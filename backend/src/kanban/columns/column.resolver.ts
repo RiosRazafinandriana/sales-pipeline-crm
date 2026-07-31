@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable } from "@nestjs/common";
-import { Column } from "./column.transitions";
+import { Column } from "../kanban.constants";
 import { IColumnService } from "./column-service.interface";
 import { NouveauColumnService } from "./nouveau/nouveau.service";
 import { EnQualificationColumnService } from "./en-qualification/en-qualification.service";

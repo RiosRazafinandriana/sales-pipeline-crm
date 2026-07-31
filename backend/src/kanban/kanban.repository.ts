@@ -33,6 +33,7 @@ export class KanbanRepository {
     }
   }
 
+  // insertion d'une interaction de type changement_statut
   async createInteractionStatusChange(idLead: string, idCommercial: string, type: string, auteur: string, contenu: string) {
     const { error } = await this.supabase
       .from('interactions')

@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotImplementedException } from "@nestjs/common";
 import { IColumnService } from "../column-service.interface";
-import { Column } from "../column.transitions";
+import { Column } from "../../kanban.constants";
 
 @Injectable()
 export class EnQualificationColumnService implements IColumnService {

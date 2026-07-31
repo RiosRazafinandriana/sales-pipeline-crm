@@ -8,7 +8,7 @@ import { KanbanRepository } from "src/kanban/kanban.repository";
 import { nouveau_to_enqualificationDto } from "./dto/nouveau-to-enqualification.dto";
 import { plainToInstance } from "class-transformer";
 import { validate, ValidationError } from "class-validator";
-import { Column, Transition } from "../column.transitions";
+import { Column, Transition } from "../../kanban.constants";
 
 @Injectable()
 export class NouveauColumnService implements IColumnService {

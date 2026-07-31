@@ -1,4 +1,5 @@
 import { IsNotEmpty, IsOptional, IsString } from "class-validator";
+import { Column, InteractionActorType, InteractionsType } from "../../../kanban.constants";
 
 export class nouveau_to_enqualificationDto {
     @IsString()
@@ -11,14 +12,14 @@ export class nouveau_to_enqualificationDto {
 
     @IsString()
     @IsOptional()
-    status: string = "en_qualification";
+    status: string = Column.EN_QUALIFICATION;
 
     @IsString()
     @IsOptional()
-    type: string = "changement_statut";
+    type: string = InteractionsType.CHANGEMENT_STATUT;
 
     @IsString()
     @IsOptional()
-    auteur: string = "commercial";
+    auteur: string = InteractionActorType.COMMERCIAL;
 }
 
