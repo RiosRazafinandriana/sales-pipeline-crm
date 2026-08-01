@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
-import { Column } from 'src/kanban/kanban.constants';
+import { Column } from 'src/domain';
 import { ProjectsService } from 'src/projects/projects.service';
 import {
   CommercialQuotesRepository,

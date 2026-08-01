@@ -17,7 +17,7 @@ import {
   InteractionActorType,
   InteractionsType,
   StatutMessage,
-} from './kanban.constants';
+} from 'src/domain';
 
 // La table interactions est polymorphe : le type détermine les colonnes remplies.
 // Les champs optionnels absents ne sont pas sérialisés, la colonne reste NULL.

@@ -1,7 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
-import { StatutDevis } from '../quotes/quote.constants';
+import { StatutDevis } from 'src/domain';
 
 @Injectable()
 export class DevisRepository {

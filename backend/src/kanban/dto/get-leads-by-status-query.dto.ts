@@ -1,6 +1,6 @@
 import { Transform } from 'class-transformer';
 import { IsArray, IsEnum, IsOptional, IsString, IsUUID } from 'class-validator';
-import { Column } from '../kanban.constants';
+import { Column } from 'src/domain';
 
 export class GetLeadsStatusQueryDto {
   // Projet (tenant) sur lequel filtrer les leads du kanban.

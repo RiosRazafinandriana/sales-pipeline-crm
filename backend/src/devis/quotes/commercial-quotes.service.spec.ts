@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { Column } from 'src/kanban/kanban.constants';
+import { Column } from 'src/domain';
 import type { InsertGeneratedQuote } from './commercial-quotes.repository';
 import { CommercialQuotesService } from './commercial-quotes.service';
 import type { QuoteTemplateView } from '../templates/quote-template.service';

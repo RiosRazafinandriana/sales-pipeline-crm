@@ -1,4 +1,4 @@
-import { InteractionsType } from '../../kanban/kanban.constants';
+import { InteractionsType } from 'src/domain';
 import {
   BaseInteractionDto,
   PostableInteractionType,

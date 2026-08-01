@@ -1,6 +1,6 @@
 import { Injectable, UnprocessableEntityException } from "@nestjs/common";
 import { IColumnService } from "../column-service.interface";
-import { Column, InteractionActorType, InteractionsType, Transition } from "../../kanban.constants";
+import { Column, InteractionActorType, InteractionsType, Transition } from "src/domain";
 import { KanbanRepository } from "src/kanban/kanban.repository";
 import { validateAs } from "../payload.validator";
 import { enqualification_to_devis_a_envoyerDto } from "./dto/enqualification-to-devis-a-envoyer.dto";

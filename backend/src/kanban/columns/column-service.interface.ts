@@ -1,4 +1,4 @@
-import { Transition } from "../kanban.constants";
+import { Transition } from "src/domain";
 
 // tag_transition est validé par ParseEnumPipe au contrôleur : les implémentations
 // ne reçoivent que des valeurs de l'enum, jamais une chaîne arbitraire.

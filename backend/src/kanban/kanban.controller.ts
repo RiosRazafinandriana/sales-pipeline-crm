@@ -15,7 +15,7 @@ import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
 import { GetLeadsStatusQueryDto } from './dto/get-leads-by-status-query.dto';
 import { ColumnResolver } from './columns/column.resolver';
-import { Column, Transition } from './kanban.constants';
+import { Column, Transition } from 'src/domain';
 
 // Instanciés une fois : les paramètres d'URL sont typés Column/Transition, mais
 // le type s'efface à l'exécution — sans ces pipes, n'importe quelle chaîne passe.
