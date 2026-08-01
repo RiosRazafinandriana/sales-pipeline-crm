@@ -58,7 +58,7 @@ type QuickActionDialogProps = {
 };
 
 const NEXT_STEPS: Array<{ value: LeadStatus; label: string }> = [
-  { value: "intéressé", label: "Continuer la qualification" },
+  { value: "en_qualification", label: "Continuer la qualification" },
   { value: "devis_a_envoyer", label: "Créer ou ajuster un devis" },
   { value: "a_recontacter", label: "Planifier un rappel" },
   { value: "acquis", label: "Le client accepte" },
@@ -89,7 +89,7 @@ export function QuickActionDialog({
     CallOutcome | "messagerie"
   >("a_repondu");
   const [nextStatus, setNextStatus] = useState<LeadStatus>(
-    action.primaryKind === "process-response" ? "acquis" : "intéressé",
+    action.primaryKind === "process-response" ? "acquis" : "en_qualification",
   );
   const [reminderAt, setReminderAt] = useState(defaultReminder);
   const [notes, setNotes] = useState("");
@@ -144,7 +144,7 @@ export function QuickActionDialog({
     switch (action.primaryKind) {
       case "take-lead":
         await onComplete({
-          status: "intéressé",
+          status: "en_qualification",
           toast: `${lead.company} est maintenant en qualification.`,
         });
         return;

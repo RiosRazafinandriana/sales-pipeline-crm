@@ -23,7 +23,7 @@ export const PIPELINE_STAGES: PipelineStage[] = [
     tone: "info",
   },
   {
-    status: "intéressé",
+    status: "en_qualification",
     label: "Intéressés / En qualification",
     shortLabel: "Qualification",
     tone: "info",
@@ -118,7 +118,7 @@ export const ACTION_FILTERS: Array<{
  *
  * Doit rester synchro avec le `STATUS_MAP` côté backend :
  *   a_contacter        -> ['nouveau']
- *   a_preparer         -> ['intéressé']
+ *   a_preparer         -> ['en_qualification']
  *   a_envoyer          -> ['devis_envoyé']
  *   a_relancer         -> ['a_relancer']
  *   a_repondu          -> ['a_repondu']
@@ -149,7 +149,7 @@ export const ALL_STATUS_KEYS = KANBAN_STAGES.map(
  */
 const RAW_STATUS_TO_STAGE: Record<string, LeadStage> = {
   nouveau: "to-contact",
-  intéressé: "quote-preparation",
+  en_qualification: "quote-preparation",
   devis_a_envoyer: "quote-preparation",
   a_recontacter: "to-contact",
   devis_envoyé: "waiting",

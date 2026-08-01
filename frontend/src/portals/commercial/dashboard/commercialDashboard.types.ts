@@ -4,7 +4,7 @@ export type LeadPriority = "Basse" | "Moyenne" | "Haute";
 
 export type LeadStatus =
   | "nouveau"
-  | "intéressé"
+  | "en_qualification"
   | "devis_a_envoyer"
   | "a_recontacter"
   | "devis_envoyé"
