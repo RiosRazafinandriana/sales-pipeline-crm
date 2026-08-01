@@ -350,6 +350,33 @@ ON CONFLICT (id) DO NOTHING;
 -- =============================================================================
 -- NOTES
 -- =============================================================================
+
+-- Services et prestations configurables par projet.
+CREATE TABLE IF NOT EXISTS public.project_services (
+    id UUID NOT NULL DEFAULT gen_random_uuid(),
+    project_id UUID NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NULL,
+    unit_price_ht NUMERIC NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'EUR'::TEXT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_by UUID NULL,
+    updated_by UUID NULL,
+    created_at TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW(),
+    CONSTRAINT project_services_pkey PRIMARY KEY (id),
+    CONSTRAINT project_services_created_by_fkey
+        FOREIGN KEY (created_by) REFERENCES public.users (id) ON DELETE SET NULL,
+    CONSTRAINT project_services_project_id_fkey
+        FOREIGN KEY (project_id) REFERENCES public.projects (id) ON DELETE CASCADE,
+    CONSTRAINT project_services_updated_by_fkey
+        FOREIGN KEY (updated_by) REFERENCES public.users (id) ON DELETE SET NULL,
+    CONSTRAINT project_services_unit_price_ht_check CHECK (unit_price_ht >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_services_project_active
+    ON public.project_services USING BTREE (project_id, is_active);
+
 -- ne pas oublier les index pour la performance
 -- v3 : ajout gestion des newsletters
 -- l'enregistrement des logs automatisations reste inchangé : utilisez toujours `imt_id` en conflit pour l'upsert.
