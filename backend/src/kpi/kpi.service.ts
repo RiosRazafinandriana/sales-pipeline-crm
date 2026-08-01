@@ -5,13 +5,25 @@ import {
   generateLast12MonthKeys,
   calculateChartAndEvolution,
 } from 'src/common/utils/dashboard.helper';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
+import { ProjectsService } from 'src/projects/projects.service';
 import { StatutDevis } from 'src/domain';
 
 @Injectable()
 export class KpiService {
-  constructor(private readonly kpiRepository: KpiRepository) {}
+  constructor(
+    private readonly kpiRepository: KpiRepository,
+    private readonly projectsService: ProjectsService,
+  ) {}
 
-  async getDashboardKpi(projectId: string): Promise<KpiDashboardDto> {
+  async getDashboardKpi(
+    projectId: string,
+    user: AuthenticatedUser,
+  ): Promise<KpiDashboardDto> {
+    // `projectId` vient de la query : sans ce contrôle, n'importe quel client
+    // authentifié lirait les KPI d'un projet qui ne lui appartient pas.
+    await this.projectsService.requireAccessibleProject(user.id, projectId);
+
     // Borne basse des 12 mois glissants (1er jour du mois, il y a 11 mois).
     const dateLimit = new Date();
     dateLimit.setMonth(dateLimit.getMonth() - 11);
