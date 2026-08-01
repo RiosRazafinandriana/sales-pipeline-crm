@@ -85,7 +85,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, intéressé, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu_devis, a_relancer, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, en_qualification, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu_devis, a_relancer, acquis, perdu
 	"scoring" INTEGER,
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
@@ -235,18 +235,14 @@ ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
 -- INDEX
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
-CREATE INDEX IF NOT EXISTS "idx_quote_templates_project" ON "quote_templates"("project_id");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
 CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
 	ON "devis"("qualified_lead_id")
 	WHERE "devis_status" = 'brouillon' AND "document_path" IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_reponses_devis_id ON reponses (devis_id);
 CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_reponses_devis_received ON reponses (devis_id, received_at DESC);
 
 
--- Index pour accélérer les recherches par ID Make ou statut
-CREATE INDEX idx_make_automations_scenario_id ON public.make_automations(scenario_id);
+-- Index pour accélérer les recherches par statut Make
 CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
