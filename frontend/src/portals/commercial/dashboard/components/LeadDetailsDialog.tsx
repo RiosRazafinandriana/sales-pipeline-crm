@@ -46,7 +46,7 @@ import styles from "../CommercialActionsPage.module.css";
 
 const STATUS_LABELS: Record<string, string> = {
   nouveau: "Nouveau",
-  intéressé: "Intéressé / En qualification",
+  en_qualification: "Intéressé / En qualification",
   devis_a_envoyer: "Devis à envoyer",
   a_recontacter: "À recontacter",
   devis_envoyé: "Devis envoyé",

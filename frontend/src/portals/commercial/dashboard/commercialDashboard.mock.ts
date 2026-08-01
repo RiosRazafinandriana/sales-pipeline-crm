@@ -185,7 +185,7 @@ export function getCommercialDashboardMockLeads(): CommercialLead[] {
     mockLead({
       id: "qa-lead-antoine",
       company: "Antoine Robert",
-      leadStatus: "intéressé",
+      leadStatus: "en_qualification",
       score: 67,
       phone: "+33 7 81 22 53 61",
       email: "antoine.robert@example.com",
@@ -233,7 +233,7 @@ export function getCommercialDashboardMockLeads(): CommercialLead[] {
     mockLead({
       id: "qa-lead-hugo",
       company: "Hugo Petit",
-      leadStatus: "intéressé",
+      leadStatus: "en_qualification",
       score: 79,
       phone: "+33 6 91 14 62 05",
       email: "hugo.petit@example.com",

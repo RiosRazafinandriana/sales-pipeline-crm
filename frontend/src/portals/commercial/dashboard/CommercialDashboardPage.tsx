@@ -510,7 +510,7 @@ export default function CommercialDashboardPage() {
         const targetAfterCall =
           result.call.outcome === "a_repondu" &&
           result.call.resultingLeadStatus === "devis_a_envoyer"
-            ? "intéressé"
+            ? "en_qualification"
             : result.call.resultingLeadStatus;
         const needsSeparateReminder =
           result.call.outcome === "nrp" &&

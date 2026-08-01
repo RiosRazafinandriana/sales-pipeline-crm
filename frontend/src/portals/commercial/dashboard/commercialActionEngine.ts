@@ -229,7 +229,7 @@ export function buildCommercialAction(
         preferredBucket: lead.isPriority ? "now" : "today",
       });
 
-    case "intéressé":
+    case "en_qualification":
       return createAction(lead, {
         category: "call",
         tone: lead.isPriority ? "warning" : "info",

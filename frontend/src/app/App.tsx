@@ -6,6 +6,8 @@ import { router } from "./router/router";
 import { useAuth } from "@/features/auth/session/useAuth";
 import MonetiqBootLoader from "@/shared/ui/loader/MonetiqBootLoader";
 
+const BOOT_LOADER_SEEN_KEY = "monetiq-flow-boot-loader-seen";
+
 type SaasBootGateProps = {
   children: ReactNode;
 };
@@ -13,17 +15,29 @@ type SaasBootGateProps = {
 function SaasBootGate({ children }: SaasBootGateProps) {
   const { loading: authLoading, isAuthenticated } = useAuth();
   const { loading: projectLoading } = useProject();
-  const [bootCompleted, setBootCompleted] = useState(false);
+  const [bootCompleted, setBootCompleted] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem(BOOT_LOADER_SEEN_KEY) === "true";
+  });
+
   const loading = authLoading || (isAuthenticated && projectLoading);
-  const completeBoot = useCallback(() => setBootCompleted(true), []);
+  const shouldShowBoot = isAuthenticated && !bootCompleted;
+
+  const completeBoot = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(BOOT_LOADER_SEEN_KEY, "true");
+    }
+    setBootCompleted(true);
+  }, []);
 
   return (
     <>
       {children}
-      {!bootCompleted && (
+      {shouldShowBoot && (
         <MonetiqBootLoader
           loading={loading}
           message="Préparation de votre espace"
+          minimumDuration={5000}
           onExited={completeBoot}
         />
       )}

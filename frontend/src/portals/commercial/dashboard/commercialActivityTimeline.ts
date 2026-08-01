@@ -36,7 +36,7 @@ export function buildLeadActivityTimeline(
 
   if (
     lead.callCount > 0 ||
-    lead.leadStatus === "intéressé" ||
+    lead.leadStatus === "en_qualification" ||
     lead.leadStatus === "a_recontacter"
   ) {
     const isNrp = lead.leadStatus === "a_recontacter";
