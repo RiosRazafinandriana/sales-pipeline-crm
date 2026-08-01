@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DevisRepository } from './devis.repository';
-import { StatutDevis } from '../quotes/quote.constants';
+import { StatutDevis } from 'src/domain';
 
 @Injectable()
 export class DevisService {

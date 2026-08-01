@@ -1,5 +1,5 @@
 import { Injectable, NotImplementedException } from "@nestjs/common";
-import { Column } from "../kanban.constants";
+import { Column } from "src/domain";
 import { IColumnService } from "./column-service.interface";
 import { NouveauColumnService } from "./nouveau/nouveau.service";
 import { EnQualificationColumnService } from "./en-qualification/en-qualification.service";

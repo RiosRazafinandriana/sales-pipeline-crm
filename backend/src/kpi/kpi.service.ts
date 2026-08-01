@@ -5,7 +5,7 @@ import {
   generateLast12MonthKeys,
   calculateChartAndEvolution,
 } from 'src/common/utils/dashboard.helper';
-import { StatutDevis } from 'src/devis/quotes/quote.constants';
+import { StatutDevis } from 'src/domain';
 
 @Injectable()
 export class KpiService {

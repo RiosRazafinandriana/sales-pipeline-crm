@@ -10,11 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { google } from 'googleapis';
 import * as nodemailer from 'nodemailer';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
-import {
-  Canal,
-  InteractionsType,
-  StatutMessage,
-} from 'src/kanban/kanban.constants';
+import { Canal, InteractionsType, StatutMessage } from 'src/domain';
 import { InteractionsService } from 'src/interactions/interactions.service';
 import { SendMailDto } from './dto/send-mail.dto';
 import type { MailAttachment } from './mail-attachment.util';

@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate, ValidationError } from 'class-validator';
-import { InteractionsType } from '../../kanban/kanban.constants';
+import { InteractionsType } from 'src/domain';
 import {
   CreateInteractionDto,
   INTERACTION_DTO_BY_TYPE,

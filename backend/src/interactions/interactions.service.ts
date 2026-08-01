@@ -1,10 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { plainToInstance } from 'class-transformer';
-import {
-  InteractionActorType,
-  InteractionsType,
-} from '../kanban/kanban.constants';
+import { InteractionActorType, InteractionsType } from 'src/domain';
 import { InteractionsRepository, InteractionRow } from './interactions.repository';
 import { buildInteractionRow } from './interaction-row.factory';
 import { CreateAppelDto, CreateInteractionDto } from './dto';

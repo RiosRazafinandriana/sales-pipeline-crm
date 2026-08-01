@@ -1,5 +1,5 @@
 import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Min } from "class-validator";
-import { appelState } from "../../../kanban.constants";
+import { appelState } from "src/domain";
 
 // Ne porte que les données saisies par le commercial. Le type des interactions,
 // leur auteur et le statut d'arrivée du lead sont déterminés par la transition.

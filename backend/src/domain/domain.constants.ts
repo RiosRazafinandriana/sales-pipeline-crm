@@ -1,3 +1,7 @@
+// Source de vérité unique du vocabulaire métier : toutes les valeurs fermées
+// que peuvent prendre les colonnes d'état, quel que soit le module qui les lit.
+// Aucun module feature ne possède ce vocabulaire, il ne vit donc dans aucun.
+
 export enum Column {
   NOUVEAU = 'nouveau',
   EN_QUALIFICATION = 'en_qualification',
@@ -6,7 +10,7 @@ export enum Column {
   DEVIS_ENVOYE = 'devis_envoyé',
   A_REPONDU = 'a_repondu',
   A_RELANCER = 'a_relancer',
-  ACQUIS = 'acquis', 
+  ACQUIS = 'acquis',
   PERDU = 'perdu',
 }
 
@@ -52,12 +56,12 @@ export enum InteractionsType {
   COMMENTAIRE = 'commentaire',
   RDV = 'rdv', // plusieurs types
   CHANGEMENT_STATUT = 'changement_statut',
-  MESSAGE = 'message' // plusieurs canaux
+  MESSAGE = 'message', // plusieurs canaux
 }
 
 export enum InteractionActorType {
   COMMERCIAL = 'commercial',
-  SYSTEME = 'système'
+  SYSTEME = 'système',
 }
 
 // Canaux d'une interaction sortante, colonne `interactions.canal`.
@@ -71,4 +75,15 @@ export enum Canal {
 // `appelState` : la valeur attendue dépend du type de l'interaction.
 export enum StatutMessage {
   ENVOYE = 'envoyé',
+}
+
+// Statuts de devis. Valeurs exactes de la colonne `devis.devis_status`
+// (cf. database/schema.sql) : source de vérité unique du vocabulaire devis.
+export enum StatutDevis {
+  BROUILLON = 'brouillon',
+  ENVOYE = 'envoyé',
+  A_RELANCER = 'a_relancer',
+  SIGNE = 'signé',
+  REFUSE = 'refusé',
+  PAYE = 'payé',
 }

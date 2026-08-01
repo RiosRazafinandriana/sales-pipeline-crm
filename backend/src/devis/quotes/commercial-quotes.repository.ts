@@ -7,10 +7,9 @@ import {
 } from '@nestjs/common';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
-import { Column } from 'src/kanban/kanban.constants';
+import { Column, StatutDevis } from 'src/domain';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
-import { StatutDevis } from './quote.constants';
 
 const QUOTE_DOCUMENTS_BUCKET = 'quote-documents';
 

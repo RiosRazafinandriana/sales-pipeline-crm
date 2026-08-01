@@ -7,7 +7,7 @@ import {
   Min,
 } from 'class-validator';
 import { BaseInteractionDto } from './base-interaction.dto';
-import { appelState, Canal } from '../../kanban/kanban.constants';
+import { appelState, Canal } from 'src/domain';
 
 export class CreateAppelDto extends BaseInteractionDto {
   @IsInt()

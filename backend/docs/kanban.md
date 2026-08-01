@@ -6,7 +6,13 @@ Le module kanban est le **seul endroit du backend qui écrit `qualified_leads.le
 
 ## 1. Vocabulaire
 
-`src/kanban/kanban.constants.ts` est la **source de vérité unique** du vocabulaire métier. Tout module qui a besoin d'une de ces valeurs l'importe d'ici.
+`src/domain/` est la **source de vérité unique** du vocabulaire métier de tout le backend. Le kanban n'en est qu'un consommateur parmi d'autres — il n'en est pas le propriétaire.
+
+```ts
+import { Column, Transition, InteractionsType } from 'src/domain';
+```
+
+Toujours importer depuis `src/domain`, jamais depuis le fichier interne : le découpage de `domain.constants.ts` peut évoluer sans casser un seul import.
 
 | Enum | Colonne SQL | Rôle |
 |---|---|---|
@@ -17,10 +23,19 @@ Le module kanban est le **seul endroit du backend qui écrit `qualified_leads.le
 | `appelState` | `interactions.statut_communication` | issue d'un appel |
 | `StatutMessage` | `interactions.statut_communication` | statut d'un message sortant |
 | `Canal` | `interactions.canal` | gmail, whatsapp, sms |
+| `StatutDevis` | `devis.devis_status` | brouillon, envoyé, a_relancer, signé, refusé, payé |
 
 `statut_communication` est une colonne partagée : la valeur attendue dépend du type de l'interaction (`appelState` pour un appel, `StatutMessage` pour un message).
 
-`StatutDevis` reste volontairement dans `src/devis/quotes/quote.constants.ts` : il décrit `devis.devis_status`, pas une colonne du board. **Attention au faux ami** — `StatutDevis.A_RELANCER` et `Column.A_RELANCER` valent tous deux `'a_relancer'` mais ne désignent pas le même objet.
+**Attention au faux ami** — `StatutDevis.A_RELANCER` et `Column.A_RELANCER` valent tous deux `'a_relancer'` mais ne désignent pas le même objet : l'un est un statut de devis, l'autre une colonne du board. Les deux enums vivant désormais dans le même fichier, la confusion est plus facile qu'avant : vérifier lequel on importe.
+
+### Pourquoi un dossier à part
+
+Ce vocabulaire vivait auparavant dans `src/kanban/kanban.constants.ts`, alors qu'il servait aussi à `interactions`, `mail-account`, `devis` et `kpi`. Le nom mentait sur son contenu et forçait des modules sans rapport avec le board à dépendre du kanban. `StatutDevis` était lui isolé dans `src/devis/quotes/quote.constants.ts`.
+
+Les deux fichiers ont été fusionnés dans `src/domain/`, hors de tout module feature : aucun module ne possède ce vocabulaire, il ne doit donc vivre dans aucun. Il n'est pas non plus dans `src/common/`, réservé à la plomberie technique (filtres, utils). Les valeurs et les noms n'ont pas changé lors du déplacement.
+
+Toute nouvelle constante de domaine va dans `src/domain/`, jamais dans un module.
 
 ---
 
@@ -150,7 +165,7 @@ Note : la fonction SQL ne vérifie pas l'existence du lead — c'est de la valid
 
 ## 8. Ajouter une transition
 
-1. Déclarer la valeur dans `Transition` si elle n'existe pas.
+1. Déclarer la valeur dans `Transition` (`src/domain/domain.constants.ts`) si elle n'existe pas.
 2. Créer le DTO dans `columns/<colonne>/dto/` — uniquement les champs saisis par le client.
 3. Ajouter un `case` dans le `switch` du service, avec `await validateAs(<Dto>, payload)`.
 4. Écrire le handler privé : statut d'arrivée en dur, interactions construites explicitement, un seul `applyTransition`.

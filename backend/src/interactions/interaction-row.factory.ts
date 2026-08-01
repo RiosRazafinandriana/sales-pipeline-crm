@@ -1,8 +1,5 @@
 import type { AuthenticatedUser } from '../auth/interfaces/jwt-payload.interface';
-import {
-  InteractionActorType,
-  InteractionsType,
-} from '../kanban/kanban.constants';
+import { InteractionActorType, InteractionsType } from 'src/domain';
 import { InteractionRow } from './interactions.repository';
 import type { PostableInteractionType } from './dto/base-interaction.dto';
 import {
