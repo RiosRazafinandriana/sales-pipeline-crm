@@ -160,14 +160,15 @@ export interface UpdateLeadStatusResponse {
   message: string;
 }
 
-export async function updateCommercialLeadStatus(
-  leadId: string,
-  status: string,
-  recontactDate?: string,
-): Promise<UpdateLeadStatusResponse> {
+export async function applyCommercialKanbanTransition(input: {
+  column: string;
+  transition: string;
+  leadId: string;
+  commercialId: string;
+}): Promise<UpdateLeadStatusResponse> {
   const response = await apiClient.patch<UpdateLeadStatusResponse>(
-    commercialApiConfig.leadStatusPath(leadId),
-    { newStatus: status, recontactDate },
+    commercialApiConfig.kanbanTransitionPath(input.column, input.transition),
+    { idLead: input.leadId, idCommercial: input.commercialId },
   );
   return response.data;
 }

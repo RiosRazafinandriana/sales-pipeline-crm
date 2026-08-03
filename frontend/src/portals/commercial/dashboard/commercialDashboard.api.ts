@@ -1,5 +1,6 @@
 export {
   addCommercialCommentaire as addCommentaire,
+  applyCommercialKanbanTransition,
   type ApiKanbanLead,
   type CallOutcome,
   type Commentaire,
@@ -8,5 +9,4 @@ export {
   recordCommercialCallOutcome as recordCallOutcome,
   setCommercialLeadPriority as setLeadPriority,
   type UpdateLeadStatusResponse,
-  updateCommercialLeadStatus as updateUser,
 } from "./commercialApiAdapter";

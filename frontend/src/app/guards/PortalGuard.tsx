@@ -1,7 +1,6 @@
 import { Navigate } from "react-router-dom";
-import { appConfig } from "@/app/config/app.config";
 import { useAuth } from "@/features/auth/session/useAuth";
-import { ROLES } from "@/shared/constants/roles";
+import { getDashboardPathForRole } from "@/shared/constants/navigation";
 import { routes } from "@/shared/constants/routes";
 
 /**
@@ -22,18 +21,5 @@ export function PortalGuard() {
   }
 
   // Rediriger selon le rôle
-  if (user.role === ROLES.admin) {
-    return <Navigate to={appConfig.defaultAdminPath} replace />;
-  }
-
-  if (user.role === ROLES.commercial) {
-    return <Navigate to={appConfig.defaultCommercialPath} replace />;
-  }
-
-  if (user.role === ROLES.client) {
-    return <Navigate to={appConfig.defaultClientPath} replace />;
-  }
-
-  // Rôle invalide
-  return <Navigate to={routes.unauthorized} replace />;
+  return <Navigate to={getDashboardPathForRole(user.role)} replace />;
 }

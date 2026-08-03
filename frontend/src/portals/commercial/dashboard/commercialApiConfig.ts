@@ -5,8 +5,8 @@ export const COMMERCIAL_API_PREFIX = "/api/commercial";
 export const commercialApiConfig = {
   baseUrl: env.apiUrl,
   kanbanLeadsPath: `${COMMERCIAL_API_PREFIX}/kanban/leads`,
-  leadStatusPath: (leadId: string) =>
-    `${COMMERCIAL_API_PREFIX}/kanban/leads/${leadId}`,
+  kanbanTransitionPath: (column: string, transition: string) =>
+    `${COMMERCIAL_API_PREFIX}/kanban/lead/${column}/${encodeURIComponent(transition)}`,
   leadPriorityPath: (leadId: string) =>
     `${COMMERCIAL_API_PREFIX}/kanban/leads/${leadId}/priority`,
   interactionsPath: `${COMMERCIAL_API_PREFIX}/interactions`,
