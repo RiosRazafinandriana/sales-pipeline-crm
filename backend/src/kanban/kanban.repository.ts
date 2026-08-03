@@ -16,6 +16,7 @@ import {
   Column,
   InteractionActorType,
   InteractionsType,
+  StatutDevis,
   StatutMessage,
 } from 'src/domain';
 
@@ -35,10 +36,16 @@ export type InteractionInput = {
   statut_communication?: appelState | StatutMessage;
 };
 
+export type QuoteInput = {
+  idQuote: string;
+  quoteStatus?: StatutDevis;
+}
+
 export type TransitionInput = {
   idLead: string;
   leadStatus: Column;
   interactions: InteractionInput[];
+  quote?: QuoteInput;
 };
 
 @Injectable()
@@ -65,6 +72,8 @@ export class KanbanRepository {
         duree_appel: interaction.duree_appel,
         statut_communication: interaction.statut_communication,
       })),
+      p_quote_id: transition.quote?.idQuote ?? null,
+      p_quote_status: transition.quote?.quoteStatus ?? null,
     })
 
     if (error) {

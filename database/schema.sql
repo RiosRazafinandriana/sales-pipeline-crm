@@ -268,33 +268,46 @@ CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 CREATE OR REPLACE FUNCTION kanban_apply_transition(
     p_lead_id uuid,
     p_lead_status text,
-    p_interactions jsonb
+    p_interactions jsonb,
+	p_quote_id uuid DEFAULT NULL,       
+    p_quote_status text DEFAULT NULL    
 )
 RETURNS void
-LANGUAGE sql
+LANGUAGE plpgsql
 SET search_path = public
 AS $$
+BEGIN
     UPDATE qualified_leads
        SET lead_status = p_lead_status
      WHERE id = p_lead_id;
 
-    INSERT INTO interactions (
-        qualified_lead_id, commercial_id, type, auteur_type,
-        canal, contenu, date_planifiee, duree_appel, statut_communication
-    )
-    SELECT
-        p_lead_id, i.commercial_id, i.type, i.auteur_type,
-        i.canal, i.contenu, i.date_planifiee, i.duree_appel, i.statut_communication
-      FROM jsonb_to_recordset(p_interactions) AS i(
-        commercial_id uuid,
-        type text,
-        auteur_type text,
-        canal text,
-        contenu text,
-        date_planifiee timestamptz,
-        duree_appel int,
-        statut_communication text
-    );
+	IF jsonb_array_length(p_interactions) > 0 THEN
+		INSERT INTO interactions (
+			qualified_lead_id, commercial_id, type, auteur_type,
+			canal, contenu, date_planifiee, duree_appel, statut_communication
+		)
+		SELECT
+			p_lead_id, i.commercial_id, i.type, i.auteur_type,
+			i.canal, i.contenu, i.date_planifiee, i.duree_appel, i.statut_communication
+		FROM jsonb_to_recordset(p_interactions) AS i(
+			commercial_id uuid,
+			type text,
+			auteur_type text,
+			canal text,
+			contenu text,
+			date_planifiee timestamptz,
+			duree_appel int,
+			statut_communication text
+		);
+	END IF;
+
+	IF p_quote_id IS NOT NULL AND p_quote_status IS NOT NULL THEN
+        UPDATE devis 
+           SET status = p_quote_status
+         WHERE id = p_quote_id 
+           AND qualified_lead_id = p_lead_id;
+    END IF;
+END;
 $$;
 
 -- =============================================================================
