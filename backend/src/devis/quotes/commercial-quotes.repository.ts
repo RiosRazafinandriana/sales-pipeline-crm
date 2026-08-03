@@ -90,28 +90,28 @@ export class CommercialQuotesRepository {
     return data;
   }
 
-  async findDraftForLead(leadId: string): Promise<GeneratedQuoteRecord | null> {
+  async findLatestForLead(leadId: string): Promise<GeneratedQuoteRecord | null> {
     const rawResult: unknown = await this.supabase
       .from('devis')
       .select(
         'id, qualified_lead_id, devis_number, amount_ht, amount_ttc, tax_rate, devise, devis_status, valid_until, pdf_url, document_path, created_at',
       )
       .eq('qualified_lead_id', leadId)
-      .eq('devis_status', StatutDevis.BROUILLON)
-      .not('document_path', 'is', null)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
+
     const { data, error } =
       rawResult as QueryResult<GeneratedQuoteRecord | null>;
 
     if (error) {
       this.fail(
-        'findDraftForLead',
+        'findLatestForLead',
         error.message,
-        'Impossible de vérifier les devis existants.',
+        'Impossible de vérifier les devis existants pour ce lead.',
       );
     }
+
     return data;
   }
 

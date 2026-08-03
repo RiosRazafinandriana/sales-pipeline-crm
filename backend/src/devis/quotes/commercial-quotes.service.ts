@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
-import { Column } from 'src/domain';
+import { Column, StatutDevis } from 'src/domain';
 import { ProjectsService } from 'src/projects/projects.service';
 import {
   CommercialQuotesRepository,
@@ -40,16 +40,19 @@ export class CommercialQuotesService {
       lead.project_id,
     );
 
-    if (lead.lead_status !== Column.EN_QUALIFICATION) {
+    // Le lead doit être dans la colonne devis_a_envoyer pour pouvoir se voir créer un devis
+    if (lead.lead_status !== Column.DEVIS_A_ENVOYER) {
       throw new ConflictException(
         'Le devis ne peut être créé que depuis la colonne « Préparer le devis ».',
       );
     }
 
-    const existing = await this.repository.findDraftForLead(leadId);
-    if (existing) {
+    // --- 5. Vérification du statut du dernier devis ---
+    const latestQuote = await this.repository.findLatestForLead(leadId);
+
+    if (latestQuote && latestQuote.devis_status !== StatutDevis.REFUSE) {
       throw new ConflictException(
-        `Le devis ${existing.devis_number} est déjà attaché à ce lead.`,
+        `Impossible de créer un nouveau devis : le devis ${latestQuote.devis_number} est au statut "${latestQuote.devis_status}". Un devis doit être au statut REFUSÉ pour pouvoir en générer un nouveau.`,
       );
     }
 
@@ -57,6 +60,7 @@ export class CommercialQuotesService {
       lead.project_id,
       user,
     );
+    
     const lineItems = this.normalizeLineItems(dto.lineItems);
     const subtotalHt = this.money(
       lineItems.reduce(
