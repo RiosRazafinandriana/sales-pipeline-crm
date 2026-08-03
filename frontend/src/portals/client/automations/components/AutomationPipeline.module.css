@@ -1,0 +1,1068 @@
+/*
+ * Racine du composant. Elle porte l'accent et la durée de cycle pour que la
+ * frise du jour, qui vit hors du cadre du pipeline, en hérite.
+ */
+.pipeline {
+  --accent-color: var(--brand-green-light);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pipeline[data-accent="gold"] {
+  --accent-color: var(--brand-gold);
+}
+
+.pipeline[data-accent="cyan"] {
+  --accent-color: var(--brand-cyan);
+}
+
+.pipeline[data-accent="blue"] {
+  --accent-color: var(--brand-blue);
+}
+
+/*
+ * Le défilement horizontal appartient au pipeline seul : s'il englobait la
+ * frise, celle-ci deviendrait inatteignable sur mobile, alors que c'est
+ * justement l'élément qui doit y rester lisible.
+ */
+.stageScroll {
+  overflow-x: auto;
+}
+
+.stageInner {
+  min-width: 760px;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--pipeline-ratio);
+  min-height: 150px;
+  overflow: hidden;
+  contain: layout;
+  border: 1px solid color-mix(in srgb, var(--accent-color) 18%, var(--border-subtle));
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.stageGrid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.52;
+  pointer-events: none;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--accent-color) 5%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent-color) 5%, transparent) 1px, transparent 1px);
+  background-position: center;
+  background-size: 34px 34px;
+  mask-image: linear-gradient(90deg, transparent, currentColor 14%, currentColor 86%, transparent);
+}
+
+.stage::after {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  content: "";
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 52%,
+    color-mix(in srgb, var(--accent-color) 12%, transparent),
+    transparent 28%
+  );
+}
+
+.flowCanvas {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.flowRail,
+.flowTrail,
+.flowPacket {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.flowRail {
+  stroke: color-mix(in srgb, var(--accent-color) 28%, var(--border-subtle));
+  stroke-width: 1.2;
+}
+
+/*
+ * Voies annexes. Elles ne portent aucune donnée : leur rythme est un
+ * sous-multiple du cycle des lots, et leur contraste reste inférieur à celui
+ * des paquets nommés. Rien d'anonyme ne doit primer sur la donnée réelle.
+ */
+.flowGroup[data-direction="incoming"] {
+  --flow-duration: calc(var(--flow-cycle) / 3);
+}
+
+.flowGroup[data-direction="outgoing"] {
+  --flow-duration: calc(var(--flow-cycle) / 2.5);
+}
+
+.flowTrail {
+  stroke: var(--accent-color);
+  stroke-width: 7;
+  stroke-opacity: 0.07;
+  stroke-dasharray: 28 190;
+  animation: flowTravel var(--flow-duration) linear var(--flow-delay) infinite;
+}
+
+.flowPacket {
+  stroke: var(--accent-color);
+  stroke-width: 2.1;
+  stroke-opacity: 0.42;
+  stroke-dasharray: 13 205;
+  animation: flowTravel var(--flow-duration) linear var(--flow-delay) infinite;
+}
+
+@keyframes flowTravel {
+  from {
+    stroke-dashoffset: 218;
+  }
+
+  to {
+    stroke-dashoffset: -218;
+  }
+}
+
+/*
+ * COULOIR DES LOTS
+ *
+ * Le SVG est en preserveAspectRatio="none", donc ses coordonnées sont étirées
+ * et aucune géométrie HTML ne peut suivre ses courbes. Mais les deux rails
+ * centraux sont parfaitement horizontaux à y=220 sur 440, soit 50 % : un
+ * couloir HTML en pourcentage les suit exactement, quelle que soit la
+ * déformation. Repères issus du viewBox 1200 de large :
+ *   entrée du couloir 208 -> 17,333 %   fin 992 -> 82,667 %
+ *
+ * z-index 2 : au-dessus du SVG (1), sous les trois nœuds (3). Le paquet passe
+ * donc derrière les engrenages et les bases sans une ligne de code.
+ */
+.batchLane {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  left: 17.333%;
+  width: 65.333%;
+  height: 0;
+  /* Six porteurs pleine largeur mangeraient sinon tout survol de la scène. */
+  pointer-events: none;
+}
+
+/*
+ * Le porteur fait exactement la largeur du couloir, donc translateX(100%)
+ * le parcourt précisément. Seule `transform` est animée : aucun recalcul de
+ * layout, contrairement à une animation de `left`.
+ */
+.batchCarrier {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 0;
+  width: 100%;
+  /*
+   * Style de repos volontairement invisible : sans animation (mouvement
+   * réduit), l'élément retombe ici. Ne JAMAIS ajouter animation-fill-mode,
+   * qui figerait les paquets à droite du couloir.
+   */
+  opacity: 0;
+  transform: translateX(0);
+  animation: batchTravel var(--flow-cycle) linear var(--flow-delay) infinite;
+}
+
+/*
+ * Le trajet occupe la première moitié du cycle, la seconde sert d'attente hors
+ * champ. Les translateX restent rigoureusement proportionnels au pourcentage
+ * de temps (translateX = 2 x pourcentage) : toute autre valeur produirait une
+ * saccade. Le fondu des paliers 19 % à 34 % correspond à la traversée des
+ * engrenages, où le paquet est absorbé puis ressort qualifié.
+ */
+@keyframes batchTravel {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+
+  2% {
+    opacity: 1;
+    transform: translateX(4%);
+  }
+
+  14% {
+    opacity: 1;
+    transform: translateX(28%);
+  }
+
+  19% {
+    opacity: 0;
+    transform: translateX(38%);
+  }
+
+  29% {
+    opacity: 0;
+    transform: translateX(58%);
+  }
+
+  34% {
+    opacity: 1;
+    transform: translateX(68%);
+  }
+
+  47% {
+    opacity: 1;
+    transform: translateX(94%);
+  }
+
+  50% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+.batchPacket {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 5px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent-color) 24%, var(--border-subtle));
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--bg-card) 92%, var(--accent-color));
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+/* La comète d'origine, rapatriée sur la donnée réelle. */
+.batchPacket::before {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: 48px;
+  height: 2px;
+  content: "";
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent-color) 40%, transparent)
+  );
+  transform: translateY(-50%);
+}
+
+.batchPacket time {
+  grid-column: 1 / -1;
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.batchPacket strong {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.batchPacket span {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.batchPacket small {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.laneLabel {
+  position: absolute;
+  z-index: 2;
+  top: 18px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+.laneLabel span {
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.laneLabel[data-position="source"] {
+  left: 6%;
+}
+
+.laneLabel[data-position="processing"] {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.laneLabel[data-position="qualified"] {
+  right: 6%;
+}
+
+.sourcePosition,
+.processingPosition,
+.qualifiedPosition {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.sourcePosition {
+  left: 4%;
+}
+
+.processingPosition {
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -44%);
+}
+
+.qualifiedPosition {
+  right: 3.5%;
+}
+
+.databaseNode {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 156px;
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.databaseIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 92px;
+  color: var(--accent-color);
+}
+
+.databaseIcon svg {
+  width: 78px;
+  height: 92px;
+  fill: color-mix(in srgb, var(--accent-color) 7%, transparent);
+  stroke: currentColor;
+  stroke-width: 2.2;
+}
+
+.databaseSignal {
+  position: absolute;
+  right: 2px;
+  bottom: 12px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid var(--bg-card);
+  border-radius: 50%;
+  background: var(--accent-color);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-color) 13%, transparent);
+}
+
+.databaseCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+.databaseEyebrow {
+  color: var(--accent-color);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.databaseCopy strong {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.databaseCopy > span:last-child {
+  max-width: 160px;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.databaseMetric {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.databaseMetric strong {
+  color: var(--accent-color);
+  font-size: 15px;
+  font-weight: 750;
+}
+
+.databaseMetric span {
+  color: var(--text-secondary);
+  font-size: 9px;
+}
+
+.databaseEvent {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.databaseEvent time {
+  color: var(--text-secondary);
+  font-weight: 700;
+}
+
+.databaseBatches {
+  width: 100%;
+  margin-top: 9px;
+}
+
+.databaseBatchesTitle {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.databaseBatchList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.databaseBatch {
+  display: grid;
+  gap: 1px;
+  padding: 4px 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--bg-card) 82%, var(--accent-color));
+  text-align: left;
+}
+
+.databaseBatch time {
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 8px;
+  font-weight: 700;
+}
+
+.databaseBatch strong {
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.databaseBatch small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 8px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * Repli du couloir animé : masqué tant que les animations tournent, réaffiché
+ * sous prefers-reduced-motion pour que le dernier lot reste visible.
+ */
+.restingBatch {
+  position: absolute;
+  z-index: 4;
+  top: 46%;
+  left: 29%;
+  display: none;
+  grid-template-columns: auto auto;
+  align-items: baseline;
+  column-gap: 5px;
+  padding: 5px 7px;
+  border: 1px solid color-mix(in srgb, var(--accent-color) 24%, var(--border-subtle));
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--bg-card) 92%, var(--accent-color));
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.restingBatch span {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.restingBatch strong {
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.restingBatch time {
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.gearCluster {
+  position: relative;
+  width: 156px;
+  height: 124px;
+  color: var(--accent-color);
+}
+
+.gearLarge,
+.gearSmall {
+  position: absolute;
+  overflow: visible;
+  fill: color-mix(in srgb, var(--accent-color) 9%, transparent);
+  stroke: currentColor;
+}
+
+.gearLarge {
+  top: 4px;
+  left: 26px;
+  width: 86px;
+  height: 86px;
+  animation: gearClockwise 8s linear infinite;
+}
+
+.gearSmall {
+  top: 58px;
+  left: 90px;
+  width: 58px;
+  height: 58px;
+  animation: gearCounterClockwise 5s linear infinite;
+}
+
+.processingCore {
+  position: absolute;
+  top: 42px;
+  left: 63px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--accent-color);
+  border-radius: 50%;
+  background: var(--bg-card);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent-color) 8%, transparent);
+}
+
+@keyframes gearClockwise {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gearCounterClockwise {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.processingStatus {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 7px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent-color) 22%, var(--border-subtle));
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bg-card) 86%, var(--accent-color));
+  white-space: nowrap;
+}
+
+.processingStatus strong {
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.processingCopy {
+  display: grid;
+  gap: 1px;
+}
+
+.processingCopy span,
+.processingCopy small {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.processingCopy small {
+  font-size: 8px;
+}
+
+.processingStatus em {
+  padding-left: 4px;
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.processingDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-color);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent-color) 12%, transparent);
+  animation: processingPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes processingPulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.outputTags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 174px;
+  margin-top: 8px;
+}
+
+.outputTags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 5px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
+.outputTags i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--status-neutral);
+}
+
+.outputTags span[data-tone="danger"] i {
+  background: var(--status-danger);
+}
+
+.outputTags span[data-tone="warning"] i {
+  background: var(--status-warning);
+}
+
+.outputTags span[data-tone="info"] i {
+  background: var(--status-new);
+}
+
+.outputTags span[data-tone="success"] i {
+  background: var(--status-success);
+}
+
+.pipeline[data-variant="preview"] .stage {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+/* La carte est étroite : pas de largeur plancher ni de défilement. */
+.pipeline[data-variant="preview"] .stageInner {
+  min-width: 0;
+}
+
+.pipeline[data-variant="preview"] .stageScroll {
+  overflow-x: visible;
+}
+
+/* En aperçu, le paquet se réduit à une pastille : le texte serait illisible. */
+.pipeline[data-variant="preview"] .batchPacket {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--accent-color);
+}
+
+.pipeline[data-variant="preview"] .batchPacket > * {
+  display: none;
+}
+
+.pipeline[data-variant="preview"] .batchPacket::before {
+  width: 26px;
+}
+
+.pipeline[data-variant="preview"] .stageGrid,
+.pipeline[data-variant="preview"] .laneLabel {
+  display: none;
+}
+
+.pipeline[data-variant="preview"] .databaseNode {
+  min-width: 0;
+}
+
+.pipeline[data-variant="preview"] .databaseIcon {
+  width: 42px;
+  height: 52px;
+}
+
+.pipeline[data-variant="preview"] .databaseIcon svg {
+  width: 42px;
+  height: 52px;
+  stroke-width: 2.6;
+}
+
+.pipeline[data-variant="preview"] .databaseSignal {
+  right: -1px;
+  bottom: 5px;
+  width: 5px;
+  height: 5px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+.pipeline[data-variant="preview"] .gearCluster {
+  width: 76px;
+  height: 58px;
+}
+
+.pipeline[data-variant="preview"] .gearLarge {
+  top: 2px;
+  left: 9px;
+  width: 42px;
+  height: 42px;
+}
+
+.pipeline[data-variant="preview"] .gearSmall {
+  top: 26px;
+  left: 42px;
+  width: 30px;
+  height: 30px;
+}
+
+.pipeline[data-variant="preview"] .processingCore {
+  top: 20px;
+  left: 28px;
+  width: 9px;
+  height: 9px;
+  border-width: 1px;
+  box-shadow: none;
+}
+
+/* FRISE DU JOUR */
+
+.dayTimeline {
+  padding: 12px 14px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.dayTimelineHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.dayTimelineHead span {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.dayTimelineHead strong {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dayTrack {
+  position: relative;
+  height: 34px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  /* Surtout pas de overflow caché : les info-bulles en dépassent. */
+  overflow: visible;
+}
+
+.dayItem {
+  position: absolute;
+  bottom: 0;
+  left: var(--mark-offset);
+  height: 100%;
+  transform: translateX(-50%);
+}
+
+.dayItem:hover {
+  z-index: 1;
+}
+
+/* Cible de pointage confortable autour d'une barre de 3px. */
+.dayMark {
+  display: flex;
+  width: 24px;
+  height: 100%;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.dayMark:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/*
+ * La hauteur encode le volume : elle est linéairement perceptible, là où un
+ * diamètre encoderait une aire et tromperait l'œil d'un facteur quadratique.
+ * Plancher de 3px pour qu'un petit lot reste visible et cliquable.
+ */
+.dayBar {
+  width: 3px;
+  height: max(3px, calc(var(--mark-weight) * 100%));
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent-color) 38%, var(--border-strong));
+  transform-origin: bottom;
+}
+
+/*
+ * Surlignage synchronisé avec le paquet correspondant : même durée de cycle et
+ * même délai que `batchTravel`, donc verrouillé en phase par construction. La
+ * fenêtre 0 à 50 % est exactement celle du trajet dans le couloir.
+ */
+.dayItem[data-flowing] .dayBar {
+  animation: dayMarkActive var(--flow-cycle) linear var(--flow-delay) infinite;
+}
+
+@keyframes dayMarkActive {
+  0%,
+  0.4% {
+    opacity: 1;
+    background: var(--accent-color);
+    transform: scaleY(1.14);
+  }
+
+  49.6% {
+    opacity: 1;
+    background: var(--accent-color);
+    transform: scaleY(1.14);
+  }
+
+  50%,
+  100% {
+    opacity: 0.72;
+    background: color-mix(in srgb, var(--accent-color) 38%, var(--border-strong));
+    transform: scaleY(1);
+  }
+}
+
+.dayTooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  gap: 1px;
+  padding: 5px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent-color) 24%, var(--border-subtle));
+  border-radius: var(--radius-xs);
+  background: var(--bg-card-elevated);
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.dayItem[data-align="start"] .dayTooltip {
+  left: 0;
+  transform: translateX(0);
+}
+
+.dayItem[data-align="end"] .dayTooltip {
+  left: auto;
+  right: 0;
+  transform: translateX(0);
+}
+
+/* Le survol seul exclurait le clavier : les deux, systématiquement. */
+.dayItem:hover .dayTooltip,
+.dayMark:focus-visible ~ .dayTooltip {
+  opacity: 1;
+}
+
+.dayTooltip time {
+  color: var(--accent-color);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.dayTooltip strong {
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dayTooltip small {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.dayAxis {
+  position: relative;
+  height: 18px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dayAxis span {
+  position: absolute;
+  top: 5px;
+  left: var(--tick-offset);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  transform: translateX(-50%);
+}
+
+.dayAxis span:first-child {
+  transform: translateX(0);
+}
+
+.dayAxis span:last-child {
+  transform: translateX(-100%);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .dayTrack {
+    height: 24px;
+  }
+
+  .dayTimelineHead {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .dayAxis span:not([data-major]) {
+    display: none;
+  }
+}
+
+/*
+ * La règle globale de index.css force animation-duration et
+ * animation-iteration-count avec !important. On neutralise donc en agissant
+ * sur les propriétés finales, jamais sur `animation` seul, qui est un
+ * raccourci et perdrait face au !important.
+ */
+@media (prefers-reduced-motion: reduce) {
+  /*
+   * Le couloir disparaît en bloc : une seule déclaration, aucun élément animé
+   * résiduel, et l'étiquette statique du dernier lot reprend sa place.
+   */
+  .batchLane {
+    display: none;
+  }
+
+  .restingBatch {
+    display: grid;
+  }
+
+  .flowTrail,
+  .flowPacket,
+  .gearLarge,
+  .gearSmall,
+  .processingDot {
+    animation-name: none;
+  }
+
+  .flowTrail,
+  .flowPacket {
+    stroke-dashoffset: 0;
+  }
+
+  .processingDot {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* La frise reste lisible, sans clignotement, dernier lot allumé en dur. */
+  .dayItem[data-flowing] .dayBar {
+    animation-name: none;
+    opacity: 0.72;
+    background: color-mix(in srgb, var(--accent-color) 38%, var(--border-strong));
+    transform: none;
+  }
+
+  .dayItem:last-child .dayBar {
+    opacity: 1;
+    background: var(--accent-color);
+  }
+}
