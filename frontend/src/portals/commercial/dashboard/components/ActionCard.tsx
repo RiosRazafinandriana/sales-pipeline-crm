@@ -1,15 +1,17 @@
 import {
   CalendarClock,
   CalendarDays,
+  Check,
   Ellipsis,
   FileText,
+  LoaderCircle,
   Mail,
   Phone,
   RefreshCw,
   Sparkles,
   Star,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type {
   ActionCategory,
   CommercialAction,
@@ -36,7 +38,11 @@ const CATEGORY_ICONS = {
 type ActionCardProps = {
   action: CommercialAction;
   lead: CommercialLead;
-  onPrimary: (lead: CommercialLead, action: CommercialAction) => void;
+  onPrimary: (
+    lead: CommercialLead,
+    action: CommercialAction,
+    sourceRect?: DOMRect,
+  ) => void | Promise<void>;
   onOpenDetails: (lead: CommercialLead) => void;
   onSecondary: (
     lead: CommercialLead,
@@ -45,6 +51,9 @@ type ActionCardProps = {
   ) => void;
   badges: LeadBadge[];
   currentUserId: string;
+  isPrimaryPending?: boolean;
+  isPrimaryConfirmed?: boolean;
+  isArriving?: boolean;
 };
 
 export function ActionCard({
@@ -55,8 +64,12 @@ export function ActionCard({
   onSecondary,
   badges,
   currentUserId,
+  isPrimaryPending = false,
+  isPrimaryConfirmed = false,
+  isArriving = false,
 }: ActionCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const cardRef = useRef<HTMLElement>(null);
   const Icon = CATEGORY_ICONS[action.category];
   const isLockedByOther = Boolean(
     lead.treatment && lead.treatment.userId !== currentUserId,
@@ -71,9 +84,19 @@ export function ActionCard({
 
   return (
     <article
+      ref={cardRef}
       className={styles.actionCard}
       data-tone={action.tone}
       data-treatment={lead.treatment ? "active" : undefined}
+      data-transition-state={
+        isArriving
+          ? "arriving"
+          : isPrimaryConfirmed
+            ? "confirmed"
+            : isPrimaryPending
+              ? "pending"
+              : undefined
+      }
       title={treatmentTitle}
       aria-labelledby={`action-${action.id}`}
     >
@@ -118,11 +141,41 @@ export function ActionCard({
         <button
           type="button"
           className={styles.primaryAction}
-          disabled={isLockedByOther}
-          onClick={() => onPrimary(lead, action)}
+          data-state={
+            isPrimaryConfirmed
+              ? "confirmed"
+              : isPrimaryPending
+                ? "pending"
+                : undefined
+          }
+          disabled={isLockedByOther || isPrimaryPending || isPrimaryConfirmed}
+          aria-busy={isPrimaryPending}
+          onClick={() =>
+            onPrimary(
+              lead,
+              action,
+              cardRef.current?.getBoundingClientRect(),
+            )
+          }
         >
-          <Icon size={15} aria-hidden="true" />
-          {isLockedByOther ? "Action verrouillée" : action.primaryLabel}
+          <span className={styles.primaryActionIcon} aria-hidden="true">
+            {isPrimaryPending ? (
+              <LoaderCircle size={15} />
+            ) : isPrimaryConfirmed ? (
+              <Check size={15} />
+            ) : (
+              <Icon size={15} />
+            )}
+          </span>
+          <span className={styles.primaryActionLabel}>
+            {isLockedByOther
+              ? "Action verrouillée"
+              : isPrimaryPending
+                ? "Prise en charge..."
+                : isPrimaryConfirmed
+                  ? "Lead pris en charge"
+                  : action.primaryLabel}
+          </span>
         </button>
 
         <div className={styles.cardMenuWrap}>

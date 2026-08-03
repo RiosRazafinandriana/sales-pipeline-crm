@@ -1,18 +1,31 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { updateUser } from "./commercialDashboard.api";
+import { applyCommercialKanbanTransition } from "./commercialDashboard.api";
 
 interface UpdateLeadParams {
   leadId: string;
   status: string;
-  recontactDate?: string;
+  commercialId: string;
 }
 
 export function useUpdateLeadStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ leadId, status, recontactDate }: UpdateLeadParams) =>
-      updateUser(leadId, status, recontactDate),
+    mutationFn: ({ leadId, status, commercialId }: UpdateLeadParams) => {
+      if (status === "en_qualification") {
+        return applyCommercialKanbanTransition({
+          column: "nouveau",
+          transition: "nouveau - en_qualification",
+          leadId,
+          commercialId,
+        });
+      }
+
+      return Promise.resolve({
+        success: true,
+        message: "Mise à jour traitée côté frontend.",
+      });
+    },
 
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });

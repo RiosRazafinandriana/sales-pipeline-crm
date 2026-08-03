@@ -40,10 +40,12 @@ export async function executeCommercialLeadAction(
       context.openMessage(lead);
       return;
     case CommercialLeadActionId.TakeLead:
-      context.openDialog(
+      await context.updateStatus(
         lead,
-        cloneCommercialActionWithKind(action, "take-lead", "Prendre en charge"),
+        "en_qualification",
+        lead.id.startsWith("qa-"),
       );
+      context.showToast(`${lead.company} est passé en qualification.`);
       return;
     case CommercialLeadActionId.FixPhone:
       context.openDialog(

@@ -19,7 +19,8 @@ import {
   Star,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
@@ -88,6 +89,79 @@ type BadgeStore = {
   definitions: LeadBadge[];
   assignments: Record<string, string[]>;
 };
+
+type TransitionCue = {
+  id: string;
+  leadId: string;
+  leadName: string;
+  fromRect: DOMRect;
+};
+
+type TransitionOverlayProps = {
+  cue: TransitionCue;
+  targetRect: DOMRect | null;
+  onDone: () => void;
+};
+
+function TransitionOverlay({
+  cue,
+  targetRect,
+  onDone,
+}: TransitionOverlayProps) {
+  const ghostWidth = Math.min(Math.max(cue.fromRect.width, 220), 300);
+  const left = cue.fromRect.left + cue.fromRect.width / 2 - ghostWidth / 2;
+  const top = cue.fromRect.top;
+  const targetLeft = targetRect
+    ? targetRect.left + targetRect.width / 2 - ghostWidth / 2
+    : left;
+  const targetTop = targetRect ? targetRect.top + 76 : top;
+  const middleLeft = (left + targetLeft) / 2;
+  const middleTop = Math.min(top, targetTop) - 92;
+
+  return (
+    <div
+      className={styles.transitionOverlay}
+      aria-hidden="true"
+      style={
+        {
+          ["--from-x" as string]: `${left}px`,
+          ["--from-y" as string]: `${top}px`,
+          ["--to-x" as string]: `${targetLeft}px`,
+          ["--to-y" as string]: `${targetTop}px`,
+          ["--mid-x" as string]: `${middleLeft}px`,
+          ["--mid-y" as string]: `${middleTop}px`,
+          ["--ghost-width" as string]: `${ghostWidth}px`,
+        } as CSSProperties
+      }
+    >
+      <div
+        className={styles.transitionJourney}
+        data-ready={targetRect ? "true" : "false"}
+        key={`${cue.id}-${targetRect ? "flight" : "lift"}`}
+        onAnimationEnd={(event) => {
+          if (
+            targetRect &&
+            event.target === event.currentTarget
+          ) {
+            onDone();
+          }
+        }}
+      >
+        <div className={styles.transitionGhostCard}>
+          <span className={styles.transitionGhostIcon}>
+            {targetRect ? <ArrowRight size={17} /> : <CheckCircle2 size={17} />}
+          </span>
+          <span className={styles.transitionGhostCopy}>
+            <small>{targetRect ? "Déplacement en cours" : "Action confirmée"}</small>
+            <strong>{cue.leadName}</strong>
+            <em>En qualification</em>
+          </span>
+        </div>
+        {targetRect && <span className={styles.transitionTrail} />}
+      </div>
+    </div>
+  );
+}
 
 const BADGE_STORAGE_KEY = "monetiq-flow-commercial-badges";
 const TREATMENT_STORAGE_KEY = "monetiq-flow-commercial-treatments";
@@ -190,6 +264,15 @@ export default function CommercialDashboardPage() {
   const [ringoverAction, setRingoverAction] =
     useState<ActionDialogState | null>(null);
   const [quoteLead, setQuoteLead] = useState<CommercialLead | null>(null);
+  const [transitionCue, setTransitionCue] = useState<TransitionCue | null>(
+    null,
+  );
+  const [transitionTargetRect, setTransitionTargetRect] =
+    useState<DOMRect | null>(null);
+  const [pendingLeadId, setPendingLeadId] = useState<string | null>(null);
+  const [confirmedLeadId, setConfirmedLeadId] = useState<string | null>(null);
+  const [arrivalLeadId, setArrivalLeadId] = useState<string | null>(null);
+  const [promotedLeadIds, setPromotedLeadIds] = useState<string[]>([]);
   const [detailsLeadId, setDetailsLeadId] = useState<string | null>(() =>
     searchParams.get("lead"),
   );
@@ -205,6 +288,9 @@ export default function CommercialDashboardPage() {
   const [downloadingQuoteId, setDownloadingQuoteId] = useState<string | null>(
     null,
   );
+  const pipelineColumnRefs = useRef<
+    Partial<Record<string, HTMLDivElement | null>>
+  >({});
   const commentsQuery = useCommentaires(detailsLeadId ?? "");
 
   const view: DashboardView =
@@ -336,6 +422,33 @@ export default function CommercialDashboardPage() {
     return () => window.removeEventListener("storage", syncTreatments);
   }, []);
 
+  useEffect(() => {
+    if (!transitionCue) return;
+
+    const target = pipelineColumnRefs.current["en_qualification"];
+    if (!target) return;
+
+    target.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+    target
+      .querySelector<HTMLElement>("[data-pipeline-column-body]")
+      ?.scrollTo({ top: 0, behavior: "smooth" });
+    const timer = window.setTimeout(() => {
+      setTransitionTargetRect(target.getBoundingClientRect());
+    }, 320);
+
+    return () => window.clearTimeout(timer);
+  }, [transitionCue, view]);
+
+  useEffect(() => {
+    if (!arrivalLeadId) return;
+    const timer = window.setTimeout(() => setArrivalLeadId(null), 1500);
+    return () => window.clearTimeout(timer);
+  }, [arrivalLeadId]);
+
   const updateLocalLead = (
     leadId: string,
     updates: Partial<CommercialLead>,
@@ -415,9 +528,10 @@ export default function CommercialDashboardPage() {
     );
   };
 
-  const handlePrimary = (
+  const handlePrimary = async (
     lead: CommercialLead,
     action: CommercialAction,
+    sourceRect?: DOMRect,
   ) => {
     if (lead.treatment && lead.treatment.userId !== currentUserId) {
       setToast(
@@ -445,19 +559,48 @@ export default function CommercialDashboardPage() {
     );
 
     if (registryActionId) {
-      void executeCommercialLeadAction(registryActionId, {
-        lead,
-        action,
-        openCall,
-        openDialog,
-        openMessage: openLeadMessage,
-        openQuoteCreation: setQuoteLead,
-        openQuoteEdition,
-        downloadQuote: downloadLeadQuote,
-        updateStatus,
-        openDetails: (value) => setDetailsLeadId(value.id),
-        showToast: setToast,
-      });
+      const isTakeLeadAction = action.primaryKind === "take-lead";
+      if (isTakeLeadAction) {
+        setPendingLeadId(lead.id);
+        setActionError(null);
+      }
+
+      try {
+        await executeCommercialLeadAction(registryActionId, {
+          lead,
+          action,
+          openCall,
+          openDialog,
+          openMessage: openLeadMessage,
+          openQuoteCreation: setQuoteLead,
+          openQuoteEdition,
+          downloadQuote: downloadLeadQuote,
+          updateStatus: (nextLead, nextStatus, simulate) =>
+            updateStatus(nextLead, nextStatus, simulate, sourceRect),
+          openDetails: (value) => setDetailsLeadId(value.id),
+          showToast: setToast,
+        });
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "La prise en charge n’a pas pu être enregistrée.";
+        if (isTakeLeadAction && !lead.treatment) {
+          updateLocalLead(lead.id, { treatment: undefined });
+          setTreatmentStore((current) => {
+            const next = { ...current };
+            delete next[lead.id];
+            return next;
+          });
+        }
+        setActionError(message);
+        setToast("Échec de la prise en charge. La carte reste dans Nouveau.");
+      } finally {
+        if (isTakeLeadAction) {
+          setPendingLeadId(null);
+          setConfirmedLeadId(null);
+        }
+      }
       return;
     }
 
@@ -468,11 +611,38 @@ export default function CommercialDashboardPage() {
     lead: CommercialLead,
     status: LeadStatus,
     simulate: boolean,
+    sourceRect?: DOMRect,
   ) => {
     if (!simulate) {
-      await statusMutation.mutateAsync({ leadId: lead.id, status });
+      await statusMutation.mutateAsync({
+        leadId: lead.id,
+        status,
+        commercialId: currentUserId,
+      });
     }
+
+    if (sourceRect && !simulate) {
+      setTransitionTargetRect(null);
+      setConfirmedLeadId(lead.id);
+      setTransitionCue({
+        id: `${lead.id}-${Date.now()}`,
+        leadId: lead.id,
+        leadName: lead.company,
+        fromRect: sourceRect,
+      });
+      await new Promise((resolve) => window.setTimeout(resolve, 360));
+      setPromotedLeadIds((current) => [
+        lead.id,
+        ...current.filter((leadId) => leadId !== lead.id),
+      ]);
+      updateLocalLead(lead.id, { leadStatus: status });
+      changeView("pipeline");
+      void refetch();
+      return;
+    }
+
     updateLocalLead(lead.id, { leadStatus: status });
+    if (!simulate) void refetch();
   };
 
   const completeQuickAction = async (result: QuickActionResult) => {
@@ -530,7 +700,7 @@ export default function CommercialDashboardPage() {
           await statusMutation.mutateAsync({
             leadId: lead.id,
             status: "a_recontacter",
-            recontactDate: result.call.recontactDate,
+            commercialId: currentUserId,
           });
         }
 
@@ -538,6 +708,7 @@ export default function CommercialDashboardPage() {
           await statusMutation.mutateAsync({
             leadId: lead.id,
             status: "devis_a_envoyer",
+            commercialId: currentUserId,
           });
         }
       } else if (result.status) {
@@ -1064,6 +1235,9 @@ export default function CommercialDashboardPage() {
                           lead={lead}
                           badges={badges}
                           currentUserId={currentUserId}
+                          isPrimaryPending={pendingLeadId === lead.id}
+                          isPrimaryConfirmed={confirmedLeadId === lead.id}
+                          isArriving={arrivalLeadId === lead.id}
                           onPrimary={handlePrimary}
                           onOpenDetails={(value) =>
                             setDetailsLeadId(value.id)
@@ -1087,14 +1261,31 @@ export default function CommercialDashboardPage() {
       ) : (
         <div className={styles.pipelineBoard}>
           {PIPELINE_STAGES.map((stage) => {
-            const stageLeads = filteredPipelineLeads.filter(
-              (lead) => lead.leadStatus === stage.status,
-            );
+            const stageLeads = filteredPipelineLeads
+              .filter((lead) => lead.leadStatus === stage.status)
+              .sort((left, right) => {
+                const leftRank = promotedLeadIds.indexOf(left.id);
+                const rightRank = promotedLeadIds.indexOf(right.id);
+
+                if (leftRank === -1 && rightRank === -1) return 0;
+                if (leftRank === -1) return 1;
+                if (rightRank === -1) return -1;
+                return leftRank - rightRank;
+              });
             return (
               <section
                 key={stage.status}
                 className={styles.pipelineColumn}
                 data-tone={stage.tone}
+                data-transition-target={
+                  transitionCue && stage.status === "en_qualification"
+                    ? "true"
+                    : undefined
+                }
+                ref={(node) => {
+                  pipelineColumnRefs.current[stage.status] =
+                    node as HTMLDivElement | null;
+                }}
               >
                 <header className={styles.pipelineColumnHeader}>
                   <span className={styles.pipelineStatusDot} />
@@ -1104,7 +1295,10 @@ export default function CommercialDashboardPage() {
                   </div>
                   <span>{stageLeads.length}</span>
                 </header>
-                <div className={styles.pipelineColumnBody}>
+                <div
+                  className={styles.pipelineColumnBody}
+                  data-pipeline-column-body
+                >
                   {stageLeads.length > 0 ? (
                     stageLeads.map((lead) => {
                       const action =
@@ -1125,6 +1319,9 @@ export default function CommercialDashboardPage() {
                           action={action}
                           badges={badges}
                           currentUserId={currentUserId}
+                          isPrimaryPending={pendingLeadId === lead.id}
+                          isPrimaryConfirmed={confirmedLeadId === lead.id}
+                          isArriving={arrivalLeadId === lead.id}
                           onPrimary={handlePrimary}
                           onOpenDetails={(value) =>
                             setDetailsLeadId(value.id)
@@ -1241,6 +1438,18 @@ export default function CommercialDashboardPage() {
             <X size={14} />
           </button>
         </div>
+      )}
+
+      {transitionCue && (
+        <TransitionOverlay
+          cue={transitionCue}
+          targetRect={transitionTargetRect}
+          onDone={() => {
+            setArrivalLeadId(transitionCue.leadId);
+            setTransitionCue(null);
+            setTransitionTargetRect(null);
+          }}
+        />
       )}
     </section>
   );
