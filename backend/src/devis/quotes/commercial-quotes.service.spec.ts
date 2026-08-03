@@ -38,7 +38,7 @@ describe('CommercialQuotesService', () => {
   function setup() {
     const repository = {
       findLeadById: jest.fn().mockResolvedValue(lead),
-      findDraftForLead: jest.fn().mockResolvedValue(null),
+      findLatestForLead: jest.fn().mockResolvedValue(null), // <-- Mis à jour ici
       uploadDocument: jest.fn().mockResolvedValue(undefined),
       insertGeneratedQuote: jest
         .fn()
@@ -130,5 +130,33 @@ describe('CommercialQuotesService', () => {
       context.service.createForLead('lead-id', dto, user),
     ).rejects.toThrow(ConflictException);
     expect(context.repository.uploadDocument).not.toHaveBeenCalled();
+  });
+
+  it('refuse la création si le dernier devis n’est pas refusé', async () => {
+    const context = setup();
+    context.repository.findLatestForLead.mockResolvedValue({
+      id: 'existing-quote-id',
+      devis_number: 'DEV-2026-0001',
+      devis_status: 'en_attente', // Ou 'brouillon', 'valide', etc.
+    });
+
+    await expect(
+      context.service.createForLead('lead-id', dto, user),
+    ).rejects.toThrow(ConflictException);
+    expect(context.repository.uploadDocument).not.toHaveBeenCalled();
+  });
+
+  it('autorise la création si le dernier devis est au statut refusé', async () => {
+    const context = setup();
+    context.repository.findLatestForLead.mockResolvedValue({
+      id: 'existing-quote-id',
+      devis_number: 'DEV-2026-0001',
+      devis_status: 'refuse', // Statut accepté
+    });
+
+    const result = await context.service.createForLead('lead-id', dto, user);
+
+    expect(context.repository.uploadDocument).toHaveBeenCalledTimes(1);
+    expect(result).toBeDefined();
   });
 });
