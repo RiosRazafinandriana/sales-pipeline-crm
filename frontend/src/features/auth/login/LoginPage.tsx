@@ -17,8 +17,7 @@ import { useProject } from "@/app/providers/useProject";
 import { clearStoredProjectId } from "@/entities/project/lib/projectSelectionStorage";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { ProjectSelectionModal } from "@/features/project-selection/ProjectSelectionModal";
-import { ROLES } from "@/shared/constants/roles";
-import { routes } from "@/shared/constants/routes";
+import { getDashboardPathForRole, isProjectScopedRole } from "@/shared/constants/navigation";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "./LoginPage.module.css";
 import logo from "/monetiq_flow_logo.png";
@@ -47,8 +46,7 @@ export default function LoginPage() {
     selectProject,
   } = useProject();
 
-  const hasProjectAccess =
-    user?.role === ROLES.client || user?.role === ROLES.commercial;
+  const hasProjectAccess = isProjectScopedRole(user?.role);
   const userHasNoProject =
     isAuthenticated &&
     hasProjectAccess &&
@@ -76,23 +74,13 @@ export default function LoginPage() {
   useEffect(() => {
     if (authLoading || !isAuthenticated || !user) return;
 
-    if (user.role === ROLES.client || user.role === ROLES.commercial) {
+    if (isProjectScopedRole(user.role)) {
       if (projectsLoading || !currentProject) return;
-      navigate(
-        user.role === ROLES.client
-          ? routes.clientDashboard
-          : routes.commercialDashboard,
-        { replace: true },
-      );
+      navigate(getDashboardPathForRole(user.role), { replace: true });
       return;
     }
 
-    if (user.role === ROLES.admin) {
-      navigate(routes.adminDashboard, { replace: true });
-      return;
-    }
-
-    navigate(routes.unauthorized, { replace: true });
+    navigate(getDashboardPathForRole(user.role), { replace: true });
   }, [
     authLoading,
     currentProject,

@@ -8,7 +8,7 @@ import {
 } from "@/entities/project/lib/projectSelectionStorage";
 import type { Project } from "@/entities/project/model/project.types";
 import { useAuth } from "@/features/auth/session/useAuth";
-import { ROLES } from "@/shared/constants/roles";
+import { isProjectScopedRole } from "@/shared/constants/navigation";
 import { ProjectContext, type ProjectContextValue } from "./ProjectContext";
 
 type ProjectProviderProps = {
@@ -53,8 +53,7 @@ export function ProjectProvider({ children }: ProjectProviderProps) {
   useEffect(() => {
     let cancelled = false;
 
-    const hasProjectAccess =
-      user?.role === ROLES.client || user?.role === ROLES.commercial;
+    const hasProjectAccess = isProjectScopedRole(user?.role);
 
     if (!user || !hasProjectAccess) {
       if (!user && previousUserId.current) {
@@ -88,6 +87,10 @@ export function ProjectProvider({ children }: ProjectProviderProps) {
         const storedProjectExists = projects.some(
           (project) => project.id === storedProjectId,
         );
+        if (!storedProjectExists && storedProjectId) {
+          clearStoredProjectId(user.id);
+        }
+
         const selectedProjectId = storedProjectExists
           ? storedProjectId
           : projects.length === 1
@@ -129,8 +132,7 @@ export function ProjectProvider({ children }: ProjectProviderProps) {
     const projects = belongsToCurrentUser ? state.projects : [];
     const currentProject =
       projects.find((project) => project.id === state.selectedProjectId) ?? null;
-    const hasProjectAccess =
-      user?.role === ROLES.client || user?.role === ROLES.commercial;
+    const hasProjectAccess = isProjectScopedRole(user?.role);
 
     return {
       projects,

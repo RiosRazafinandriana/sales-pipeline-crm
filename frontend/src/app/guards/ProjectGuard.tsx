@@ -16,7 +16,7 @@ export function ProjectGuard({ children }: ProjectGuardProps) {
   }
 
   if (error || !currentProject) {
-    return <Navigate to={routes.login} replace />;
+    return <Navigate to={routes.unauthorized} replace />;
   }
 
   return children ? <>{children}</> : <Outlet />;
