@@ -30,6 +30,13 @@ import {
   groupActivitiesByPeriod,
 } from "../commercialActivityTimeline";
 import {
+  getCallOutcomeLabel,
+  getLatestCall,
+  getLatestReminder,
+  getLeadCallOutcome,
+  getReminderContext,
+} from "../commercialInteractionModel";
+import {
   CommercialLeadAction,
   COMMERCIAL_LEAD_ACTIONS,
   type CommercialLeadActionDefinition,
@@ -176,6 +183,10 @@ export function LeadDetailsDialog({
     () => groupActivitiesByPeriod(activities),
     [activities],
   );
+  const latestCall = getLatestCall(lead);
+  const latestReminder = getLatestReminder(lead);
+  const reminderAt = latestReminder?.plannedAt ?? lead.reminderAt;
+  const callOutcome = getLeadCallOutcome(lead);
   const assignedCustomBadges = customBadges.filter((badge) =>
     assignedBadgeIds.includes(badge.id),
   );
@@ -405,6 +416,30 @@ export function LeadDetailsDialog({
                 </div>
               </section>
             </section>
+
+            {reminderAt && (
+              <section
+                className={styles.reminderSummary}
+                data-outcome={callOutcome ?? "unknown"}
+              >
+                <span className={styles.reminderSummaryIcon}>
+                  <CalendarClock size={20} />
+                </span>
+                <div className={styles.reminderSummaryMain}>
+                  <span>Prochain rappel</span>
+                  <strong>{formatDate(reminderAt)}</strong>
+                  <p>
+                    {latestReminder?.content?.trim() ||
+                      latestCall?.content?.trim() ||
+                      "Reprendre contact avec ce prospect."}
+                  </p>
+                </div>
+                <div className={styles.reminderSummaryOrigin}>
+                  <span>{getCallOutcomeLabel(callOutcome)}</span>
+                  <small>{getReminderContext(lead)}</small>
+                </div>
+              </section>
+            )}
 
             {availableActions.length > 0 && (
               <section className={styles.detailsActionMenu}>

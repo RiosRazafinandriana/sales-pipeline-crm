@@ -34,6 +34,7 @@ export class enqualification_to_perduDto extends base_enqualificationDto {
 
 export const STATUTS_RECONTACT_AUTORISES = [
     appelState.NRP,
+    appelState.MESSAGERIE,
     appelState.A_REPONDU,
 ] as const;
 

@@ -48,7 +48,9 @@ export function CommercialActionCard({
       b.id.includes("priority") ||
       b.id.includes("overdue") ||
       b.id.includes("response") ||
-      b.id.includes("nrp"),
+      b.id.includes("nrp") ||
+      b.id.includes("reminder") ||
+      b.id.includes("voicemail"),
   );
 
   const displayBadges = importantBadges.length > 0 ? importantBadges : badges;

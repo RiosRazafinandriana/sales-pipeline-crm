@@ -7,6 +7,10 @@ import {
   CommercialLeadAction,
   getCommercialLeadActionLabel,
 } from "./commercialActionRegistry";
+import {
+  getLeadCallOutcome,
+  getReminderContext,
+} from "./commercialInteractionModel";
 
 type ActionWithStatusLabel = CommercialAction & { statusLabel?: string };
 
@@ -74,6 +78,8 @@ export function getCompactActionStatusLabel(action: CommercialAction): string {
       return "RÉPONSE";
     case "fix-phone":
       return "CONTACT";
+    case "prepare-reminder":
+      return "RAPPEL À PLANIFIER";
     case "prepare-appointment":
       return "RDV À PLANIFIER";
     case "view-history":
@@ -87,12 +93,7 @@ export function getCompactActionContext(
   action: CommercialAction,
   lead: CommercialLead,
 ): string {
-  const communicationStatus = getCustomString(
-    lead,
-    "statut_communication",
-    "communication_status",
-    "dernier_statut_appel",
-  ).toLowerCase();
+  const communicationStatus = getLeadCallOutcome(lead);
   const appointmentType = getCustomString(
     lead,
     "appointment_type",
@@ -118,7 +119,9 @@ export function getCompactActionContext(
 
     if (communicationStatus === "nrp") return "NRP";
 
-    return "À rappeler";
+    if (communicationStatus === "a_repondu") return "Rappel demandé";
+
+    return getReminderContext(lead);
   }
 
   if (action.primaryKind === "prepare-appointment") {
@@ -173,6 +176,10 @@ export function getCompactActionContext(
     return lead.quote?.number ? `Réponse sur ${lead.quote.number}` : "Réponse reçue";
   }
 
+  if (action.primaryKind === "prepare-reminder") {
+    return lead.reminderAt ? "Rappel planifié" : "Rappel à planifier";
+  }
+
   return action.reason;
 }
 
@@ -192,12 +199,12 @@ export function createAppointmentPlanningAction(
     category: "appointment",
     bucket: baseAction?.bucket ?? getFallbackBucket(lead),
     tone: "info",
-    label: getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),
-    reason: "Planifier un rendez-vous avec le prospect.",
+    label: getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
+    reason: "Planifier un rappel avec le prospect.",
     deadlineLabel: baseAction?.deadlineLabel ?? "À planifier",
-    context: ["Rendez-vous commercial"],
-    primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),
-    primaryKind: "prepare-appointment",
+    context: ["Rappel commercial"],
+    primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
+    primaryKind: "prepare-reminder",
     secondaryActions: [
       getCommercialLeadActionLabel(CommercialLeadAction.SendConfirmation),
       getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),

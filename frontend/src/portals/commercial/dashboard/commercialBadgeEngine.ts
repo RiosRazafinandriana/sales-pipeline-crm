@@ -1,4 +1,5 @@
 import type { CommercialLead, LeadBadge } from "./commercialDashboard.types";
+import { getLeadCallOutcome } from "./commercialInteractionModel";
 
 const COLORS = {
   red: "#f05d68",
@@ -87,20 +88,10 @@ export function buildSystemBadges(
   lead: CommercialLead,
 ): LeadBadge[] {
   const badges: LeadBadge[] = [];
-  const communicationStatus = customString(
-    lead,
-    "statut_communication",
-    "communication_status",
-    "dernier_statut_appel",
-  ).toLocaleLowerCase("fr");
+  const communicationStatus = getLeadCallOutcome(lead);
   const appointment = appointmentBadge(lead);
 
-  if (
-    lead.leadStatus === "a_recontacter" &&
-    communicationStatus !== "messagerie" &&
-    communicationStatus !== "non_attribué" &&
-    communicationStatus !== "non_attribue"
-  ) {
+  if (lead.leadStatus === "a_recontacter" && communicationStatus === "nrp") {
     const attempts =
       customNumber(lead, "nrp_attempts", "tentatives_nrp") ?? null;
 
@@ -126,9 +117,21 @@ export function buildSystemBadges(
   }
 
   if (
+    lead.leadStatus === "a_recontacter" &&
+    communicationStatus === "a_repondu"
+  ) {
+    badges.push({
+      id: "system-answered-reminder",
+      label: "Rappel demandé",
+      color: COLORS.amber,
+      source: "system",
+      description: "Le prospect a répondu et souhaite être rappelé.",
+    });
+  }
+
+  if (
     !lead.phone ||
-    communicationStatus === "non_attribué" ||
-    communicationStatus === "non_attribue"
+    communicationStatus === "non_attribué"
   ) {
     badges.push({
       id: "system-invalid-phone",

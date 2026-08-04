@@ -54,12 +54,11 @@ export async function executeCommercialLeadAction(
       );
       return;
     case CommercialLeadActionId.PlanReminder:
-    case CommercialLeadActionId.PlanAppointment:
       context.openDialog(
         lead,
         cloneCommercialActionWithKind(
           action,
-          "prepare-appointment",
+          "prepare-reminder",
           "Planifier",
         ),
       );
@@ -69,8 +68,18 @@ export async function executeCommercialLeadAction(
         lead,
         cloneCommercialActionWithKind(
           action,
-          "prepare-appointment",
+          "prepare-reminder",
           "Reporter",
+        ),
+      );
+      return;
+    case CommercialLeadActionId.PlanAppointment:
+      context.openDialog(
+        lead,
+        cloneCommercialActionWithKind(
+          action,
+          "prepare-appointment",
+          "Planifier",
         ),
       );
       return;
