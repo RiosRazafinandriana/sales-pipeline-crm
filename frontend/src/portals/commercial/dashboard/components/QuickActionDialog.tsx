@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl";
 import type { CallOutcome } from "../commercialDashboard.api";
 import {
   getCommercialDialogBehavior,
@@ -36,9 +37,8 @@ export interface QuickActionResult {
   toast: string;
   mockOnly?: boolean;
   call?: {
-    outcome: CallOutcome | "messagerie";
+    outcome: CallOutcome;
     content: string;
-    resultingLeadStatus?: LeadStatus;
     recontactDate?: string;
   };
   email?: {
@@ -85,6 +85,12 @@ export function QuickActionDialog({
   onClose,
   onComplete,
 }: QuickActionDialogProps) {
+  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(
+    lead.quote?.publicUrl,
+  );
+  const consultationLine = publicQuoteShareUrl
+    ? `\n\nVous pouvez consulter et répondre au devis en ligne :\n${publicQuoteShareUrl}`
+    : "";
   const [callOutcome, setCallOutcome] = useState<
     CallOutcome | "messagerie"
   >("a_repondu");
@@ -102,8 +108,8 @@ export function QuickActionDialog({
   );
   const [message, setMessage] = useState(
     action.primaryKind === "validate-follow-up"
-      ? `Bonjour ${lead.company},\n\nAvez-vous eu le temps de consulter notre proposition ? Je reste disponible pour répondre à vos questions.\n\nBien cordialement,`
-      : `Bonjour ${lead.company},\n\nVous trouverez ci-joint notre proposition commerciale. Je reste à votre disposition pour en échanger.\n\nBien cordialement,`,
+      ? `Bonjour ${lead.company},\n\nAvez-vous eu le temps de consulter notre proposition ? Je reste disponible pour répondre à vos questions.${consultationLine}\n\nBien cordialement,`
+      : `Bonjour ${lead.company},\n\nVous trouverez ci-joint notre proposition commerciale. Je reste à votre disposition pour en échanger.${consultationLine}\n\nBien cordialement,`,
   );
   const [previewOpen, setPreviewOpen] = useState(false);
   const [appointmentType, setAppointmentType] = useState<AppointmentType>(
@@ -152,31 +158,31 @@ export function QuickActionDialog({
       case "call": {
         const needsReminder =
           callOutcome === "nrp" || callOutcome === "messagerie";
-        const resultingLeadStatus =
-          callOutcome === "a_repondu"
-            ? nextStatus
-            : needsReminder
-              ? "a_recontacter"
-              : undefined;
+        const content =
+          notes.trim() ||
+          (callOutcome === "nrp"
+            ? "Tentative NRP à rappeler"
+            : callOutcome === "messagerie"
+              ? "Messagerie vocale"
+              : callOutcome === "non_attribué"
+                ? "Numéro non attribué"
+                : "Compte rendu d’appel");
 
         await onComplete({
-          status: resultingLeadStatus,
           appointmentAt: needsReminder ? reminderIso : undefined,
           toast:
             callOutcome === "a_repondu"
               ? "Appel enregistré et prochaine étape appliquée."
+              : callOutcome === "messagerie"
+                ? "Messagerie enregistrée et rappel programmé."
+                : callOutcome === "nrp"
+                  ? "NRP enregistré et rappel programmé."
               : callOutcome === "non_attribué"
                 ? "Le numéro est signalé comme non attribué."
-                : "Rappel programmé dans Mes actions.",
-          mockOnly: callOutcome === "messagerie",
+                : "Appel enregistré.",
           call: {
             outcome: callOutcome,
-            content:
-              notes.trim() ||
-              (callOutcome === "nrp"
-                ? "Tentative NRP à rappeler"
-                : "Compte rendu d’appel"),
-            resultingLeadStatus,
+            content,
             recontactDate: needsReminder ? reminderIso : undefined,
           },
         });
@@ -679,4 +685,3 @@ export function QuickActionDialog({
     </div>
   );
 }
-

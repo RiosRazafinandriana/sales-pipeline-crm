@@ -715,6 +715,135 @@
   white-space: nowrap;
 }
 
+.detailsQuoteLinkRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.quotePublicLink,
+.detailsQuoteLink,
+.detailsQuoteCopy {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 6px 9px;
+  color: var(--brand-green);
+  border: 1px solid color-mix(in srgb, var(--brand-green) 28%, var(--border-subtle));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-green) 10%, transparent);
+  font-size: 8px;
+  font-weight: 700;
+  text-decoration: none;
+  transition:
+    transform var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+
+.quotePublicLink:hover,
+.detailsQuoteLink:hover,
+.detailsQuoteCopy:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--brand-green) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--brand-green) 16%, transparent);
+}
+
+.detailsQuoteCopy {
+  cursor: pointer;
+}
+
+.detailsQuoteLinkPanel {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--brand-green) 22%, var(--border-subtle));
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--brand-green) 12%, transparent),
+      transparent 80%
+    ),
+    var(--bg-muted);
+}
+
+.detailsQuoteLinkLoading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 11px 12px;
+  color: var(--text-secondary);
+  border: 1px dashed color-mix(in srgb, var(--brand-green) 28%, var(--border-subtle));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--brand-green) 7%, var(--bg-muted));
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.detailsQuoteLinkHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.detailsQuoteLinkHeader strong {
+  color: var(--text-primary);
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.detailsQuoteLinkHeader p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+.detailsQuoteLinkBadge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  color: var(--brand-green);
+  border: 1px solid color-mix(in srgb, var(--brand-green) 30%, var(--border-subtle));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand-green) 10%, transparent);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.detailsQuoteLinkRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.detailsQuoteLinkField {
+  min-width: 0;
+  height: 32px;
+  padding: 0 10px;
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  font-size: 10px;
+  font-family: var(--font-mono);
+}
+
+.detailsQuoteLinkField:focus {
+  outline: 2px solid color-mix(in srgb, var(--brand-green) 28%, transparent);
+  outline-offset: 1px;
+}
+
 .actionCardFooter {
   position: relative;
   display: flex;

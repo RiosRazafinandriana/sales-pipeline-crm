@@ -35,6 +35,19 @@ export interface GeneratedQuoteRecord {
   pdf_url: string;
   document_path: string;
   created_at: string;
+  public_token_hash: string | null;
+  public_token_expires_at: string | null;
+  public_viewed_at: string | null;
+  public_accepted_at: string | null;
+  public_rejected_at: string | null;
+  public_rejection_reason: string | null;
+}
+
+export interface PublicQuoteLinkRecord {
+  id: string;
+  valid_until: string;
+  qualified_leads: { project_id: string } | { project_id: string }[] | null;
+  public_token_encrypted: string | null;
 }
 
 export interface QuoteDocumentRecord {
@@ -42,6 +55,48 @@ export interface QuoteDocumentRecord {
   devis_number: string;
   document_path: string;
   qualified_leads: { project_id: string } | { project_id: string }[] | null;
+}
+
+export interface PublicQuoteRecord {
+  id: string;
+  qualified_lead_id: string;
+  devis_number: string;
+  amount_ht: number | string;
+  amount_ttc: number | string;
+  tax_rate: number | string;
+  devise: string;
+  devis_status: StatutDevis;
+  valid_until: string;
+  pdf_url: string;
+  document_path: string;
+  created_at: string;
+  public_token_hash: string | null;
+  public_token_expires_at: string | null;
+  public_viewed_at: string | null;
+  public_accepted_at: string | null;
+  public_rejected_at: string | null;
+  public_rejection_reason: string | null;
+  qualified_leads:
+    | {
+        project_id: string;
+        full_name: string | null;
+        email: string | null;
+        phone: string | null;
+        project_name?: string | null;
+      }
+    | {
+        project_id: string;
+        full_name: string | null;
+        email: string | null;
+        phone: string | null;
+        project_name?: string | null;
+      }[]
+    | null;
+  template_snapshot?: unknown;
+  line_items?: unknown;
+  signed_at?: string | null;
+  rejected_at?: string | null;
+  rejection_reason?: string | null;
 }
 
 type QueryResult<T> = {
@@ -94,7 +149,7 @@ export class CommercialQuotesRepository {
     const rawResult: unknown = await this.supabase
       .from('devis')
       .select(
-        'id, qualified_lead_id, devis_number, amount_ht, amount_ttc, tax_rate, devise, devis_status, valid_until, pdf_url, document_path, created_at',
+        'id, qualified_lead_id, devis_number, amount_ht, amount_ttc, tax_rate, devise, devis_status, valid_until, pdf_url, document_path, created_at, public_token_hash, public_token_expires_at, public_viewed_at, public_accepted_at, public_rejected_at, public_rejection_reason',
       )
       .eq('qualified_lead_id', leadId)
       .order('created_at', { ascending: false })
@@ -158,7 +213,7 @@ export class CommercialQuotesRepository {
         created_at: input.createdAt,
       })
       .select(
-        'id, qualified_lead_id, devis_number, amount_ht, amount_ttc, tax_rate, devise, devis_status, valid_until, pdf_url, document_path, created_at',
+        'id, qualified_lead_id, devis_number, amount_ht, amount_ttc, tax_rate, devise, devis_status, valid_until, pdf_url, document_path, created_at, public_token_hash, public_token_expires_at, public_viewed_at, public_accepted_at, public_rejected_at, public_rejection_reason',
       )
       .single();
     const { data, error } = rawResult as QueryResult<GeneratedQuoteRecord>;
@@ -200,6 +255,30 @@ export class CommercialQuotesRepository {
     return data;
   }
 
+  async findPublicLinkByQuoteId(
+    quoteId: string,
+  ): Promise<PublicQuoteLinkRecord | null> {
+    const rawResult: unknown = await this.supabase
+      .from('devis')
+      .select(
+        'id, valid_until, public_token_encrypted, qualified_leads!inner(project_id)',
+      )
+      .eq('id', quoteId)
+      .maybeSingle();
+    const { data, error } =
+      rawResult as QueryResult<PublicQuoteLinkRecord | null>;
+
+    if (error) {
+      this.fail(
+        'findPublicLinkByQuoteId',
+        error.message,
+        'Impossible de retrouver le lien public du devis.',
+      );
+    }
+
+    return data;
+  }
+
   async downloadDocument(path: string): Promise<Buffer> {
     const { data, error } = await this.supabase.storage
       .from(QUOTE_DOCUMENTS_BUCKET)
@@ -214,6 +293,201 @@ export class CommercialQuotesRepository {
     }
 
     return Buffer.from(await data.arrayBuffer());
+  }
+
+  async findPublicQuoteById(
+    quoteId: string,
+  ): Promise<PublicQuoteRecord | null> {
+    const rawResult: unknown = await this.supabase
+      .from('devis')
+      .select(
+        `
+        id,
+        qualified_lead_id,
+        devis_number,
+        amount_ht,
+        amount_ttc,
+        tax_rate,
+        devise,
+        devis_status,
+        valid_until,
+        pdf_url,
+        document_path,
+        created_at,
+        public_token_hash,
+        public_token_expires_at,
+        public_viewed_at,
+        public_accepted_at,
+        public_rejected_at,
+        public_rejection_reason,
+        signed_at,
+        rejected_at,
+        rejection_reason,
+        qualified_leads!inner (
+          project_id,
+          full_name,
+          email,
+          phone
+        )
+      `,
+      )
+      .eq('id', quoteId)
+      .maybeSingle();
+
+    const { data, error } = rawResult as QueryResult<PublicQuoteRecord | null>;
+    if (error) {
+      this.fail(
+        'findPublicQuoteById',
+        error.message,
+        'Impossible de préparer la prévisualisation du devis.',
+      );
+    }
+    return data;
+  }
+
+  async findByPublicTokenHash(
+    tokenHash: string,
+  ): Promise<PublicQuoteRecord | null> {
+    const rawResult: unknown = await this.supabase
+      .from('devis')
+      .select(
+        `
+        id,
+        qualified_lead_id,
+        devis_number,
+        amount_ht,
+        amount_ttc,
+        tax_rate,
+        devise,
+        devis_status,
+        valid_until,
+        pdf_url,
+        document_path,
+        created_at,
+        public_token_hash,
+        public_token_expires_at,
+        public_viewed_at,
+        public_accepted_at,
+        public_rejected_at,
+        public_rejection_reason,
+        signed_at,
+        rejected_at,
+        rejection_reason,
+        qualified_leads!inner (
+          project_id,
+          full_name,
+          email,
+          phone
+        )
+      `,
+      )
+      .eq('public_token_hash', tokenHash)
+      .maybeSingle();
+
+    const { data, error } = rawResult as QueryResult<PublicQuoteRecord | null>;
+    if (error) {
+      this.fail(
+        'findByPublicTokenHash',
+        error.message,
+        'Impossible de retrouver le devis public.',
+      );
+    }
+    return data;
+  }
+
+  async updatePublicAccess(
+    quoteId: string,
+    input: {
+      publicTokenHash: string;
+      publicTokenEncrypted: string;
+      publicTokenExpiresAt: string;
+    },
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('devis')
+      .update({
+        public_token_hash: input.publicTokenHash,
+        public_token_encrypted: input.publicTokenEncrypted,
+        public_token_expires_at: input.publicTokenExpiresAt,
+        public_viewed_at: null,
+        public_accepted_at: null,
+        public_rejected_at: null,
+        public_rejection_reason: null,
+      })
+      .eq('id', quoteId);
+
+    if (error) {
+      this.fail(
+        'updatePublicAccess',
+        error.message,
+        "Impossible de préparer l'accès public au devis.",
+      );
+    }
+  }
+
+  async markPublicViewed(quoteId: string, viewedAt: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('devis')
+      .update({ public_viewed_at: viewedAt })
+      .eq('id', quoteId);
+
+    if (error) {
+      this.fail(
+        'markPublicViewed',
+        error.message,
+        "Impossible de tracer la consultation du devis.",
+      );
+    }
+  }
+
+  async markPublicAccepted(
+    quoteId: string,
+    acceptedAt: string,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('devis')
+      .update({
+        devis_status: StatutDevis.SIGNE,
+        signed_at: acceptedAt,
+        public_accepted_at: acceptedAt,
+        public_rejected_at: null,
+        public_rejection_reason: null,
+      })
+      .eq('id', quoteId);
+
+    if (error) {
+      this.fail(
+        'markPublicAccepted',
+        error.message,
+        "Impossible d'enregistrer l'acceptation du devis.",
+      );
+    }
+  }
+
+  async markPublicRejected(
+    quoteId: string,
+    rejectedAt: string,
+    reason: string,
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('devis')
+      .update({
+        devis_status: StatutDevis.REFUSE,
+        rejected_at: rejectedAt,
+        rejection_reason: reason,
+        public_rejected_at: rejectedAt,
+        public_rejection_reason: reason,
+        public_accepted_at: null,
+      })
+      .eq('id', quoteId);
+
+    if (error) {
+      this.fail(
+        'markPublicRejected',
+        error.message,
+        "Impossible d'enregistrer le refus du devis.",
+      );
+    }
   }
 
   async cleanupDocument(path: string): Promise<void> {

@@ -32,6 +32,7 @@ interface ApiKanbanQuote {
   amount_ttc?: number | string | null;
   devise?: string | null;
   pdf_url?: string | null;
+  public_url?: string | null;
   created_at: string;
 }
 
@@ -130,6 +131,7 @@ export function mapApiLeadToCommercialLead(
           documentUrl: latestQuote.pdf_url ?? "",
           fileName: `devis-${latestQuote.devis_number}.pdf`,
           createdAt: latestQuote.created_at,
+          publicUrl: latestQuote.public_url ?? undefined,
         }
       : undefined,
     customFields: raw.custom_fields_value ?? {},
@@ -242,14 +244,13 @@ export async function addCommercialCommentaire(
   return response.data;
 }
 
-export type CallOutcome = "a_repondu" | "nrp" | "non_attribué";
+export type CallOutcome = "a_repondu" | "nrp" | "messagerie" | "non_attribué";
 
 export interface RecordCallOutcomeInput {
   leadId: string;
   outcome: CallOutcome;
   content?: string;
   durationSeconds?: number;
-  resultingLeadStatus?: LeadStatus;
   recontactDate?: string;
 }
 
@@ -258,7 +259,6 @@ export async function recordCommercialCallOutcome({
   outcome,
   content,
   durationSeconds = 0,
-  resultingLeadStatus,
   recontactDate,
 }: RecordCallOutcomeInput): Promise<void> {
   await apiClient.post(commercialApiConfig.interactionsPath, {
@@ -267,7 +267,6 @@ export async function recordCommercialCallOutcome({
     dureeAppel: durationSeconds,
     statutCommunication: outcome,
     contenu: content,
-    resultingLeadStatus,
     recontactDate,
   });
 }

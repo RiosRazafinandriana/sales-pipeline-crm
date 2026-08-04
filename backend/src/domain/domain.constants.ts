@@ -47,6 +47,7 @@ export enum Transition {
 export enum appelState {
   A_REPONDU = 'a_repondu',
   NRP = 'nrp',
+  MESSAGERIE = 'messagerie',
   NON_ATTRIBUE = 'non_attribué',
 }
 

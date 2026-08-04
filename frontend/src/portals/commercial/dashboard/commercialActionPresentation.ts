@@ -113,14 +113,10 @@ export function getCompactActionContext(
 
   if (action.primaryKind === "call") {
     if (communicationStatus === "messagerie") {
-      return action.nrpAttempt
-        ? `Messagerie · NRP ${action.nrpAttempt}/${action.nrpLimit ?? 5}`
-        : "Messagerie";
+      return "Messagerie";
     }
 
-    if (action.nrpAttempt) {
-      return `NRP ${action.nrpAttempt}/${action.nrpLimit ?? 5}`;
-    }
+    if (communicationStatus === "nrp") return "NRP";
 
     return "À rappeler";
   }

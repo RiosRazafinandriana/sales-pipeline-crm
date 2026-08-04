@@ -12,6 +12,8 @@ import { QuoteDocumentService } from './documents/quote-document.service';
 import { QuoteTemplateController } from './templates/quote-template.controller';
 import { QuoteTemplateRepository } from './templates/quote-template.repository';
 import { QuoteTemplateService } from './templates/quote-template.service';
+import { PublicQuotesController } from './public/public-quotes.controller';
+import { PublicQuotesService } from './public/public-quotes.service';
 
 @Module({
   imports: [AuthModule, SupabaseModule, ProjectsModule],
@@ -19,6 +21,7 @@ import { QuoteTemplateService } from './templates/quote-template.service';
     DevisController,
     CommercialQuotesController,
     QuoteTemplateController,
+    PublicQuotesController,
   ],
   providers: [
     DevisService,
@@ -28,6 +31,7 @@ import { QuoteTemplateService } from './templates/quote-template.service';
     QuoteDocumentService,
     QuoteTemplateService,
     QuoteTemplateRepository,
+    PublicQuotesService,
   ],
 })
 export class DevisModule {}

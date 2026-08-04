@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
+import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl";
 import {
   buildLeadActivityTimeline,
   groupActivitiesByPeriod,
@@ -90,6 +91,7 @@ type LeadDetailsDialogProps = {
   onToggleBadge: (badgeId: string) => void;
   onCreateBadge: (label: string, color: string) => void;
   onDownloadQuote: () => void;
+  publicQuoteLinkLoading: boolean;
   onOpenFullLead: () => void;
 };
 
@@ -156,15 +158,19 @@ export function LeadDetailsDialog({
   onToggleBadge,
   onCreateBadge,
   onDownloadQuote,
+  publicQuoteLinkLoading,
   onOpenFullLead,
 }: LeadDetailsDialogProps) {
   const [comment, setComment] = useState("");
+  const [linkCopyState, setLinkCopyState] = useState<"idle" | "copied" | "error">(
+    "idle",
+  );
   const [openedTranscriptId, setOpenedTranscriptId] = useState<string | null>(
     null,
   );
   const activities = useMemo(
-    () => buildLeadActivityTimeline(lead, action, comments),
-    [action, comments, lead],
+    () => buildLeadActivityTimeline(lead, comments),
+    [comments, lead],
   );
   const activityGroups = useMemo(
     () => groupActivitiesByPeriod(activities),
@@ -179,6 +185,9 @@ export function LeadDetailsDialog({
   const showAppointmentButton = action?.primaryKind !== "prepare-appointment";
   const appointmentAction =
     COMMERCIAL_LEAD_ACTIONS[CommercialLeadAction.PlanAppointment];
+  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(
+    lead.quote?.publicUrl,
+  );
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
@@ -194,6 +203,19 @@ export function LeadDetailsDialog({
     if (!content || isCommentPending) return;
     onAddComment(content);
     setComment("");
+  };
+
+  const copyPublicQuoteLink = async () => {
+    if (!publicQuoteShareUrl) return;
+
+    try {
+      await navigator.clipboard.writeText(publicQuoteShareUrl);
+      setLinkCopyState("copied");
+      window.setTimeout(() => setLinkCopyState("idle"), 1800);
+    } catch {
+      setLinkCopyState("error");
+      window.setTimeout(() => setLinkCopyState("idle"), 2200);
+    }
   };
 
   return (
@@ -460,6 +482,55 @@ export function LeadDetailsDialog({
                     <Download size={17} />
                   )}
                 </button>
+                {publicQuoteShareUrl ? (
+                  <div className={styles.detailsQuoteLinkPanel}>
+                    <div className={styles.detailsQuoteLinkHeader}>
+                      <div>
+                        <strong>Lien public de consultation</strong>
+                        <p>
+                          Partagez cette URL avec le client. Elle permet
+                          d’ouvrir, consulter et signer le devis.
+                        </p>
+                      </div>
+                      <span className={styles.detailsQuoteLinkBadge}>
+                        URL sécurisée
+                      </span>
+                    </div>
+                    <div className={styles.detailsQuoteLinkRow}>
+                      <input
+                        className={styles.detailsQuoteLinkField}
+                        type="text"
+                        value={publicQuoteShareUrl}
+                        readOnly
+                        aria-label="Lien public du devis"
+                      />
+                      <button
+                        type="button"
+                        className={styles.detailsQuoteCopy}
+                        onClick={copyPublicQuoteLink}
+                      >
+                        {linkCopyState === "copied"
+                          ? "Copié"
+                          : linkCopyState === "error"
+                            ? "Erreur de copie"
+                            : "Copier"}
+                      </button>
+                      <a
+                        className={styles.detailsQuoteLink}
+                        href={`/commercial/devis/${lead.quote.id}/preview`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Prévisualiser
+                      </a>
+                    </div>
+                  </div>
+                ) : publicQuoteLinkLoading ? (
+                  <div className={styles.detailsQuoteLinkLoading}>
+                    <LoaderCircle size={15} className={styles.spin} />
+                    <span>Préparation du lien public sécurisé...</span>
+                  </div>
+                ) : null}
               </section>
             )}
 

@@ -29,6 +29,7 @@ import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
 import { sendMail } from "@/features/mail-account/api/mailAccount.api";
 import {
   downloadQuoteDocument,
+  getCommercialQuotePublicLink,
   getQuoteDocumentFile,
 } from "@/features/quotes/api/quote.api";
 import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
@@ -288,6 +289,10 @@ export default function CommercialDashboardPage() {
   const [downloadingQuoteId, setDownloadingQuoteId] = useState<string | null>(
     null,
   );
+  const [publicLinkLoadingId, setPublicLinkLoadingId] = useState<string | null>(
+    null,
+  );
+  const publicLinkRequests = useRef(new Set<string>());
   const pipelineColumnRefs = useRef<
     Partial<Record<string, HTMLDivElement | null>>
   >({});
@@ -338,6 +343,32 @@ export default function CommercialDashboardPage() {
         new Date(right.createdAt).getTime(),
     );
   }, [apiComments, detailsLead?.comments, detailsLeadId, localComments]);
+
+  useEffect(() => {
+    const quote = detailsLead?.quote;
+    if (
+      !detailsLead ||
+      !quote ||
+      quote.publicUrl ||
+      publicLinkRequests.current.has(quote.id)
+    ) {
+      return;
+    }
+
+    publicLinkRequests.current.add(quote.id);
+    setPublicLinkLoadingId(quote.id);
+    void getCommercialQuotePublicLink(quote.id)
+      .then(({ publicUrl }) => {
+        updateLocalLead(detailsLead.id, {
+          quote: { ...quote, publicUrl },
+        });
+      })
+      .catch(() => {
+        publicLinkRequests.current.delete(quote.id);
+        setToast("Le lien public du devis n’a pas pu être chargé.");
+      })
+      .finally(() => setPublicLinkLoadingId(null));
+  }, [detailsLead]);
 
   const detailsAvailableActions = useMemo(
     () =>
@@ -674,49 +705,25 @@ export default function CommercialDashboardPage() {
       if (
         result.call &&
         !qaSimulation &&
-        !result.mockOnly &&
-        result.call.outcome !== "messagerie"
+        !result.mockOnly
       ) {
-        const targetAfterCall =
-          result.call.outcome === "a_repondu" &&
-          result.call.resultingLeadStatus === "devis_a_envoyer"
-            ? "en_qualification"
-            : result.call.resultingLeadStatus;
-        const needsSeparateReminder =
-          result.call.outcome === "nrp" &&
-          Boolean(result.call.recontactDate);
-
         await recordCallOutcome({
           leadId: lead.id,
           outcome: result.call.outcome,
           content: result.call.content,
-          resultingLeadStatus: targetAfterCall,
-          recontactDate: needsSeparateReminder
-            ? undefined
-            : result.call.recontactDate,
+          recontactDate: result.call.recontactDate,
         });
-
-        if (needsSeparateReminder) {
-          await statusMutation.mutateAsync({
-            leadId: lead.id,
-            status: "a_recontacter",
-            commercialId: currentUserId,
-          });
-        }
-
-        if (result.call.resultingLeadStatus === "devis_a_envoyer") {
-          await statusMutation.mutateAsync({
-            leadId: lead.id,
-            status: "devis_a_envoyer",
-            commercialId: currentUserId,
-          });
-        }
       } else if (result.status) {
         await updateStatus(lead, result.status, simulateState);
       }
 
       updateLocalLead(lead.id, {
         ...(result.status ? { leadStatus: result.status } : {}),
+        ...(result.call &&
+        (result.call.outcome === "nrp" ||
+          result.call.outcome === "messagerie")
+          ? { leadStatus: "a_recontacter" }
+          : {}),
         ...(result.appointmentAt
           ? { appointmentAt: result.appointmentAt }
           : {}),
@@ -731,7 +738,7 @@ export default function CommercialDashboardPage() {
               },
             }
           : {}),
-        ...(result.call
+                ...(result.call
           ? {
               customFields: {
                 ...lead.customFields,
@@ -747,11 +754,7 @@ export default function CommercialDashboardPage() {
           : {}),
       });
       setDialog(null);
-      setToast(
-        result.mockOnly
-          ? `${result.toast} Donnée simulée côté frontend.`
-          : result.toast,
-      );
+      setToast(result.toast);
       if (!qaSimulation) refetch();
     } catch (error) {
       setActionError(
@@ -857,7 +860,11 @@ export default function CommercialDashboardPage() {
       leadStatus: "devis_a_envoyer",
     });
     setQuoteLead(null);
-    setToast(`Le devis ${quote.number} est prêt à être complété.`);
+    setToast(
+      quote.publicUrl
+        ? `Le devis ${quote.number} est prêt. Lien public : ${quote.publicUrl}`
+        : `Le devis ${quote.number} est prêt à être complété.`,
+    );
     refetch();
   };
 
@@ -1223,7 +1230,7 @@ export default function CommercialDashboardPage() {
                       const assignedIds =
                         badgeStore.assignments[lead.id] ?? [];
                       const badges = [
-                        ...buildSystemBadges(lead, action),
+                        ...buildSystemBadges(lead),
                         ...badgeStore.definitions.filter((badge) =>
                           assignedIds.includes(badge.id),
                         ),
@@ -1307,7 +1314,7 @@ export default function CommercialDashboardPage() {
                       const assignedIds =
                         badgeStore.assignments[lead.id] ?? [];
                       const badges = [
-                        ...buildSystemBadges(lead, action),
+                        ...buildSystemBadges(lead),
                         ...badgeStore.definitions.filter((badge) =>
                           assignedIds.includes(badge.id),
                         ),
@@ -1346,10 +1353,7 @@ export default function CommercialDashboardPage() {
         <LeadDetailsDialog
           lead={detailsLead}
           action={detailsAction ?? null}
-          systemBadges={buildSystemBadges(
-            detailsLead,
-            detailsAction ?? null,
-          )}
+          systemBadges={buildSystemBadges(detailsLead)}
           customBadges={badgeStore.definitions}
           assignedBadgeIds={badgeStore.assignments[detailsLead.id] ?? []}
           comments={detailsComments}
@@ -1383,6 +1387,9 @@ export default function CommercialDashboardPage() {
           onDownloadQuote={() => {
             if (detailsLead.quote) downloadQuote(detailsLead.quote);
           }}
+          publicQuoteLinkLoading={
+            publicLinkLoadingId === detailsLead.quote?.id
+          }
           onOpenFullLead={() =>
             navigate(`/commercial/leads/${detailsLead.id}`)
           }
