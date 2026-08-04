@@ -21,6 +21,14 @@ function getEncryptionKey(): Buffer {
   return createHash('sha256').update(secret, 'utf8').digest();
 }
 
+function decodeBase64Url(value: string): Buffer {
+  const decoded = Buffer.from(value, 'base64url');
+  if (decoded.toString('base64url') !== value) {
+    throw new Error('Valeur base64url non canonique.');
+  }
+  return decoded;
+}
+
 export function encrypt(value: string): string {
   const iv = randomBytes(IV_LENGTH);
   const cipher = createCipheriv(ALGORITHM, getEncryptionKey(), iv);
@@ -53,12 +61,12 @@ export function decrypt(payload: string): string {
   const decipher = createDecipheriv(
     ALGORITHM,
     getEncryptionKey(),
-    Buffer.from(ivValue, 'base64url'),
+    decodeBase64Url(ivValue),
   );
-  decipher.setAuthTag(Buffer.from(authTagValue, 'base64url'));
+  decipher.setAuthTag(decodeBase64Url(authTagValue));
 
   return Buffer.concat([
-    decipher.update(Buffer.from(encryptedValue, 'base64url')),
+    decipher.update(decodeBase64Url(encryptedValue)),
     decipher.final(),
   ]).toString('utf8');
 }

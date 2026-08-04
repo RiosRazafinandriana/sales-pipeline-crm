@@ -1,10 +1,23 @@
 import { ConflictException } from '@nestjs/common';
-import { Column } from 'src/domain';
+import { Column, StatutDevis } from 'src/domain';
 import type { InsertGeneratedQuote } from './commercial-quotes.repository';
 import { CommercialQuotesService } from './commercial-quotes.service';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 describe('CommercialQuotesService', () => {
+  const originalTokenKey = process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY;
+  beforeAll(() => {
+    process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY =
+      'test-only-public-quote-token-encryption-key';
+  });
+  afterAll(() => {
+    if (originalTokenKey === undefined) {
+      delete process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY;
+    } else {
+      process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY = originalTokenKey;
+    }
+  });
+
   const user = { id: 'user-id', email: 'commercial@example.com' };
   const lead = {
     id: 'lead-id',
@@ -12,7 +25,7 @@ describe('CommercialQuotesService', () => {
     full_name: 'Client Démo',
     email: 'client@example.com',
     phone: '+33600000000',
-    lead_status: Column.EN_QUALIFICATION,
+    lead_status: Column.DEVIS_A_ENVOYER,
   };
   const template: QuoteTemplateView = {
     id: 'template-id',
@@ -39,6 +52,8 @@ describe('CommercialQuotesService', () => {
     const repository = {
       findLeadById: jest.fn().mockResolvedValue(lead),
       findLatestForLead: jest.fn().mockResolvedValue(null), // <-- Mis à jour ici
+      findPublicQuoteById: jest.fn(),
+      markPublicViewed: jest.fn(),
       uploadDocument: jest.fn().mockResolvedValue(undefined),
       insertGeneratedQuote: jest
         .fn()
@@ -58,6 +73,7 @@ describe('CommercialQuotesService', () => {
             created_at: input.createdAt,
           }),
         ),
+      updatePublicAccess: jest.fn().mockResolvedValue(undefined),
       cleanupDocument: jest.fn().mockResolvedValue(undefined),
     };
     const templateService = {
@@ -151,12 +167,49 @@ describe('CommercialQuotesService', () => {
     context.repository.findLatestForLead.mockResolvedValue({
       id: 'existing-quote-id',
       devis_number: 'DEV-2026-0001',
-      devis_status: 'refuse', // Statut accepté
+      devis_status: StatutDevis.REFUSE,
     });
 
     const result = await context.service.createForLead('lead-id', dto, user);
 
     expect(context.repository.uploadDocument).toHaveBeenCalledTimes(1);
     expect(result).toBeDefined();
+  });
+
+  it('prévisualise le devis sans enregistrer de consultation client', async () => {
+    const context = setup();
+    context.repository.findPublicQuoteById.mockResolvedValue({
+      id: 'quote-id',
+      qualified_lead_id: lead.id,
+      devis_number: 'DEV-2026-PREVIEW',
+      amount_ht: 200,
+      amount_ttc: 240,
+      tax_rate: 20,
+      devise: 'EUR',
+      devis_status: 'brouillon',
+      valid_until: new Date(Date.now() + 86_400_000).toISOString(),
+      pdf_url: '/api/commercial/quotes/quote-id/document',
+      document_path: 'project-id/lead-id/quote-id.pdf',
+      created_at: new Date().toISOString(),
+      public_viewed_at: null,
+      public_accepted_at: null,
+      public_rejected_at: null,
+      public_rejection_reason: null,
+      qualified_leads: {
+        project_id: lead.project_id,
+        full_name: lead.full_name,
+        email: lead.email,
+        phone: lead.phone,
+      },
+    });
+
+    const result = await context.service.getPreview('quote-id', user);
+
+    expect(result.number).toBe('DEV-2026-PREVIEW');
+    expect(context.repository.markPublicViewed).not.toHaveBeenCalled();
+    expect(context.projectsService.requireAccessibleProject).toHaveBeenCalledWith(
+      user.id,
+      lead.project_id,
+    );
   });
 });

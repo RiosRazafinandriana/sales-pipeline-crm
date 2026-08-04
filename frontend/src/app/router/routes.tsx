@@ -8,8 +8,10 @@ import { routes } from "@/shared/constants/routes";
 import { adminRoutes } from "@/portals/admin/routes";
 import { clientRoutes } from "@/portals/client/routes";
 import { commercialRoutes } from "@/portals/commercial/routes";
+import QuoteConsultationPage from "@/public/quotes/QuoteConsultationPage";
 
 export const appRoutes = [
+  { path: "/devis/consult/:token", element: <QuoteConsultationPage /> },
   { path: routes.login, element: <LoginPage /> },
   { path: routes.unauthorized, element: <UnauthorizedPage /> },
   {
@@ -17,6 +19,10 @@ export const appRoutes = [
     children: [
       { path: "/", element: <PortalGuard /> },
       { path: "/dashboard", element: <PortalGuard /> },
+      {
+        path: "/commercial/devis/:quoteId/preview",
+        element: <QuoteConsultationPage mode="commercial-preview" />,
+      },
       { path: "/admin", element: <Navigate to={routes.adminDashboard} replace /> },
       {
         element: <ProjectGuard />,

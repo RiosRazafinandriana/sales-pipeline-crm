@@ -49,4 +49,22 @@ export class CommercialQuotesController {
     response.setHeader('Cache-Control', 'private, no-store');
     response.end(file.content);
   }
+
+  @Get(':quoteId/public-link')
+  async getPublicLink(
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.service.getPublicLink(quoteId, user);
+    return { success: true, data };
+  }
+
+  @Get(':quoteId/preview')
+  async getPreview(
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.service.getPreview(quoteId, user);
+    return { success: true, data };
+  }
 }

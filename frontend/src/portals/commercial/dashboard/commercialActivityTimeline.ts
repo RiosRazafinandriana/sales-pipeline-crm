@@ -1,5 +1,4 @@
 import type {
-  CommercialAction,
   CommercialLead,
   LeadActivity,
   LeadComment,
@@ -20,7 +19,6 @@ function recentDate(hoursAgo: number): string {
 
 export function buildLeadActivityTimeline(
   lead: CommercialLead,
-  action: CommercialAction | null,
   comments: LeadComment[],
 ): LeadActivity[] {
   const activities: LeadActivity[] = [
@@ -40,37 +38,31 @@ export function buildLeadActivityTimeline(
     lead.leadStatus === "a_recontacter"
   ) {
     const isNrp = lead.leadStatus === "a_recontacter";
+    const communicationStatus = String(
+      lead.customFields.statut_communication ??
+        lead.customFields.communication_status ??
+        "",
+    ).toLowerCase();
+    const isVoicemail = communicationStatus === "messagerie";
     activities.push({
       id: `${lead.id}-call`,
-      type: "call",
-      title: isNrp ? "Appel effectué · NRP" : "Appel effectué · A répondu",
-      description: isNrp
-        ? "Le prospect n’a pas répondu. Une nouvelle tentative a été programmée."
-        : "Le besoin a été qualifié avec le prospect.",
+      type: isVoicemail ? "message" : "call",
+      title: isVoicemail
+        ? "Messagerie vocale"
+        : isNrp
+          ? "Appel effectué · NRP"
+          : "Appel effectué · A répondu",
+      description: isVoicemail
+        ? "Le dernier appel a abouti sur la messagerie du prospect."
+        : isNrp
+          ? "Le prospect n’a pas répondu. Une nouvelle tentative a été programmée."
+          : "Le besoin a été qualifié avec le prospect.",
       createdAt: recentDate(28),
-      metadata: isNrp
-        ? [
-            `Tentative ${action?.nrpAttempt ?? 1}/${action?.nrpLimit ?? 5}`,
-            "Résultat : NRP",
-          ]
-        : ["Résultat : a répondu", "Durée : 8 min"],
-    });
-  }
-
-  const communicationStatus = String(
-    lead.customFields.statut_communication ??
-      lead.customFields.communication_status ??
-      "",
-  );
-
-  if (communicationStatus === "messagerie") {
-    activities.push({
-      id: `${lead.id}-voicemail`,
-      type: "message",
-      title: "Messagerie vocale",
-      description: "Le dernier appel a abouti sur la messagerie du prospect.",
-      createdAt: recentDate(22),
-      metadata: ["Rappel recommandé"],
+      metadata: isVoicemail
+        ? ["Rappel recommandé"]
+        : isNrp
+          ? ["Résultat : NRP"]
+          : ["Résultat : a répondu", "Durée : 8 min"],
     });
   }
 

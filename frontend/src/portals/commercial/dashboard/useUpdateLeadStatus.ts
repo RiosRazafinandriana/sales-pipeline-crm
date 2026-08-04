@@ -21,6 +21,15 @@ export function useUpdateLeadStatus() {
         });
       }
 
+      if (status === "a_recontacter") {
+        return applyCommercialKanbanTransition({
+          column: "en_qualification",
+          transition: "en_qualification - a_recontacter",
+          leadId,
+          commercialId,
+        });
+      }
+
       return Promise.resolve({
         success: true,
         message: "Mise à jour traitée côté frontend.",

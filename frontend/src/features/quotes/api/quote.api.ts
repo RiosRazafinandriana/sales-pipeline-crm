@@ -3,6 +3,7 @@ import apiClient from "@/shared/api/apiClient";
 import type {
   CreateQuoteInput,
   QuoteAttachment,
+  PublicQuoteConsultation,
   QuoteTemplate,
   SaveQuoteTemplateInput,
 } from "../model/quote.types";
@@ -39,6 +40,68 @@ export async function createQuoteForLead(
   const { data } = await apiClient.post<
     ApiEnvelope<QuoteAttachment & { leadId: string }>
   >(`/api/commercial/quotes/leads/${leadId}`, input);
+  return data.data;
+}
+
+export async function getCommercialQuotePublicLink(
+  quoteId: string,
+): Promise<{ publicUrl: string }> {
+  const { data } = await apiClient.get<ApiEnvelope<{ publicUrl: string }>>(
+    `/api/commercial/quotes/${quoteId}/public-link`,
+  );
+  return data.data;
+}
+
+export async function getCommercialQuotePreview(
+  quoteId: string,
+): Promise<PublicQuoteConsultation> {
+  const { data } = await apiClient.get<ApiEnvelope<PublicQuoteConsultation>>(
+    `/api/commercial/quotes/${quoteId}/preview`,
+  );
+  return data.data;
+}
+
+export async function getPublicQuote(
+  token: string,
+): Promise<PublicQuoteConsultation> {
+  const { data } = await apiClient.get<ApiEnvelope<PublicQuoteConsultation>>(
+    `/api/public/quotes/${token}`,
+  );
+  return data.data;
+}
+
+export async function downloadPublicQuoteDocument(token: string): Promise<void> {
+  const { data } = await apiClient.get<Blob>(
+    `/api/public/quotes/${token}/document`,
+    { responseType: "blob" },
+  );
+  const url = URL.createObjectURL(data);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = "devis.pdf";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export async function acceptPublicQuote(
+  token: string,
+): Promise<PublicQuoteConsultation> {
+  const { data } = await apiClient.post<ApiEnvelope<PublicQuoteConsultation>>(
+    `/api/public/quotes/${token}/accept`,
+  );
+  return data.data;
+}
+
+export async function rejectPublicQuote(
+  token: string,
+  reason: string,
+): Promise<PublicQuoteConsultation> {
+  const { data } = await apiClient.post<ApiEnvelope<PublicQuoteConsultation>>(
+    `/api/public/quotes/${token}/reject`,
+    { reason },
+  );
   return data.data;
 }
 
