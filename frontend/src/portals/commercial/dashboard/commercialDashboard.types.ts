@@ -1,27 +1,9 @@
 import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
+import type { LeadStatus } from "@/entities/lead/model/lead-status";
 
 export type LeadPriority = "Basse" | "Moyenne" | "Haute";
 
-export type LeadStatus =
-  | "nouveau"
-  | "en_qualification"
-  | "devis_a_envoyer"
-  | "a_recontacter"
-  | "devis_envoyé"
-  | "a_repondu"
-  | "a_relancer"
-  | "acquis"
-  | "perdu";
-
-export type LeadStage =
-  | "to-contact"
-  | "quote-preparation"
-  | "quote-to-send"
-  | "follow-up"
-  | "replied"
-  | "waiting";
-
-export type StageTone = "warning" | "success";
+export type { LeadStatus } from "@/entities/lead/model/lead-status";
 
 export interface LeadComment {
   id: string;
@@ -58,7 +40,6 @@ export interface CommercialLead {
   isPriority: boolean;
   priority: LeadPriority;
   owner: string;
-  stage: LeadStage;
   comments: LeadComment[];
   treatment?: LeadTreatment;
   responseLabel?: string;
@@ -67,12 +48,6 @@ export interface CommercialLead {
   noRecentActivity?: boolean;
   quote?: QuoteAttachment;
   customFields: Record<string, string | number | boolean | null>;
-}
-
-export interface KanbanStage {
-  id: LeadStage;
-  label: string;
-  tone: StageTone;
 }
 
 export type ActionCategory =

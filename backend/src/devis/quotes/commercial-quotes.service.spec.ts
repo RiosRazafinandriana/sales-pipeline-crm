@@ -80,6 +80,7 @@ describe('CommercialQuotesService', () => {
     };
     const templateService = {
       requireForProject: jest.fn().mockResolvedValue(template),
+      getDocumentAssets: jest.fn().mockResolvedValue({}),
     };
     const documentService = {
       generate: jest.fn().mockResolvedValue(Buffer.from('%PDF-test')),
@@ -137,7 +138,7 @@ describe('CommercialQuotesService', () => {
     );
   });
 
-  it('refuse une création hors de la colonne préparer le devis', async () => {
+  it('refuse une création hors de la colonne devis à envoyer', async () => {
     const context = setup();
     context.repository.findLeadById.mockResolvedValue({
       ...lead,
