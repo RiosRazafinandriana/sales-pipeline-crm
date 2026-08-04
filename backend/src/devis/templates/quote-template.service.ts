@@ -6,6 +6,7 @@ import {
   QuoteTemplateRepository,
   type QuoteTemplateRecord,
 } from './quote-template.repository';
+import type { UploadedQuoteTemplateAsset } from './quote-template-asset.types';
 
 export interface QuoteTemplateView {
   id: string;
@@ -29,6 +30,8 @@ export interface QuoteTemplateView {
     quantity: number;
     unitPriceHt: number;
   }[];
+  logoUrl: string | null;
+  coverImageUrl: string | null;
   updatedAt: string;
 }
 
@@ -71,7 +74,29 @@ export class QuoteTemplateService {
     return this.toView(template);
   }
 
-  private toView(template: QuoteTemplateRecord): QuoteTemplateView {
+  async uploadAsset(projectId: string, kind: 'logo' | 'cover', file: UploadedQuoteTemplateAsset, user: AuthenticatedUser) {
+    await this.projectsService.requireAccessibleProject(user.id, projectId);
+    const template = await this.repository.findByProjectId(projectId);
+    if (!template) throw new NotFoundException('Enregistrez le modèle avant d’ajouter ses images.');
+    await this.repository.saveAsset(projectId, kind, file);
+    return this.findForProject(projectId, user);
+  }
+
+  async getDocumentAssets(template: QuoteTemplateView) {
+    const record = await this.repository.findByProjectId(template.projectId);
+    return {
+      logo: record?.logo_path ? await this.repository.downloadAsset(record.logo_path) : undefined,
+      cover: record?.cover_image_path ? await this.repository.downloadAsset(record.cover_image_path) : undefined,
+      logoType: record?.logo_path?.endsWith('.png') ? 'png' as const : 'jpg' as const,
+      coverType: record?.cover_image_path?.endsWith('.png') ? 'png' as const : 'jpg' as const,
+    };
+  }
+
+  private async toView(template: QuoteTemplateRecord): Promise<QuoteTemplateView> {
+    const [logoUrl, coverImageUrl] = await Promise.all([
+      template.logo_path ? this.repository.signedAssetUrl(template.logo_path) : null,
+      template.cover_image_path ? this.repository.signedAssetUrl(template.cover_image_path) : null,
+    ]);
     return {
       id: template.id,
       projectId: template.project_id,
@@ -94,6 +119,8 @@ export class QuoteTemplateService {
         quantity: Number(item.quantity),
         unitPriceHt: Number(item.unitPriceHt),
       })),
+      logoUrl,
+      coverImageUrl,
       updatedAt: template.updated_at,
     };
   }

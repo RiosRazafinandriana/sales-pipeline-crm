@@ -412,6 +412,15 @@ CREATE TABLE IF NOT EXISTS public.project_services (
 CREATE INDEX IF NOT EXISTS idx_project_services_project_active
     ON public.project_services USING BTREE (project_id, is_active);
 
+ALTER TABLE public.quote_templates
+    ADD COLUMN IF NOT EXISTS logo_path TEXT NULL,
+    ADD COLUMN IF NOT EXISTS cover_image_path TEXT NULL;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('quote-template-assets', 'quote-template-assets', false, 5242880,
+        ARRAY['image/png', 'image/jpeg'])
+ON CONFLICT (id) DO NOTHING;
+
 -- ne pas oublier les index pour la performance
 -- v3 : ajout gestion des newsletters
 -- l'enregistrement des logs automatisations reste inchangé : utilisez toujours `imt_id` en conflit pour l'upsert.

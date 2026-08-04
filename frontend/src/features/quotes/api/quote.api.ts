@@ -33,6 +33,13 @@ export async function saveQuoteTemplate(
   return data.data;
 }
 
+export async function uploadQuoteTemplateAsset(projectId: string, kind: "logo" | "cover", file: File): Promise<QuoteTemplate> {
+  const body = new FormData();
+  body.append("file", file);
+  const { data } = await apiClient.post<ApiEnvelope<QuoteTemplate>>(`/api/commercial/quote-templates/${projectId}/assets/${kind}`, body);
+  return data.data;
+}
+
 export async function createQuoteForLead(
   leadId: string,
   input: CreateQuoteInput,

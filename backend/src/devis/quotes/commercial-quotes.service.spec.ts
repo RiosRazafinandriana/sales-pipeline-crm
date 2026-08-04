@@ -45,6 +45,8 @@ describe('CommercialQuotesService', () => {
     validityDays: 30,
     accentColor: '#1F7A5C',
     defaultLineItems: [],
+    logoUrl: null,
+    coverImageUrl: null,
     updatedAt: new Date().toISOString(),
   };
 

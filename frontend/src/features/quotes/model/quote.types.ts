@@ -22,12 +22,14 @@ export type QuoteTemplate = {
   validityDays: number;
   accentColor: string;
   defaultLineItems: QuoteLineItem[];
+  logoUrl: string | null;
+  coverImageUrl: string | null;
   updatedAt: string;
 };
 
 export type SaveQuoteTemplateInput = Omit<
   QuoteTemplate,
-  "id" | "projectId" | "updatedAt"
+  "id" | "projectId" | "updatedAt" | "logoUrl" | "coverImageUrl"
 >;
 
 export type CreateQuoteInput = {
