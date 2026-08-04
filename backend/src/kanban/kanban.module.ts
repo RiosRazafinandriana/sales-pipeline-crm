@@ -5,6 +5,7 @@ import { KanbanRepository } from './kanban.repository';
 import { ColumnResolver } from './columns/column.resolver';
 import { NouveauColumnService } from './columns/nouveau/nouveau.service';
 import { EnQualificationColumnService } from './columns/en-qualification/en-qualification.service';
+import { DevisAEnvoyerColumnService } from './columns/devis-a-envoyer/devis-a-envoyer.service';
 
 @Module({
   controllers: [KanbanController],
@@ -13,7 +14,9 @@ import { EnQualificationColumnService } from './columns/en-qualification/en-qual
     KanbanRepository, 
     ColumnResolver, 
     NouveauColumnService, 
-    EnQualificationColumnService],
+    EnQualificationColumnService,
+    DevisAEnvoyerColumnService
+  ],
   exports: [KanbanService]
 })
 export class KanbanModule {}
