@@ -82,217 +82,130 @@
   pointer-events: none;
 }
 
-.flowRail,
-.flowTrail,
-.flowPacket {
+/*
+ * Le profil de la journée : la ligne et ses pics, tous deux FIXES. Chaque pic
+ * est une tranche de deux heures, sa hauteur son volume rapporté au pic du
+ * jour. C'est le décor stable que la lumière vient parcourir.
+ */
+.flowProfile {
   fill: none;
+  stroke: color-mix(in srgb, var(--accent-color) 30%, var(--border-subtle));
+  stroke-width: 1.3;
   stroke-linecap: round;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-.flowRail {
-  stroke: color-mix(in srgb, var(--accent-color) 28%, var(--border-subtle));
-  stroke-width: 1.2;
-}
-
 /*
- * Voies annexes. Elles ne portent aucune donnée : leur rythme est un
- * sous-multiple du cycle des lots, et leur contraste reste inférieur à celui
- * des paquets nommés. Rien d'anonyme ne doit primer sur la donnée réelle.
- */
-.flowGroup[data-direction="incoming"] {
-  --flow-duration: calc(var(--flow-cycle) / 3);
-}
-
-.flowGroup[data-direction="outgoing"] {
-  --flow-duration: calc(var(--flow-cycle) / 2.5);
-}
-
-.flowTrail {
-  stroke: var(--accent-color);
-  stroke-width: 7;
-  stroke-opacity: 0.07;
-  stroke-dasharray: 28 190;
-  animation: flowTravel var(--flow-duration) linear var(--flow-delay) infinite;
-}
-
-.flowPacket {
-  stroke: var(--accent-color);
-  stroke-width: 2.1;
-  stroke-opacity: 0.42;
-  stroke-dasharray: 13 205;
-  animation: flowTravel var(--flow-duration) linear var(--flow-delay) infinite;
-}
-
-@keyframes flowTravel {
-  from {
-    stroke-dashoffset: 218;
-  }
-
-  to {
-    stroke-dashoffset: -218;
-  }
-}
-
-/*
- * COULOIR DES LOTS
+ * La lumière. Un tiret court qui remonte le tracé : `pathLength="1000"` sur le
+ * path normalise la longueur, si bien que la même keyframe convient à une voie
+ * plate comme à une voie très découpée, et que la vitesse reste constante.
  *
- * Le SVG est en preserveAspectRatio="none", donc ses coordonnées sont étirées
- * et aucune géométrie HTML ne peut suivre ses courbes. Mais les deux rails
- * centraux sont parfaitement horizontaux à y=220 sur 440, soit 50 % : un
- * couloir HTML en pourcentage les suit exactement, quelle que soit la
- * déformation. Repères issus du viewBox 1200 de large :
- *   entrée du couloir 208 -> 17,333 %   fin 992 -> 82,667 %
- *
- * z-index 2 : au-dessus du SVG (1), sous les trois nœuds (3). Le paquet passe
- * donc derrière les engrenages et les bases sans une ligne de code.
+ * Les pourcentages ci-dessous reprennent SWEEP_IN/OUT du composant : ils ne
+ * peuvent pas être des var(), une keyframe n'accepte pas de custom property
+ * dans ses paliers. Les deux doivent être modifiés ensemble.
  */
-.batchLane {
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  left: 17.333%;
-  width: 65.333%;
-  height: 0;
-  /* Six porteurs pleine largeur mangeraient sinon tout survol de la scène. */
-  pointer-events: none;
+.flowSparkIn,
+.flowSparkOut {
+  fill: none;
+  stroke: var(--accent-color);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 42 1000;
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent-color) 60%, transparent));
+  vector-effect: non-scaling-stroke;
 }
 
-/*
- * Le porteur fait exactement la largeur du couloir, donc translateX(100%)
- * le parcourt précisément. Seule `transform` est animée : aucun recalcul de
- * layout, contrairement à une animation de `left`.
- */
-.batchCarrier {
-  position: absolute;
-  top: 0;
-  inset-inline-start: 0;
-  width: 100%;
-  /*
-   * Style de repos volontairement invisible : sans animation (mouvement
-   * réduit), l'élément retombe ici. Ne JAMAIS ajouter animation-fill-mode,
-   * qui figerait les paquets à droite du couloir.
-   */
-  opacity: 0;
-  transform: translateX(0);
-  animation: batchTravel var(--flow-cycle) linear var(--flow-delay) infinite;
+.flowSparkIn {
+  animation: sparkSweepIn var(--flow-cycle) linear infinite;
 }
 
-/*
- * Le trajet occupe la première moitié du cycle, la seconde sert d'attente hors
- * champ. Les translateX restent rigoureusement proportionnels au pourcentage
- * de temps (translateX = 2 x pourcentage) : toute autre valeur produirait une
- * saccade. Le fondu des paliers 19 % à 34 % correspond à la traversée des
- * engrenages, où le paquet est absorbé puis ressort qualifié.
- */
-@keyframes batchTravel {
+.flowSparkOut {
+  animation: sparkSweepOut var(--flow-cycle) linear infinite;
+}
+
+@keyframes sparkSweepIn {
   0% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  45% {
+    opacity: 1;
+    stroke-dashoffset: -1000;
+  }
+
+  45.1%,
+  100% {
     opacity: 0;
-    transform: translateX(0);
+    stroke-dashoffset: -1000;
   }
+}
 
-  2% {
-    opacity: 1;
-    transform: translateX(4%);
-  }
-
-  14% {
-    opacity: 1;
-    transform: translateX(28%);
-  }
-
-  19% {
+@keyframes sparkSweepOut {
+  0%,
+  49.9% {
     opacity: 0;
-    transform: translateX(38%);
-  }
-
-  29% {
-    opacity: 0;
-    transform: translateX(58%);
-  }
-
-  34% {
-    opacity: 1;
-    transform: translateX(68%);
-  }
-
-  47% {
-    opacity: 1;
-    transform: translateX(94%);
+    stroke-dashoffset: 0;
   }
 
   50% {
-    opacity: 0;
-    transform: translateX(100%);
+    opacity: 1;
+    stroke-dashoffset: 0;
   }
 
+  95% {
+    opacity: 1;
+    stroke-dashoffset: -1000;
+  }
+
+  95.1%,
   100% {
     opacity: 0;
-    transform: translateX(100%);
+    stroke-dashoffset: -1000;
   }
 }
 
-.batchPacket {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: baseline;
-  column-gap: 5px;
-  padding: 5px 8px;
-  border: 1px solid color-mix(in srgb, var(--accent-color) 24%, var(--border-subtle));
-  border-radius: var(--radius-xs);
-  background: color-mix(in srgb, var(--bg-card) 92%, var(--accent-color));
-  white-space: nowrap;
-  transform: translate(-50%, -50%);
+/*
+ * La carte portée par la lumière. Le fond reprend celui de la scène teinté par
+ * l'accent, comme les autres encarts du pipeline, pour qu'elle se lise sans
+ * masquer le tracé qu'elle survole.
+ */
+.flowCard rect {
+  fill: color-mix(in srgb, var(--bg-card) 88%, var(--accent-color));
+  stroke: color-mix(in srgb, var(--accent-color) 34%, var(--border-subtle));
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
-/* La comète d'origine, rapatriée sur la donnée réelle. */
-.batchPacket::before {
-  position: absolute;
-  top: 50%;
-  right: 100%;
-  width: 48px;
-  height: 2px;
-  content: "";
-  border-radius: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--accent-color) 40%, transparent)
-  );
-  transform: translateY(-50%);
-}
-
-.batchPacket time {
-  grid-column: 1 / -1;
-  color: var(--accent-color);
+.flowCardTime {
+  fill: var(--accent-color);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-.batchPacket strong {
-  color: var(--text-primary);
-  font-size: 11px;
+.flowCardCount {
+  fill: var(--text-primary);
+  font-size: 12px;
   font-weight: 750;
 }
 
-.batchPacket span {
-  color: var(--text-secondary);
+.flowMail {
+  fill: none;
+  stroke: var(--accent-color);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.flowWindowLabel {
+  fill: var(--text-muted);
+  font-family: var(--font-mono);
   font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
-
-.batchPacket small {
-  grid-column: 1 / -1;
-  color: var(--text-muted);
-  font-size: 8px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
 .laneLabel {
   position: absolute;
   z-index: 2;
@@ -377,6 +290,25 @@
   fill: color-mix(in srgb, var(--accent-color) 7%, transparent);
   stroke: currentColor;
   stroke-width: 2.2;
+}
+
+/* Destinataires : même gabarit et même trait fin que le cylindre remplacé. */
+.recipientsIcon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 104px;
+  height: 92px;
+  color: var(--accent-color);
+}
+
+.recipientsIcon svg {
+  width: 100px;
+  height: 84px;
+  fill: color-mix(in srgb, var(--accent-color) 7%, transparent);
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
 }
 
 .databaseSignal {
@@ -489,57 +421,6 @@
 .databaseBatch strong {
   color: var(--text-primary);
   font-size: 10px;
-  font-weight: 700;
-}
-
-.databaseBatch small {
-  overflow: hidden;
-  color: var(--text-muted);
-  font-size: 8px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/*
- * Repli du couloir animé : masqué tant que les animations tournent, réaffiché
- * sous prefers-reduced-motion pour que le dernier lot reste visible.
- */
-.restingBatch {
-  position: absolute;
-  z-index: 4;
-  top: 46%;
-  left: 29%;
-  display: none;
-  grid-template-columns: auto auto;
-  align-items: baseline;
-  column-gap: 5px;
-  padding: 5px 7px;
-  border: 1px solid color-mix(in srgb, var(--accent-color) 24%, var(--border-subtle));
-  border-radius: var(--radius-xs);
-  background: color-mix(in srgb, var(--bg-card) 92%, var(--accent-color));
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-}
-
-.restingBatch span {
-  grid-column: 1 / -1;
-  color: var(--text-muted);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.restingBatch strong {
-  color: var(--text-primary);
-  font-size: 10px;
-  font-weight: 750;
-}
-
-.restingBatch time {
-  color: var(--accent-color);
-  font-family: var(--font-mono);
-  font-size: 9px;
   font-weight: 700;
 }
 
@@ -707,6 +588,8 @@
   background: var(--status-success);
 }
 
+/* APERÇU DE LA CARTE DE LISTE */
+
 .pipeline[data-variant="preview"] .stage {
   min-height: 0;
   border: 0;
@@ -723,21 +606,18 @@
   overflow-x: visible;
 }
 
-/* En aperçu, le paquet se réduit à une pastille : le texte serait illisible. */
-.pipeline[data-variant="preview"] .batchPacket {
-  width: 9px;
-  height: 9px;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--accent-color);
+/*
+ * La carte donne le pouls, pas la donnée : le profil et la lumière, sans
+ * étiquette. Le composant ne rend d'ailleurs aucun libellé en aperçu, ces
+ * règles ne font qu'alléger le tracé restant.
+ */
+.pipeline[data-variant="preview"] .flowProfile {
+  stroke-width: 1;
 }
 
-.pipeline[data-variant="preview"] .batchPacket > * {
-  display: none;
-}
-
-.pipeline[data-variant="preview"] .batchPacket::before {
-  width: 26px;
+.pipeline[data-variant="preview"] .flowSparkIn,
+.pipeline[data-variant="preview"] .flowSparkOut {
+  stroke-width: 1.8;
 }
 
 .pipeline[data-variant="preview"] .stageGrid,
@@ -749,7 +629,8 @@
   min-width: 0;
 }
 
-.pipeline[data-variant="preview"] .databaseIcon {
+.pipeline[data-variant="preview"] .databaseIcon,
+.pipeline[data-variant="preview"] .recipientsIcon {
   width: 42px;
   height: 52px;
 }
@@ -758,6 +639,12 @@
   width: 42px;
   height: 52px;
   stroke-width: 2.6;
+}
+
+.pipeline[data-variant="preview"] .recipientsIcon svg {
+  width: 46px;
+  height: 44px;
+  stroke-width: 3.4;
 }
 
 .pipeline[data-variant="preview"] .databaseSignal {
@@ -828,9 +715,16 @@
   font-weight: 700;
 }
 
+/*
+ * La grille est fixe : douze tranches de deux heures, de minuit à minuit. Une
+ * grille CSS régulière est donc plus juste et plus robuste qu'un positionnement
+ * absolu en pourcentage, et les tranches vides gardent leur colonne au lieu de
+ * laisser un trou muet.
+ */
 .dayTrack {
   position: relative;
-  height: 34px;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -839,22 +733,26 @@
 }
 
 .dayItem {
-  position: absolute;
-  bottom: 0;
-  left: var(--mark-offset);
-  height: 100%;
-  transform: translateX(-50%);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Séparation visuelle des trois moments de la journée. */
+.dayItem[data-first] {
+  border-left: 1px solid var(--border-subtle);
 }
 
 .dayItem:hover {
   z-index: 1;
 }
 
-/* Cible de pointage confortable autour d'une barre de 3px. */
 .dayMark {
   display: flex;
-  width: 24px;
-  height: 100%;
+  width: 100%;
+  height: 34px;
   align-items: flex-end;
   justify-content: center;
   padding: 0;
@@ -871,20 +769,22 @@
 /*
  * La hauteur encode le volume : elle est linéairement perceptible, là où un
  * diamètre encoderait une aire et tromperait l'œil d'un facteur quadratique.
- * Plancher de 3px pour qu'un petit lot reste visible et cliquable.
+ * Plancher de 2px pour qu'une tranche faible reste visible et cliquable.
  */
 .dayBar {
-  width: 3px;
-  height: max(3px, calc(var(--mark-weight) * 100%));
-  border-radius: 1px;
+  width: 60%;
+  max-width: 22px;
+  height: max(2px, calc(var(--mark-weight) * 100%));
+  border-radius: 2px 2px 0 0;
   background: color-mix(in srgb, var(--accent-color) 38%, var(--border-strong));
   transform-origin: bottom;
 }
 
 /*
- * Surlignage synchronisé avec le paquet correspondant : même durée de cycle et
- * même délai que `batchTravel`, donc verrouillé en phase par construction. La
- * fenêtre 0 à 50 % est exactement celle du trajet dans le couloir.
+ * Surlignage synchronisé avec la pointe correspondante : même durée de cycle et
+ * même délai que `batchTravel`, donc verrouillé en phase par construction, sans
+ * une ligne de JavaScript d'animation. La fenêtre 0 à 50 % est exactement celle
+ * du trajet dans le couloir.
  */
 .dayItem[data-flowing] .dayBar {
   animation: dayMarkActive var(--flow-cycle) linear var(--flow-delay) infinite;
@@ -892,12 +792,6 @@
 
 @keyframes dayMarkActive {
   0%,
-  0.4% {
-    opacity: 1;
-    background: var(--accent-color);
-    transform: scaleY(1.14);
-  }
-
   49.6% {
     opacity: 1;
     background: var(--accent-color);
@@ -910,6 +804,12 @@
     background: color-mix(in srgb, var(--accent-color) 38%, var(--border-strong));
     transform: scaleY(1);
   }
+}
+
+.dayHour {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 8px;
 }
 
 .dayTooltip {
@@ -931,12 +831,13 @@
   transition: opacity var(--duration-fast) var(--ease-standard);
 }
 
-.dayItem[data-align="start"] .dayTooltip {
+/* Les info-bulles de bord seraient rognées par la carte. */
+.dayItem:first-child .dayTooltip {
   left: 0;
   transform: translateX(0);
 }
 
-.dayItem[data-align="end"] .dayTooltip {
+.dayItem:last-child .dayTooltip {
   left: auto;
   right: 0;
   transform: translateX(0);
@@ -961,34 +862,27 @@
   font-weight: 700;
 }
 
-.dayTooltip small {
-  color: var(--text-muted);
-  font-size: 9px;
-}
-
-.dayAxis {
-  position: relative;
-  height: 18px;
-  margin-top: 4px;
+/*
+ * Bandeau des trois moments de la journée, calé sur la même grille de douze
+ * colonnes que la frise : chaque bandeau couvre le nombre d'heures de sa
+ * fenêtre divisé par deux, ce qui retombe exactement sur des colonnes.
+ */
+.dayWindows {
+  display: grid;
+  grid-template-columns: 6fr 3fr 3fr;
+  gap: 1px;
+  margin-top: 6px;
   border-top: 1px solid var(--border-subtle);
+  padding-top: 6px;
 }
 
-.dayAxis span {
-  position: absolute;
-  top: 5px;
-  left: var(--tick-offset);
+.dayWindows span {
   color: var(--text-muted);
+  text-align: center;
   font-family: var(--font-mono);
-  font-size: 9px;
-  transform: translateX(-50%);
-}
-
-.dayAxis span:first-child {
-  transform: translateX(0);
-}
-
-.dayAxis span:last-child {
-  transform: translateX(-100%);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
 }
 
 .srOnly {
@@ -1001,7 +895,7 @@
 }
 
 @media (max-width: 700px) {
-  .dayTrack {
+  .dayMark {
     height: 24px;
   }
 
@@ -1011,8 +905,9 @@
     gap: 4px;
   }
 
-  .dayAxis span:not([data-major]) {
-    display: none;
+  /* Une heure sur deux : douze libellés seraient illisibles à cette largeur. */
+  .dayItem:nth-child(odd) .dayHour {
+    visibility: hidden;
   }
 }
 
@@ -1024,45 +919,34 @@
  */
 @media (prefers-reduced-motion: reduce) {
   /*
-   * Le couloir disparaît en bloc : une seule déclaration, aucun élément animé
-   * résiduel, et l'étiquette statique du dernier lot reprend sa place.
+   * La lumière disparaît en bloc. Le composant a par ailleurs déjà remplacé
+   * les étiquettes mobiles par une étiquette posée sur chaque pic : SMIL
+   * ignore prefers-reduced-motion, la bascule ne peut donc pas se faire ici.
    */
-  .batchLane {
+  .flowSparkIn,
+  .flowSparkOut {
     display: none;
   }
 
-  .restingBatch {
-    display: grid;
-  }
-
-  .flowTrail,
-  .flowPacket,
   .gearLarge,
   .gearSmall,
   .processingDot {
     animation-name: none;
   }
 
-  .flowTrail,
-  .flowPacket {
-    stroke-dashoffset: 0;
-  }
-
   .processingDot {
     opacity: 1;
     transform: none;
   }
 
-  /* La frise reste lisible, sans clignotement, dernier lot allumé en dur. */
+  /*
+   * La frise reste lisible et immobile. Aucune tranche n'est mise en avant :
+   * sans flux à accompagner, un surlignage ne désignerait plus rien.
+   */
   .dayItem[data-flowing] .dayBar {
     animation-name: none;
     opacity: 0.72;
     background: color-mix(in srgb, var(--accent-color) 38%, var(--border-strong));
     transform: none;
-  }
-
-  .dayItem:last-child .dayBar {
-    opacity: 1;
-    background: var(--accent-color);
   }
 }

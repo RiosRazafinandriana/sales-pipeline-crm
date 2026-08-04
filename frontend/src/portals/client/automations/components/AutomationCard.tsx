@@ -37,6 +37,7 @@ export function AutomationCard({ automation }: AutomationCardProps) {
           graph={automation.graph}
           accent={automation.accent}
           insights={automation.pipelineInsights}
+          outputKind={automation.outputKind}
           variant="preview"
         />
       </div>

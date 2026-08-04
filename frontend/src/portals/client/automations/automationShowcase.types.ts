@@ -54,38 +54,45 @@ export type AutomationGraph = {
 /** Issue d'un lot. Dérivée de `status_code` côté API (3 = échec dans le service actuel). */
 export type AutomationBatchStatus = "success" | "partial" | "failed";
 
+/**
+ * Nature de la sortie de l'automatisation, qui décide de la métaphore visuelle.
+ * `database` : les leads qualifiés sont réenregistrés en base.
+ * `recipients` : quelque chose part vers des personnes.
+ */
+export type AutomationOutputKind = "database" | "recipients";
+
+/**
+ * Arrivée de leads. Volontairement dépouillée : une arrivée, c'est un instant
+ * et un nombre. L'origine n'est pas représentée, les leads viennent de la base
+ * et rien d'autre n'est promis que ce que `automation_logs` sait tenir.
+ */
 export type AutomationPipelineBatch = {
   id: string;
   /**
-   * Horodatage d'arrivée du lot, ISO 8601 AVEC offset ("2026-08-03T14:32:00+02:00").
-   * Source de vérité unique : le tri, la position sur la frise et les délais
-   * d'animation en dérivent. Le libellé « 14:32 » est calculé à l'affichage,
-   * jamais stocké : deux vérités divergeraient au premier changement d'heure.
+   * Horodatage d'arrivée, ISO 8601 AVEC offset ("2026-08-03T14:32:00+02:00").
+   * Source de vérité unique : le regroupement par tranche de deux heures, la
+   * frise et les délais d'animation en dérivent. Le libellé est calculé à
+   * l'affichage, jamais stocké : deux vérités divergeraient au premier
+   * changement d'heure.
    */
   receivedAt: string;
   count: number;
-  /**
-   * Origine du lot. OPTIONNEL : `automation_logs` ne porte pas cette information
-   * aujourd'hui. Repli d'affichage sur le `trigger` de l'automatisation.
-   */
-  source?: string;
   status?: AutomationBatchStatus;
 };
 
 /**
- * Bornes de la journée représentée par la frise.
+ * Journée représentée.
  *
- * Fournies par la source et jamais devinées par le composant : un axe minuit à
- * minuit serait majoritairement vide, et un axe déduit des lots se déplacerait
- * latéralement à chaque nouvelle arrivée.
+ * Pas de bornes à transporter : la grille est fixe, douze tranches de deux
+ * heures de minuit à minuit. Un axe calé sur les données se déplacerait
+ * latéralement à chaque nouvelle arrivée, ce qui rendrait deux consultations
+ * successives incomparables.
  */
 export type AutomationPipelineDay = {
   /** Jour représenté, "2026-08-03", exprimé dans `timeZone`. */
   date: string;
-  /** Fuseau de référence IANA. Sert à formater les heures affichées. */
+  /** Fuseau de référence IANA. Détermine la tranche à laquelle une arrivée appartient. */
   timeZone: string;
-  startsAt: string;
-  endsAt: string;
 };
 
 export type AutomationPipelineInsights = {
@@ -130,6 +137,8 @@ export type AutomationShowcase = {
   /** Nom exact du scénario Make. Clé de jointure avec /api/automation-metrics. */
   scenarioName: string;
   accent: AutomationAccent;
+  /** Décide de la métaphore de sortie : base de données ou destinataires. */
+  outputKind: AutomationOutputKind;
   metrics: AutomationMetric[];
   pipelineInsights: AutomationPipelineInsights;
   graph: AutomationGraph;

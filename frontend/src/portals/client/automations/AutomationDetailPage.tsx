@@ -1,10 +1,15 @@
 import { ArrowLeft, Bot, Zap } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ScaleLoader } from "react-spinners";
 
 import { useProject } from "@/app/providers/useProject";
 
-import { useAutomationShowcaseDetail } from "./automationShowcase.source";
+import { clampDay, isIsoDay, type IsoDay } from "./automationShowcase.dates";
+import {
+  useAutomationShowcaseDetail,
+  useShowcaseDayRange,
+} from "./automationShowcase.source";
+import { AutomationDaySelector } from "./components/AutomationDaySelector";
 import { AutomationPipeline } from "./components/AutomationPipeline";
 import styles from "./AutomationDetailPage.module.css";
 
@@ -14,12 +19,46 @@ const STATUS_LABEL = {
   draft: "Brouillon",
 } as const;
 
+/** Paramètre d'URL portant la journée affichée. */
+const DAY_PARAM = "date";
+
 export default function AutomationDetailPage() {
   const { automationId } = useParams<{ automationId: string }>();
   const { currentProject, loading: projectLoading } = useProject();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { earliest, latest } = useShowcaseDayRange();
+
+  /*
+   * La journée vit dans l'URL, pas dans un état local : le lien reste
+   * partageable, le rechargement et le retour arrière du navigateur retombent
+   * sur la bonne journée. Une valeur absente, malformée ou hors bornes
+   * retombe sur le jour courant plutôt que de vider la page.
+   */
+  const requestedDay = searchParams.get(DAY_PARAM);
+  const day =
+    requestedDay && isIsoDay(requestedDay)
+      ? clampDay(requestedDay, earliest, latest)
+      : latest;
+
+  const selectDay = (next: IsoDay) => {
+    setSearchParams(
+      (previous) => {
+        const params = new URLSearchParams(previous);
+
+        // Le jour courant est l'état par défaut : il n'a pas à salir l'URL.
+        if (next === latest) params.delete(DAY_PARAM);
+        else params.set(DAY_PARAM, next);
+
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
   const { data, isLoading, error } = useAutomationShowcaseDetail(
     currentProject?.id,
     automationId,
+    day,
   );
 
   const loading = projectLoading || isLoading;
@@ -46,6 +85,15 @@ export default function AutomationDetailPage() {
             <ArrowLeft size={14} strokeWidth={2} aria-hidden="true" />
             Automatisations
           </Link>
+
+          {currentProject && !notFound && (
+            <AutomationDaySelector
+              value={day}
+              earliest={earliest}
+              latest={latest}
+              onChange={selectDay}
+            />
+          )}
         </div>
 
         {!loading && !currentProject && (
@@ -108,6 +156,7 @@ export default function AutomationDetailPage() {
               graph={data.graph}
               accent={data.accent}
               insights={data.pipelineInsights}
+              outputKind={data.outputKind}
             />
 
             {/*

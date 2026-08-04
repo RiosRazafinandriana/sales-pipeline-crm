@@ -4,6 +4,8 @@
  * C'est le SEUL fichier à modifier le jour du branchement API : la forme de
  * retour imite volontairement celle de React Query, si bien que remplacer le
  * corps de ces hooks par un `useQuery` ne demandera de toucher aucun composant.
+ * Le jour sélectionné deviendra alors un paramètre de requête et entrera dans
+ * la clé de cache.
  *
  * Voir `shared/api/queryKeys.ts` (automations.list / automations.detail) et le
  * pattern de `entities/automation/api/automation.queries.ts`.
@@ -11,41 +13,38 @@
 
 import { useMemo } from "react";
 
-import { AUTOMATION_SHOWCASES, DEMO_DATE } from "./automationShowcase.data";
+import {
+  buildShowcaseForDay,
+  buildShowcasesForDay,
+  SHOWCASE_HISTORY_DAYS,
+  SHOWCASE_TIME_ZONE,
+} from "./automationShowcase.data";
+import { shiftDay, todayIn, type IsoDay } from "./automationShowcase.dates";
 import type { AutomationShowcase } from "./automationShowcase.types";
 
+export { SHOWCASE_HISTORY_DAYS, SHOWCASE_TIME_ZONE };
+
+type ShowcaseDayRange = {
+  /** Jour le plus ancien consultable. */
+  earliest: IsoDay;
+  /** Jour courant dans le fuseau du projet. Aucune journée future n'existe. */
+  latest: IsoDay;
+};
+
 /**
- * TODO: supprimer au branchement API, qui renverra déjà la journée en cours.
- *
- * Les données de démonstration sont figées au `DEMO_DATE` pour rester du JSON
- * pur. On y substitue la date du jour en conservant l'heure et l'offset, sans
- * quoi la frise annoncerait « aujourd'hui » en affichant une journée de 2026.
+ * Bornes de l'historique, calculées dans le fuseau du projet et non dans celui
+ * du lecteur. Au branchement API, ces bornes viendront du serveur : les
+ * composants n'ont donc pas à connaître la profondeur d'historique.
  */
-function rebaseOnToday(showcase: AutomationShowcase): AutomationShowcase {
-  const today = new Date();
-  const isoDay = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+export function useShowcaseDayRange(): ShowcaseDayRange {
+  return useMemo(() => {
+    const latest = todayIn(SHOWCASE_TIME_ZONE);
 
-  if (isoDay === DEMO_DATE) return showcase;
-
-  const swap = (value: string) => value.replace(DEMO_DATE, isoDay);
-  const { day, batches } = showcase.pipelineInsights;
-
-  return {
-    ...showcase,
-    pipelineInsights: {
-      ...showcase.pipelineInsights,
-      day: {
-        ...day,
-        date: isoDay,
-        startsAt: swap(day.startsAt),
-        endsAt: swap(day.endsAt),
-      },
-      batches: batches.map((item) => ({
-        ...item,
-        receivedAt: swap(item.receivedAt),
-      })),
-    },
-  };
+    return {
+      earliest: shiftDay(latest, -(SHOWCASE_HISTORY_DAYS - 1)),
+      latest,
+    };
+  }, []);
 }
 
 type ShowcaseListResult = {
@@ -60,11 +59,15 @@ type ShowcaseDetailResult = {
   error: unknown;
 };
 
+/** La liste reste sur la journée en cours : le filtre vit sur la page de détail. */
 export function useAutomationShowcaseList(
   projectId: string | undefined,
 ): ShowcaseListResult {
   const data = useMemo(
-    () => (projectId ? AUTOMATION_SHOWCASES.map(rebaseOnToday) : undefined),
+    () =>
+      projectId
+        ? buildShowcasesForDay(todayIn(SHOWCASE_TIME_ZONE))
+        : undefined,
     [projectId],
   );
 
@@ -74,14 +77,13 @@ export function useAutomationShowcaseList(
 export function useAutomationShowcaseDetail(
   projectId: string | undefined,
   automationId: string | undefined,
+  day: IsoDay,
 ): ShowcaseDetailResult {
   const data = useMemo(() => {
     if (!projectId || !automationId) return undefined;
 
-    const match = AUTOMATION_SHOWCASES.find((item) => item.id === automationId);
-
-    return match ? rebaseOnToday(match) : undefined;
-  }, [projectId, automationId]);
+    return buildShowcaseForDay(automationId, day);
+  }, [projectId, automationId, day]);
 
   return { data, isLoading: false, error: null };
 }
