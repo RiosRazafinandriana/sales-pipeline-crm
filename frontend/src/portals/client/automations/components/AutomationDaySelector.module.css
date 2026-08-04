@@ -1,0 +1,117 @@
+.selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.label {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/*
+  Le groupe forme UN seul contrôle : les flèches et le champ partagent la
+  bordure, seuls des filets internes les séparent.
+*/
+.control {
+  display: flex;
+  align-items: stretch;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+}
+
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  padding: 0;
+  color: var(--text-secondary);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    background var(--duration-fast) var(--ease-standard);
+}
+
+.step:hover:not(:disabled) {
+  color: var(--brand-green-light);
+  background: var(--bg-hover);
+}
+
+.step:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.input {
+  padding: 6px 8px;
+  color: var(--text-primary);
+  border: 0;
+  border-right: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border-subtle);
+  background: transparent;
+  font-family: var(--font-interface);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/*
+  Le champ natif n'hérite pas de la couleur du texte pour son icône : elle suit
+  le `color-scheme` posé sur :root, on la ramène seulement au bon contraste.
+*/
+.input::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+
+.input:hover::-webkit-calendar-picker-indicator {
+  opacity: 1;
+}
+
+.step:focus-visible,
+.input:focus-visible,
+.today:focus-visible {
+  outline: 1px solid var(--border-focus);
+  outline-offset: -1px;
+}
+
+.today {
+  padding: 6px 10px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  font-weight: 650;
+  cursor: pointer;
+  transition:
+    color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.today:hover:not(:disabled) {
+  color: var(--brand-green-light);
+  border-color: var(--border-active);
+}
+
+.today:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+@media (max-width: 700px) {
+  .label {
+    display: none;
+  }
+}
