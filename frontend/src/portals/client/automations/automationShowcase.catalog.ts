@@ -21,6 +21,12 @@
  * ces scénarios, dont le déclencheur traite un bundle par personne, et cela a
  * été vérifié à la milliseconde sur le scénario d'entrée du CRM. Tout scénario
  * dont ce n'est pas établi doit compter en « exécutions ».
+ *
+ * « Leads TRAITÉS » et non « reçus » : ces scénarios écrivent dans la base du
+ * funnel, et seule une partie de ces leads remonte ensuite dans Monetiq Flow.
+ * Un même 29 juillet affiche donc une trentaine de leads ici et deux ou trois
+ * sur la page Leads. Les deux chiffres sont exacts ; « traités » dit ce que
+ * l'automatisation a fait sans laisser entendre que le CRM en a autant.
  */
 
 import type {
@@ -70,7 +76,7 @@ const qualificationLeads: AutomationPresentation = {
   accent: "green",
   outputKind: "database",
   unit: "leads",
-  sourceMetric: { id: "runs", label: "Leads reçus" },
+  sourceMetric: { id: "runs", label: "Leads traités" },
   rateMetric: { id: "success", label: "Taux de réussite" },
   outputMetric: { id: "qualified", label: "Leads qualifiés" },
   graph: {
@@ -120,7 +126,7 @@ const envoiBrochure: AutomationPresentation = {
   accent: "gold",
   outputKind: "recipients",
   unit: "envois",
-  sourceMetric: { id: "runs", label: "Leads reçus" },
+  sourceMetric: { id: "runs", label: "Leads traités" },
   rateMetric: { id: "delivery", label: "Délivrabilité" },
   outputMetric: { id: "sent", label: "Brochures envoyées" },
   graph: {
@@ -171,7 +177,7 @@ const suiviTrello: AutomationPresentation = {
   accent: "blue",
   outputKind: "database",
   unit: "leads",
-  sourceMetric: { id: "runs", label: "Leads reçus" },
+  sourceMetric: { id: "runs", label: "Leads traités" },
   rateMetric: { id: "success", label: "Taux de réussite" },
   outputMetric: { id: "cards", label: "Cartes créées" },
   graph: {
