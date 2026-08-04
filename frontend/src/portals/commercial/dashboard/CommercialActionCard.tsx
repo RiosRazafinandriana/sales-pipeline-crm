@@ -40,7 +40,7 @@ export function CommercialActionCard({
   onPrimaryAction,
 }: CommercialActionCardProps) {
   // On génère les badges système pour ce lead
-  const badges = buildSystemBadges(lead, action);
+  const badges = buildSystemBadges(lead);
 
   // On ne garde que les badges les plus importants pour l'affichage compact
   const importantBadges = badges.filter(

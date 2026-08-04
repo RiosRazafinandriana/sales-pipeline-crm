@@ -10,14 +10,10 @@ import {
 
 const apiClient = axios.create({
   baseURL: env.apiUrl,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 const refreshClient = axios.create({
   baseURL: env.apiUrl,
-  headers: { "Content-Type": "application/json" },
 });
 
 type RefreshResponse = {

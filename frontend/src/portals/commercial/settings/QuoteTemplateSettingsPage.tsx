@@ -6,11 +6,14 @@ import {
   Plus,
   Save,
   Trash2,
+  ImagePlus,
+  Eye,
+  X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useProject } from "@/app/providers/useProject";
-import { getQuoteApiErrorMessage } from "@/features/quotes/api/quote.api";
+import { getQuoteApiErrorMessage, uploadQuoteTemplateAsset } from "@/features/quotes/api/quote.api";
 import {
   useQuoteTemplate,
   useSaveQuoteTemplate,
@@ -20,6 +23,7 @@ import type {
   SaveQuoteTemplateInput,
 } from "@/features/quotes/model/quote.types";
 import { SettingsTabs } from "./SettingsTabs";
+import { ProjectServicesManager } from "@/features/project-services/ui/ProjectServicesManager";
 import styles from "./QuoteTemplateSettingsPage.module.css";
 
 const EMPTY_LINE: QuoteLineItem = {
@@ -62,6 +66,49 @@ function formatMoney(value: number, currency: string): string {
   }
 }
 
+function useFilePreview(file: File | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!file) {
+      setUrl(null);
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+
+  return url;
+}
+
+async function prepareTemplateImage(file: File): Promise<File> {
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("L’image ne doit pas dépasser 5 Mo.");
+  }
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Le fichier sélectionné n’est pas une image.");
+  }
+  if (["image/png", "image/jpeg"].includes(file.type)) return file;
+
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Cette image ne peut pas être convertie.");
+  context.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/png"),
+  );
+  if (!blob) throw new Error("Cette image ne peut pas être convertie en PNG.");
+  return new File([blob], `${file.name.replace(/\.[^.]+$/, "")}.png`, {
+    type: "image/png",
+  });
+}
+
 export default function QuoteTemplateSettingsPage() {
   const { currentProject } = useProject();
   const projectId = currentProject?.id ?? "";
@@ -72,6 +119,43 @@ export default function QuoteTemplateSettingsPage() {
   );
   const [syncedKey, setSyncedKey] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [logo, setLogo] = useState<File | null>(null);
+  const [cover, setCover] = useState<File | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [assetError, setAssetError] = useState<string | null>(null);
+  const logoPreviewUrl = useFilePreview(logo) ?? templateQuery.data?.logoUrl;
+  const coverPreviewUrl =
+    useFilePreview(cover) ?? templateQuery.data?.coverImageUrl;
+
+  const selectAsset = async (
+    file: File | undefined,
+    setter: (value: File | null) => void,
+  ) => {
+    if (!file) return;
+    try {
+      setAssetError(null);
+      setter(await prepareTemplateImage(file));
+      setSaved(false);
+    } catch (error) {
+      setter(null);
+      setAssetError(
+        error instanceof Error ? error.message : "Image non prise en charge.",
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsPreviewOpen(false);
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleEscape);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, [isPreviewOpen]);
 
   const nextSyncKey = `${projectId}:${templateQuery.data?.updatedAt ?? "new"}:${templateQuery.isFetched}`;
   if (
@@ -145,6 +229,7 @@ export default function QuoteTemplateSettingsPage() {
     if (!projectId || saveTemplate.isPending) return;
 
     try {
+      setAssetError(null);
       await saveTemplate.mutateAsync({
         ...form,
         name: form.name.trim(),
@@ -163,9 +248,20 @@ export default function QuoteTemplateSettingsPage() {
           description: item.description.trim(),
         })),
       });
+      if (logo) await uploadQuoteTemplateAsset(projectId, "logo", logo);
+      if (cover) await uploadQuoteTemplateAsset(projectId, "cover", cover);
+      await templateQuery.refetch();
+      setLogo(null);
+      setCover(null);
       setSaved(true);
-    } catch {
+    } catch (error) {
       setSaved(false);
+      setAssetError(
+        getQuoteApiErrorMessage(
+          error,
+          "Le modèle ou ses images n’ont pas pu être enregistrés.",
+        ),
+      );
     }
   };
 
@@ -188,6 +284,8 @@ export default function QuoteTemplateSettingsPage() {
       </header>
 
       <SettingsTabs />
+
+      {projectId && <ProjectServicesManager projectId={projectId} />}
 
       {templateQuery.isLoading && (
         <div className={styles.loadingState}>
@@ -238,6 +336,23 @@ export default function QuoteTemplateSettingsPage() {
                       setField("issuerName", event.target.value)
                     }
                   />
+                </label>
+              </div>
+
+              <div className={styles.assetGrid}>
+                <label className={styles.assetField}>
+                  <span><ImagePlus size={16} /> Logo</span>
+                  <small>PNG ou JPEG, affiché dans l’en-tête du PDF.</small>
+                  <input type="file" accept="image/*" onChange={(event) => void selectAsset(event.target.files?.[0], setLogo)} />
+                  {logo && <b>{logo.name}</b>}
+                  {!logo && templateQuery.data?.logoUrl && <img src={templateQuery.data.logoUrl} alt="Logo actuel" />}
+                </label>
+                <label className={styles.assetField}>
+                  <span><ImagePlus size={16} /> Image de première page</span>
+                  <small>Visuel horizontal placé avant les informations client.</small>
+                  <input type="file" accept="image/*" onChange={(event) => void selectAsset(event.target.files?.[0], setCover)} />
+                  {cover && <b>{cover.name}</b>}
+                  {!cover && templateQuery.data?.coverImageUrl && <img src={templateQuery.data.coverImageUrl} alt="Image de couverture actuelle" />}
                 </label>
               </div>
 
@@ -520,6 +635,13 @@ export default function QuoteTemplateSettingsPage() {
               </div>
             )}
 
+            {assetError && (
+              <div className={styles.errorBanner} role="alert">
+                <AlertCircle size={18} />
+                {assetError}
+              </div>
+            )}
+
             {saved && (
               <div className={styles.successBanner} role="status">
                 <CheckCircle2 size={18} />
@@ -541,18 +663,59 @@ export default function QuoteTemplateSettingsPage() {
             </footer>
           </main>
 
-          <aside className={styles.preview}>
+          {isPreviewOpen && (
+            <button
+              type="button"
+              className={styles.previewBackdrop}
+              aria-label="Fermer la prévisualisation"
+              onClick={() => setIsPreviewOpen(false)}
+            />
+          )}
+          <aside
+            className={`${styles.preview} ${
+              isPreviewOpen ? styles.previewExpanded : ""
+            } ${coverPreviewUrl ? styles.hasCover : ""}`}
+          >
             <div className={styles.previewHeading}>
-              <span>Aperçu</span>
-              <small>Le PDF final reprendra cette identité.</small>
+              <div>
+                <span>{isPreviewOpen ? "Prévisualisation du modèle" : "Aperçu"}</span>
+                <small>Le PDF final reprendra cette identité.</small>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPreviewOpen((current) => !current)}
+              >
+                {isPreviewOpen ? <X size={15} /> : <Eye size={15} />}
+                {isPreviewOpen ? "Fermer" : "Prévisualiser"}
+              </button>
             </div>
-            <article className={styles.paper}>
+            {coverPreviewUrl && (
+              <article className={`${styles.paper} ${styles.coverPage}`}>
+                  <img
+                    className={styles.paperFirstPage}
+                    src={coverPreviewUrl}
+                    alt="Première page du devis"
+                  />
+                  <span className={styles.pageBadge}>Page 1 · Couverture</span>
+              </article>
+            )}
+            <article className={`${styles.paper} ${styles.documentPage}`}>
+              {coverPreviewUrl && (
+                <span className={styles.pageBadge}>Page 2 · Devis</span>
+              )}
               <span
                 className={styles.paperAccent}
                 style={{ background: form.accentColor }}
               />
               <header>
-                <div>
+                <div className={styles.issuerPreview}>
+                  {logoPreviewUrl && (
+                    <img
+                      className={styles.paperLogo}
+                      src={logoPreviewUrl}
+                      alt="Logo du modèle"
+                    />
+                  )}
                   <strong>{form.issuerName || "Votre entreprise"}</strong>
                   <small>{form.issuerAddress || "Adresse de l’émetteur"}</small>
                   <small>{form.issuerEmail || "contact@entreprise.fr"}</small>

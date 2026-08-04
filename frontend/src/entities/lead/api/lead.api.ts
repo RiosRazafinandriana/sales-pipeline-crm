@@ -6,6 +6,7 @@ import type {
   LeadsFilters,
   RawLeadCv,
 } from "../model/lead.types";
+import { isLeadStatus } from "../model/lead-status";
 
 type ApiLeadListResponse = {
   data: {
@@ -44,7 +45,7 @@ export function mapToLeadData(raw: RawLeadCv): LeadCv {
     fullName: raw.full_name ?? "Sans nom",
     phone: raw.phone,
     email: raw.email ?? "",
-    status: raw.lead_status ?? "created",
+    status: isLeadStatus(raw.lead_status) ? raw.lead_status : "nouveau",
     qualification: normalizeQualification(raw.qualification_lead),
     scoring: raw.scoring ?? 0,
     isQuoteSent: Boolean(raw.Devis_envoyer),

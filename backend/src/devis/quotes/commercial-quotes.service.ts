@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { Column, StatutDevis } from 'src/domain';
 import { ProjectsService } from 'src/projects/projects.service';
@@ -15,6 +16,10 @@ import type { CreateQuoteDto } from './dto/create-quote.dto';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import { QuoteDocumentService } from '../documents/quote-document.service';
 import { QuoteTemplateService } from '../templates/quote-template.service';
+import {
+  decryptPublicQuoteToken,
+  encryptPublicQuoteToken,
+} from './public-quote-token.crypto';
 
 @Injectable()
 export class CommercialQuotesService {
@@ -43,7 +48,7 @@ export class CommercialQuotesService {
     // Le lead doit être dans la colonne devis_a_envoyer pour pouvoir se voir créer un devis
     if (lead.lead_status !== Column.DEVIS_A_ENVOYER) {
       throw new ConflictException(
-        'Le devis ne peut être créé que depuis la colonne « Préparer le devis ».',
+        'Le devis ne peut être créé que depuis la colonne « Devis à envoyer ».',
       );
     }
 
@@ -60,6 +65,7 @@ export class CommercialQuotesService {
       lead.project_id,
       user,
     );
+    const assets = await this.templateService.getDocumentAssets(template);
     
     const lineItems = this.normalizeLineItems(dto.lineItems);
     const subtotalHt = this.money(
@@ -79,6 +85,9 @@ export class CommercialQuotesService {
     validUntil.setUTCDate(validUntil.getUTCDate() + dto.validityDays);
     const documentPath = `${lead.project_id}/${lead.id}/${quoteId}.pdf`;
     const documentUrl = `/api/commercial/quotes/${quoteId}/document`;
+    const publicToken = randomBytes(24).toString('hex');
+    const publicTokenHash = this.hashToken(publicToken);
+    const publicTokenExpiresAt = validUntil.toISOString();
 
     const pdf = await this.documentService.generate({
       quoteNumber,
@@ -98,6 +107,7 @@ export class CommercialQuotesService {
       taxAmount,
       totalTtc,
       template,
+      assets,
     });
 
     await this.repository.uploadDocument(documentPath, pdf);
@@ -122,6 +132,11 @@ export class CommercialQuotesService {
         createdBy: user.id,
         createdAt: createdAt.toISOString(),
       });
+      await this.repository.updatePublicAccess(quote.id, {
+        publicTokenHash,
+        publicTokenEncrypted: encryptPublicQuoteToken(publicToken),
+        publicTokenExpiresAt,
+      });
     } catch (error) {
       await this.repository.cleanupDocument(documentPath);
       throw error;
@@ -129,7 +144,7 @@ export class CommercialQuotesService {
 
     // Le devis est inséré en brouillon et n'a aucun effet sur le statut du lead :
     // seul le module kanban fait évoluer `lead_status`.
-    return this.toView(quote);
+    return this.toView(quote, `/devis/consult/${publicToken}`);
   }
 
   async download(quoteId: string, user: AuthenticatedUser) {
@@ -157,6 +172,93 @@ export class CommercialQuotesService {
     };
   }
 
+  async getPublicLink(quoteId: string, user: AuthenticatedUser) {
+    const quote = await this.repository.findPublicLinkByQuoteId(quoteId);
+    if (!quote) {
+      throw new NotFoundException('Le devis est introuvable.');
+    }
+
+    const relation = Array.isArray(quote.qualified_leads)
+      ? quote.qualified_leads[0]
+      : quote.qualified_leads;
+    if (!relation) {
+      throw new NotFoundException('Le lead associé au devis est introuvable.');
+    }
+
+    await this.projectsService.requireAccessibleProject(
+      user.id,
+      relation.project_id,
+    );
+
+    if (quote.public_token_encrypted) {
+      try {
+        const token = decryptPublicQuoteToken(quote.public_token_encrypted);
+        return { publicUrl: `/devis/consult/${token}` };
+      } catch {
+        // Une ancienne clé de chiffrement ne doit pas rendre le devis inutilisable.
+        // Un nouveau lien sera généré et l'ancien token sera invalidé.
+      }
+    }
+
+    // Les devis créés avant la persistance chiffrée reçoivent un nouveau lien.
+    const token = randomBytes(24).toString('hex');
+    const validUntil = new Date(quote.valid_until);
+    if (Number.isNaN(validUntil.getTime())) {
+      validUntil.setUTCDate(validUntil.getUTCDate() + 30);
+    }
+    await this.repository.updatePublicAccess(quote.id, {
+      publicTokenHash: this.hashToken(token),
+      publicTokenEncrypted: encryptPublicQuoteToken(token),
+      publicTokenExpiresAt: validUntil.toISOString(),
+    });
+
+    return { publicUrl: `/devis/consult/${token}` };
+  }
+
+  async getPreview(quoteId: string, user: AuthenticatedUser) {
+    const quote = await this.repository.findPublicQuoteById(quoteId);
+    if (!quote) {
+      throw new NotFoundException('Le devis est introuvable.');
+    }
+
+    const lead = Array.isArray(quote.qualified_leads)
+      ? quote.qualified_leads[0]
+      : quote.qualified_leads;
+    if (!lead) {
+      throw new NotFoundException('Le lead associé au devis est introuvable.');
+    }
+
+    await this.projectsService.requireAccessibleProject(
+      user.id,
+      lead.project_id,
+    );
+
+    return {
+      id: quote.id,
+      number: quote.devis_number,
+      status: quote.devis_status,
+      amountHt: Number(quote.amount_ht),
+      amountTtc: Number(quote.amount_ttc),
+      taxRate: Number(quote.tax_rate),
+      currency: quote.devise,
+      validUntil: quote.valid_until,
+      createdAt: quote.created_at,
+      documentUrl: `/api/commercial/quotes/${quote.id}/document`,
+      fileName: `devis-${quote.devis_number}.pdf`,
+      lead: {
+        name: lead.full_name ?? 'Client',
+        email: lead.email ?? '',
+        phone: lead.phone ?? '',
+      },
+      consultation: {
+        viewedAt: quote.public_viewed_at,
+        acceptedAt: quote.public_accepted_at,
+        rejectedAt: quote.public_rejected_at,
+        rejectionReason: quote.public_rejection_reason,
+      },
+    };
+  }
+
   private normalizeLineItems(items: QuoteLineItemDto[]): QuoteLineItemDto[] {
     return items.map((item) => ({
       description: item.description.trim(),
@@ -169,7 +271,11 @@ export class CommercialQuotesService {
     return Math.round((value + Number.EPSILON) * 100) / 100;
   }
 
-  private toView(quote: GeneratedQuoteRecord) {
+  private hashToken(token: string): string {
+    return createHash('sha256').update(token).digest('hex');
+  }
+
+  private toView(quote: GeneratedQuoteRecord, publicUrl?: string) {
     return {
       id: quote.id,
       leadId: quote.qualified_lead_id,
@@ -181,6 +287,7 @@ export class CommercialQuotesService {
       currency: quote.devise,
       validUntil: quote.valid_until,
       documentUrl: quote.pdf_url,
+      publicUrl,
       fileName: `devis-${quote.devis_number}.pdf`,
       createdAt: quote.created_at,
     };

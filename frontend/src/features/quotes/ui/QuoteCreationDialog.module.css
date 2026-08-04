@@ -165,6 +165,33 @@
   background: var(--bg-surface);
 }
 
+.servicePicker {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+
+.servicePicker label {
+  color: var(--brand-green-light);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.servicePicker select {
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+}
+
 .sectionHeading {
   display: flex;
   align-items: center;

@@ -1,8 +1,4 @@
-import type {
-  CommercialAction,
-  CommercialLead,
-  LeadBadge,
-} from "./commercialDashboard.types";
+import type { CommercialLead, LeadBadge } from "./commercialDashboard.types";
 
 const COLORS = {
   red: "#f05d68",
@@ -89,7 +85,6 @@ function appointmentBadge(lead: CommercialLead): LeadBadge | null {
 
 export function buildSystemBadges(
   lead: CommercialLead,
-  action: CommercialAction | null,
 ): LeadBadge[] {
   const badges: LeadBadge[] = [];
   const communicationStatus = customString(
@@ -107,16 +102,16 @@ export function buildSystemBadges(
     communicationStatus !== "non_attribue"
   ) {
     const attempts =
-      customNumber(lead, "nrp_attempts", "tentatives_nrp") ??
-      action?.nrpAttempt ??
-      1;
+      customNumber(lead, "nrp_attempts", "tentatives_nrp") ?? null;
 
     badges.push({
       id: "system-nrp",
-      label: `NRP ${attempts}×`,
+      label: attempts ? `NRP ${attempts}×` : "NRP",
       color: COLORS.red,
       source: "system",
-      description: `${attempts} tentative${attempts > 1 ? "s" : ""} sans réponse.`,
+      description: attempts
+        ? `${attempts} tentative${attempts > 1 ? "s" : ""} sans réponse.`
+        : "Tentative sans réponse.",
     });
   }
 

@@ -22,12 +22,14 @@ export type QuoteTemplate = {
   validityDays: number;
   accentColor: string;
   defaultLineItems: QuoteLineItem[];
+  logoUrl: string | null;
+  coverImageUrl: string | null;
   updatedAt: string;
 };
 
 export type SaveQuoteTemplateInput = Omit<
   QuoteTemplate,
-  "id" | "projectId" | "updatedAt"
+  "id" | "projectId" | "updatedAt" | "logoUrl" | "coverImageUrl"
 >;
 
 export type CreateQuoteInput = {
@@ -51,4 +53,30 @@ export type QuoteAttachment = {
   documentUrl: string;
   fileName: string;
   createdAt: string;
+  publicUrl?: string;
+};
+
+export type PublicQuoteConsultation = {
+  id: string;
+  number: string;
+  status: string;
+  amountHt: number;
+  amountTtc: number;
+  taxRate: number;
+  currency: string;
+  validUntil: string;
+  createdAt: string;
+  documentUrl: string;
+  fileName: string;
+  lead: {
+    name: string;
+    email: string;
+    phone: string;
+  };
+  consultation: {
+    viewedAt: string | null;
+    acceptedAt: string | null;
+    rejectedAt: string | null;
+    rejectionReason: string | null;
+  };
 };

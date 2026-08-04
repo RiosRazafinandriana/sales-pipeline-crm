@@ -19,6 +19,7 @@ import {
   StatutDevis,
   StatutMessage,
 } from 'src/domain';
+import { decryptPublicQuoteToken } from 'src/devis/quotes/public-quote-token.crypto';
 
 // La table interactions est polymorphe : le type détermine les colonnes remplies.
 // Les champs optionnels absents ne sont pas sérialisés, la colonne reste NULL.
@@ -166,6 +167,7 @@ export class KanbanRepository {
                   amount_ttc,
                   devise,
                   pdf_url,
+                  public_token_encrypted,
                   created_at
                 )
             `,
@@ -191,6 +193,34 @@ export class KanbanRepository {
       );
     }
 
-    return { leads: data };
+    return {
+      leads: (data ?? []).map((lead) => ({
+        ...lead,
+        devis: Array.isArray(lead.devis)
+          ? lead.devis.map((quote) => this.addPublicUrl(quote))
+          : lead.devis
+            ? this.addPublicUrl(lead.devis)
+            : lead.devis,
+      })),
+    };
+  }
+
+  private addPublicUrl<T extends { public_token_encrypted?: string | null }>(
+    quote: T,
+  ): Omit<T, 'public_token_encrypted'> & { public_url: string | null } {
+    let publicUrl: string | null = null;
+    if (quote.public_token_encrypted) {
+      try {
+        const token = decryptPublicQuoteToken(quote.public_token_encrypted);
+        publicUrl = `/devis/consult/${token}`;
+      } catch (error) {
+        this.logger.warn(
+          `Lien public du devis indisponible: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+
+    const { public_token_encrypted: _, ...safeQuote } = quote;
+    return { ...safeQuote, public_url: publicUrl };
   }
 }

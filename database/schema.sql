@@ -112,13 +112,20 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"stripe_payment_link" TEXT,
 	"pdf_url" TEXT,
 	"document_path" TEXT,
+	"public_token_hash" TEXT,
+	"public_token_encrypted" TEXT,
+	"public_token_expires_at" TIMESTAMPTZ,
+	"public_viewed_at" TIMESTAMPTZ,
+	"public_accepted_at" TIMESTAMPTZ,
+	"public_rejected_at" TIMESTAMPTZ,
+	"public_rejection_reason" TEXT,
 	"line_items" JSONB,
 	"template_snapshot" JSONB,
     "offer_name" TEXT,
     "introduction" TEXT,
     "terms" TEXT,
     "validity_days" INT,
-    "updated_at" TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW() , 
+	"updated_at" TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW() ,
 	"created_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -138,6 +145,20 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"statut_communication" TEXT, -- ex: a_repondu, a_recontacter, envoyé, nrp, non_attribué
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+-- Mise à niveau idempotente pour les bases déjà créées avant les liens publics.
+-- `CREATE TABLE IF NOT EXISTS` ne rajoute pas les colonnes à une table existante.
+ALTER TABLE IF EXISTS "devis"
+	ADD COLUMN IF NOT EXISTS "public_token_hash" TEXT,
+	ADD COLUMN IF NOT EXISTS "public_token_encrypted" TEXT,
+	ADD COLUMN IF NOT EXISTS "public_token_expires_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "public_viewed_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "public_accepted_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "public_rejected_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "public_rejection_reason" TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
+	ON "devis" ("public_token_hash")
+	WHERE "public_token_hash" IS NOT NULL;
 
 -- CREATE TABLE IF NOT EXISTS "reponses" (
 --	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -395,6 +416,15 @@ CREATE TABLE IF NOT EXISTS public.project_services (
 
 CREATE INDEX IF NOT EXISTS idx_project_services_project_active
     ON public.project_services USING BTREE (project_id, is_active);
+
+ALTER TABLE public.quote_templates
+    ADD COLUMN IF NOT EXISTS logo_path TEXT NULL,
+    ADD COLUMN IF NOT EXISTS cover_image_path TEXT NULL;
+
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('quote-template-assets', 'quote-template-assets', false, 5242880,
+        ARRAY['image/png', 'image/jpeg'])
+ON CONFLICT (id) DO NOTHING;
 
 -- ne pas oublier les index pour la performance
 -- v3 : ajout gestion des newsletters

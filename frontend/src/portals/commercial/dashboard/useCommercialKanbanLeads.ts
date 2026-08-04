@@ -3,9 +3,6 @@ import { queryKeys } from "@/shared/api/queryKeys"; // ⚠️ adapte le chemin s
 import { fetchCommercialKanbanLeadsByStatus } from "./commercialDashboard.api";
 import { ALL_PIPELINE_STATUS_KEYS } from "./commercialDashboard.constants";
 import type { CommercialLead } from "./commercialDashboard.types";
-import { getCommercialDashboardMockLeads } from "./commercialDashboard.mock";
-
-const QA_MOCK_LEADS = getCommercialDashboardMockLeads();
 
 export interface UseCommercialKanbanLeadsResult {
   data: CommercialLead[];
@@ -30,9 +27,6 @@ export function useCommercialKanbanLeads(
   projectId: string | undefined,
 ): UseCommercialKanbanLeadsResult {
   const queryClient = useQueryClient();
-  const useMocks =
-    projectId === "qa-project" ||
-    import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
 
   const { data, isLoading, isError } = useQueries({
     queries: ALL_PIPELINE_STATUS_KEYS.map((status) => ({
@@ -49,10 +43,9 @@ export function useCommercialKanbanLeads(
       const apiLeads = results.flatMap((result) => result.data ?? []);
 
       return {
-        data: useMocks && apiLeads.length === 0 ? QA_MOCK_LEADS : apiLeads,
-        isLoading:
-          !useMocks && results.some((result) => result.isLoading),
-        isError: !useMocks && results.some((result) => result.isError),
+        data: apiLeads,
+        isLoading: results.some((result) => result.isLoading),
+        isError: results.some((result) => result.isError),
       };
     },
   });

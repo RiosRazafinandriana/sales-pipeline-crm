@@ -2,10 +2,8 @@ import apiClient from "@/shared/api/apiClient";
 import type {
   CommercialLead,
   LeadPriority,
-  LeadStage,
   LeadStatus,
 } from "./commercialDashboard.types";
-import { resolveStage } from "./commercialDashboard.constants";
 import { commercialApiConfig } from "./commercialApiConfig";
 
 export interface ApiKanbanLead {
@@ -32,6 +30,7 @@ interface ApiKanbanQuote {
   amount_ttc?: number | string | null;
   devise?: string | null;
   pdf_url?: string | null;
+  public_url?: string | null;
   created_at: string;
 }
 
@@ -71,9 +70,7 @@ function buildDescription(raw: ApiKanbanLead): string {
 
 export function mapApiLeadToCommercialLead(
   raw: ApiKanbanLead,
-  forcedStage?: LeadStage,
 ): CommercialLead {
-  const stage = forcedStage ?? resolveStage(raw.lead_status) ?? "to-contact";
   const priority: LeadPriority =
     QUALIFICATION_TO_PRIORITY[raw.qualification_lead ?? ""] ?? "Basse";
   const quoteRows = raw.devis
@@ -102,7 +99,6 @@ export function mapApiLeadToCommercialLead(
     score: raw.scoring ?? 0,
     priority,
     owner: "Non assigné",
-    stage,
     createdAt: raw.created_at ?? new Date().toISOString(),
     description: buildDescription(raw),
     callCount: 0,
@@ -130,6 +126,7 @@ export function mapApiLeadToCommercialLead(
           documentUrl: latestQuote.pdf_url ?? "",
           fileName: `devis-${latestQuote.devis_number}.pdf`,
           createdAt: latestQuote.created_at,
+          publicUrl: latestQuote.public_url ?? undefined,
         }
       : undefined,
     customFields: raw.custom_fields_value ?? {},
@@ -151,8 +148,7 @@ export async function fetchCommercialKanbanLeadsByStatus({
   );
 
   const rawLeads = data?.data?.leads ?? [];
-  const forcedStage = resolveStage(status);
-  return rawLeads.map((raw) => mapApiLeadToCommercialLead(raw, forcedStage));
+  return rawLeads.map((raw) => mapApiLeadToCommercialLead(raw));
 }
 
 export interface UpdateLeadStatusResponse {
@@ -242,14 +238,13 @@ export async function addCommercialCommentaire(
   return response.data;
 }
 
-export type CallOutcome = "a_repondu" | "nrp" | "non_attribué";
+export type CallOutcome = "a_repondu" | "nrp" | "messagerie" | "non_attribué";
 
 export interface RecordCallOutcomeInput {
   leadId: string;
   outcome: CallOutcome;
   content?: string;
   durationSeconds?: number;
-  resultingLeadStatus?: LeadStatus;
   recontactDate?: string;
 }
 
@@ -258,7 +253,6 @@ export async function recordCommercialCallOutcome({
   outcome,
   content,
   durationSeconds = 0,
-  resultingLeadStatus,
   recontactDate,
 }: RecordCallOutcomeInput): Promise<void> {
   await apiClient.post(commercialApiConfig.interactionsPath, {
@@ -267,7 +261,6 @@ export async function recordCommercialCallOutcome({
     dureeAppel: durationSeconds,
     statutCommunication: outcome,
     contenu: content,
-    resultingLeadStatus,
     recontactDate,
   });
 }
