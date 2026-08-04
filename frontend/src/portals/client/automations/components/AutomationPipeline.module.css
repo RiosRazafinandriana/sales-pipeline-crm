@@ -862,6 +862,27 @@
   font-weight: 700;
 }
 
+.dayTooltip em {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-style: normal;
+}
+
+/*
+ * Tranche de rattrapage : les leads sont réels, mais l'heure est celle de leur
+ * traitement après une reprise du scénario, pas celle de leur arrivée. Une
+ * hachure plutôt qu'une couleur d'alerte, ce n'est pas une erreur, seulement
+ * une lecture différente de la barre.
+ */
+.dayItem[data-catchup] .dayBar {
+  background: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--accent-color) 38%, var(--border-strong)) 0 3px,
+    transparent 3px 6px
+  );
+  outline: 1px solid color-mix(in srgb, var(--accent-color) 30%, transparent);
+}
+
 /*
  * Bandeau des trois moments de la journée, calé sur la même grille de douze
  * colonnes que la frise : chaque bandeau couvre le nombre d'heures de sa
@@ -874,6 +895,13 @@
   margin-top: 6px;
   border-top: 1px solid var(--border-subtle);
   padding-top: 6px;
+}
+
+.dayNotice {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .dayWindows span {

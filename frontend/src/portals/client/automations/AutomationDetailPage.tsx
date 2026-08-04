@@ -22,24 +22,6 @@ const STATUS_LABEL = {
 /** Paramètre d'URL portant la journée affichée. */
 const DAY_PARAM = "date";
 
-const RELATIVE_FORMATTER = new Intl.RelativeTimeFormat("fr-FR", {
-  numeric: "auto",
-});
-
-/**
- * Âge de la dernière synchronisation, en minutes ou en heures.
- *
- * Une durée relative plutôt qu'un horodatage : ce qui compte pour le lecteur
- * n'est pas l'heure du relevé mais son ancienneté.
- */
-function formatSyncLabel(syncedAt: string): string {
-  const minutes = Math.round((Date.now() - Date.parse(syncedAt)) / 60_000);
-
-  if (minutes < 1) return "à l'instant";
-  if (minutes < 60) return RELATIVE_FORMATTER.format(-minutes, "minute");
-
-  return RELATIVE_FORMATTER.format(-Math.round(minutes / 60), "hour");
-}
 
 export default function AutomationDetailPage() {
   const { automationId } = useParams<{ automationId: string }>();
@@ -178,13 +160,17 @@ export default function AutomationDetailPage() {
               Les chiffres viennent des logs Make, relevés une fois par heure.
               Le taire laisserait croire à du temps réel et ferait passer pour
               un bug le lead qui vient d'arriver et n'est pas encore compté.
+
+              Énoncé statique et non daté : l'instant de la dernière collecte
+              n'est nulle part en base, un upsert ne modifiant pas le
+              `created_at` des lignes déjà présentes. Afficher un âge calculé
+              sur ce champ donnerait « il y a 105 heures » juste après une
+              synchronisation.
             */}
-            {data.syncedAt && (
-              <p className={styles.syncNotice}>
-                <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
-                Données synchronisées depuis Make {formatSyncLabel(data.syncedAt)}
-              </p>
-            )}
+            <p className={styles.syncNotice}>
+              <RefreshCw size={12} strokeWidth={2} aria-hidden="true" />
+              Chiffres relevés depuis Make, collecte horaire
+            </p>
 
             {/*
               Le défilement horizontal vit désormais dans le composant : la

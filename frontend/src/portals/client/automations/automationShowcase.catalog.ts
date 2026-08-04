@@ -8,12 +8,19 @@
  * produit.
  *
  * La clé de jointure est le NOM du scénario Make, tel qu'il figure dans
- * `make_automations.name`. Le conserver exact est ce qui rattache la
- * présentation aux chiffres.
+ * `make_automations.name`, à la faute d'orthographe près : c'est le nom écrit
+ * par Make qui fait foi, jamais sa version corrigée.
  *
- * Un scénario absent du catalogue reste affichable : il retombe sur
- * `DEFAULT_PRESENTATION`, avec la description saisie côté Make. Sans ce repli,
+ * Sont catalogués les scénarios MÉTIER, ceux dont le client reconnaît l'effet :
+ * qualification des leads, envoi de brochure, création de la carte de suivi.
+ * Les scénarios d'infrastructure restent non catalogués et retombent sur
+ * `DEFAULT_PRESENTATION`, qui compte sobrement des exécutions. Sans ce repli,
  * mettre un nouveau scénario en service casserait la page.
+ *
+ * Compter en « leads » suppose qu'une exécution vaut un lead. C'est le cas de
+ * ces scénarios, dont le déclencheur traite un bundle par personne, et cela a
+ * été vérifié à la milliseconde sur le scénario d'entrée du CRM. Tout scénario
+ * dont ce n'est pas établi doit compter en « exécutions ».
  */
 
 import type {
@@ -39,14 +46,7 @@ export type AutomationPresentation = {
   trigger: string;
   accent: AutomationAccent;
   outputKind: AutomationOutputKind;
-  /**
-   * Nom de ce que compte l'automatisation, au pluriel : « leads », « envois ».
-   *
-   * Une exécution Make du scénario de qualification correspond à un lead entrant,
-   * ce qui autorise à compter en leads. Un scénario qui traiterait des lots
-   * doit déclarer « exécutions » ici, sinon la page annoncerait des volumes
-   * métier que les logs ne contiennent pas.
-   */
+  /** Nom de ce que compte l'automatisation, au pluriel : « leads », « envois ». */
   unit: string;
   /** Libellé du volume entrant. La journée lui est accolée à l'affichage. */
   sourceMetric: { id: string; label: string };
@@ -57,10 +57,15 @@ export type AutomationPresentation = {
   graph: AutomationGraph;
 };
 
+/**
+ * Qualification des leads. Décrite d'après le scénario Make : déclencheur
+ * Supabase, extraction des champs du formulaire, calcul d'un score, contrôle de
+ * doublon, puis écriture de la fiche scorée.
+ */
 const qualificationLeads: AutomationPresentation = {
   summary: "Score chaque lead entrant et le range en chaud, tiède ou froid.",
   description:
-    "À chaque nouveau lead, l'automatisation croise les informations du formulaire, l'historique de l'entreprise et les signaux d'engagement pour produire un score, puis achemine le lead vers le circuit de traitement adapté.",
+    "À chaque nouveau lead, l'automatisation croise les informations du formulaire, l'historique de l'entreprise et les signaux d'engagement pour produire un score, vérifie qu'il ne s'agit pas d'un doublon, puis achemine le lead vers le circuit de traitement adapté.",
   trigger: "Nouveau lead entrant",
   accent: "green",
   outputKind: "database",
@@ -105,12 +110,13 @@ const qualificationLeads: AutomationPresentation = {
   },
 };
 
-const brochureMail: AutomationPresentation = {
+/** Envoi automatique du premier document au nouveau lead. */
+const envoiBrochure: AutomationPresentation = {
   summary:
     "Compose et envoie la brochure d'accueil personnalisée au nouveau lead.",
   description:
-    "Dès la création du lead, l'automatisation sélectionne le modèle de mail, personnalise le contenu à partir des données du prospect, vérifie la délivrabilité et la conformité, puis envoie la brochure avec suivi d'ouverture.",
-  trigger: "Nouveau lead créé dans le CRM",
+    "Dès la création du lead, l'automatisation sélectionne le modèle de message, personnalise le contenu à partir des données du prospect, vérifie la délivrabilité, puis envoie la brochure avec suivi d'ouverture.",
+  trigger: "Nouveau lead créé",
   accent: "gold",
   outputKind: "recipients",
   unit: "envois",
@@ -143,7 +149,52 @@ const brochureMail: AutomationPresentation = {
           {
             id: "sent",
             label: "Brochure envoyée",
-            caption: "Mail et PDF tracké",
+            caption: "Message et pièce jointe suivis",
+            tone: "success",
+          },
+        ],
+      },
+    ],
+  },
+};
+
+/**
+ * Création de la carte de suivi. Décrite d'après le scénario Make : déclencheur
+ * Supabase, temporisation le temps que la fiche soit complète, création de la
+ * carte Trello, puis écriture de retour en base.
+ */
+const suiviTrello: AutomationPresentation = {
+  summary: "Crée la carte de suivi commercial pour chaque nouveau lead.",
+  description:
+    "À chaque nouveau lead enregistré, l'automatisation attend que la fiche soit complète, crée la carte de suivi correspondante dans le tableau commercial avec son étiquette de température, puis réinscrit la référence de la carte en base pour lier les deux.",
+  trigger: "Nouveau lead enregistré",
+  accent: "blue",
+  outputKind: "database",
+  unit: "leads",
+  sourceMetric: { id: "runs", label: "Leads reçus" },
+  rateMetric: { id: "success", label: "Taux de réussite" },
+  outputMetric: { id: "cards", label: "Cartes créées" },
+  graph: {
+    layers: [
+      {
+        id: "in",
+        role: "input",
+        title: "Entrée",
+        nodes: [
+          { id: "lead", label: "Nouveau lead", caption: "Fiche enregistrée" },
+        ],
+      },
+      { id: "h1", role: "hidden", title: "Attente", nodes: hiddenNodes("h1", 2) },
+      { id: "h2", role: "hidden", title: "Composition", nodes: hiddenNodes("h2", 4) },
+      {
+        id: "out",
+        role: "output",
+        title: "Suivi",
+        nodes: [
+          {
+            id: "card",
+            label: "Carte de suivi",
+            caption: "Référence réinscrite en base",
             tone: "success",
           },
         ],
@@ -175,7 +226,11 @@ const DEFAULT_PRESENTATION: AutomationPresentation = {
         role: "input",
         title: "Entrée",
         nodes: [
-          { id: "source", label: "Donnée entrante", caption: "Exécution déclenchée" },
+          {
+            id: "source",
+            label: "Donnée entrante",
+            caption: "Exécution déclenchée",
+          },
         ],
       },
       { id: "h1", role: "hidden", title: "Traitement", nodes: hiddenNodes("h1", 4) },
@@ -197,9 +252,29 @@ const DEFAULT_PRESENTATION: AutomationPresentation = {
   },
 };
 
+/*
+ * Plusieurs noms Make partagent une présentation quand le traitement est le
+ * même à la clientèle près : inventer une différence rédactionnelle là où le
+ * scénario est identique tromperait le lecteur.
+ */
 const CATALOG: Record<string, AutomationPresentation> = {
-  "Qualification Leads": qualificationLeads,
-  "Envoi mail de première brochure": brochureMail,
+  // Qualification
+  "Qualificationd des leads": qualificationLeads,
+  "Qualificationd des leads CVM et MLR": qualificationLeads,
+  "Mini Qualification CVM & MLR": qualificationLeads,
+  "Mini qualification elegances": qualificationLeads,
+  "Qualification des leads elegances et alimentation vers Trello":
+    qualificationLeads,
+
+  // Envoi du premier document
+  "Envoie mail de premier brochure": envoiBrochure,
+  "Envoie mail de premier brochure D.D.E": envoiBrochure,
+  Email_Bienvenue_leads: envoiBrochure,
+
+  // Suivi commercial
+  "Alimentation trello new leads": suiviTrello,
+  "Alimentation trello via google sheet": suiviTrello,
+  "Alimentation trello depuis leads qualifié funnel cvm mlr": suiviTrello,
 };
 
 /**

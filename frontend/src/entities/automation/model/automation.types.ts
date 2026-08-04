@@ -55,6 +55,13 @@ export type AutomationSlot = {
   startHour: number;
   executions: number;
   succeeded: number;
+  /**
+   * Exécutions issues d'un rattrapage : une file vidée d'un coup après une
+   * reprise du scénario. Elles comptent dans `executions`, mais n'ont pas eu
+   * lieu à l'heure où elles apparaissent, le log portant l'instant du
+   * traitement et non celui de l'arrivée du lead.
+   */
+  catchUp: number;
 };
 
 /** Des nombres, jamais des chaînes : le formatage français relève de l'affichage. */
@@ -66,6 +73,8 @@ export type AutomationDayTotals = {
   successRate: number;
   averageDurationMs: number;
   averageOperations: number;
+  /** Non nul, la répartition horaire reflète une reprise et non l'activité réelle. */
+  catchUpExecutions: number;
 };
 
 export type AutomationDayResponse = AutomationIdentity & {
@@ -74,9 +83,4 @@ export type AutomationDayResponse = AutomationIdentity & {
   /** Douze tranches ordonnées de 00h à 22h, tranches vides comprises. */
   slots: AutomationSlot[];
   lastEntryAt: string | null;
-  /**
-   * Dernière synchronisation depuis Make. La collecte étant horaire, les
-   * chiffres peuvent avoir jusqu'à une heure de retard.
-   */
-  syncedAt: string | null;
 };

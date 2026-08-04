@@ -51,6 +51,13 @@ export type AutomationSlotDto = {
   startHour: number;
   executions: number;
   succeeded: number;
+  /**
+   * Exécutions de cette tranche issues d'un rattrapage, c'est-à-dire d'une file
+   * vidée d'un coup après une reprise du scénario. Elles comptent dans
+   * `executions` mais n'ont PAS eu lieu à l'heure où elles apparaissent : le
+   * log porte l'instant du traitement, pas celui de l'arrivée du lead.
+   */
+  catchUp: number;
 };
 
 /**
@@ -67,6 +74,11 @@ export type AutomationDayTotalsDto = {
   successRate: number;
   averageDurationMs: number;
   averageOperations: number;
+  /**
+   * Total des exécutions de rattrapage de la journée. Non nul, il signale que
+   * la répartition horaire reflète une reprise et non l'activité réelle.
+   */
+  catchUpExecutions: number;
 };
 
 export type AutomationDayDto = {
@@ -84,9 +96,4 @@ export type AutomationDayDto = {
   slots: AutomationSlotDto[];
   /** Dernière exécution de la journée, ou `null` si aucune. */
   lastEntryAt: string | null;
-  /**
-   * Dernière synchronisation depuis Make, tous jours confondus. La collecte
-   * étant horaire, les chiffres peuvent avoir jusqu'à une heure de retard.
-   */
-  syncedAt: string | null;
 };

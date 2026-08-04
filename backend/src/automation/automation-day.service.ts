@@ -41,6 +41,46 @@ const FAILED_STATUS_CODE = 3;
 /** Profondeur d'historique consultable, en journées. */
 const HISTORY_DAYS = 30;
 
+/**
+ * Écart en deçà duquel deux exécutions consécutives sont tenues pour un
+ * rattrapage, et non pour deux arrivées distinctes.
+ *
+ * Les scénarios traitent un bundle par exécution et comportent une temporisation
+ * de cinq secondes : deux leads réellement entrés à la suite ne peuvent donc pas
+ * produire deux exécutions séparées par moins d'une seconde. Un tel
+ * enchaînement est le signe d'une file vidée d'un coup après une reprise du
+ * scénario, observé le 1er juillet 2026 avec douze exécutions en 1,5 seconde.
+ *
+ * Ces exécutions sont comptées, jamais écartées : le lead existe. Mais elles
+ * sont signalées, faute de quoi la tranche horaire dans laquelle elles tombent
+ * se lirait comme un pic d'activité qui n'a pas eu lieu.
+ */
+const CATCH_UP_MAX_GAP_MS = 1_000;
+
+/**
+ * Marque chaque exécution appartenant à une rafale de rattrapage.
+ *
+ * Une rafale, c'est au moins deux exécutions enchaînées sous le seuil : la
+ * PREMIÈRE en fait partie aussi, elle ouvre le vidage de file. Pure et exportée
+ * pour être testée directement.
+ */
+export function flagCatchUpExecutions(logs: AutomationLogRow[]): boolean[] {
+  const flags = logs.map(() => false);
+
+  for (let index = 1; index < logs.length; index += 1) {
+    const gap =
+      Date.parse(logs[index].timestamp_utc) -
+      Date.parse(logs[index - 1].timestamp_utc);
+
+    if (gap < CATCH_UP_MAX_GAP_MS) {
+      flags[index] = true;
+      flags[index - 1] = true;
+    }
+  }
+
+  return flags;
+}
+
 @Injectable()
 export class AutomationDayService {
   constructor(
@@ -92,19 +132,24 @@ export class AutomationDayService {
     const day = date ?? todayIn(PROJECT_TIME_ZONE);
     const { startUtc, endUtc } = projectDayBounds(day, PROJECT_TIME_ZONE);
 
-    const [logs, syncedAt] = await Promise.all([
-      this.repository.getLogsForScenarioBetween(scenarioId, startUtc, endUtc),
-      this.repository.getLastSyncedAtForScenario(scenarioId),
-    ]);
+    const logs = await this.repository.getLogsForScenarioBetween(
+      scenarioId,
+      startUtc,
+      endUtc,
+    );
+
+    // Le marquage se fait sur la journée entière et non tranche par tranche :
+    // une rafale qui chevauche minuit ou une frontière de tranche reste une
+    // seule rafale.
+    const catchUp = flagCatchUpExecutions(logs);
 
     return {
       ...this.toIdentity(automation),
       day: { date: day, timeZone: PROJECT_TIME_ZONE },
-      totals: this.computeTotals(logs),
-      slots: this.computeSlots(logs),
+      totals: this.computeTotals(logs, catchUp),
+      slots: this.computeSlots(logs, catchUp),
       // Les logs sont triés par date croissante par le repository.
       lastEntryAt: logs.at(-1)?.timestamp_utc ?? null,
-      syncedAt,
     };
   }
 
@@ -117,7 +162,10 @@ export class AutomationDayService {
     };
   }
 
-  private computeTotals(logs: AutomationLogRow[]): AutomationDayTotalsDto {
+  private computeTotals(
+    logs: AutomationLogRow[],
+    catchUp: boolean[],
+  ): AutomationDayTotalsDto {
     const executions = logs.length;
 
     if (executions === 0) {
@@ -128,6 +176,7 @@ export class AutomationDayService {
         successRate: 0,
         averageDurationMs: 0,
         averageOperations: 0,
+        catchUpExecutions: 0,
       };
     }
 
@@ -150,6 +199,7 @@ export class AutomationDayService {
       successRate: Number(((succeeded / executions) * 100).toFixed(1)),
       averageDurationMs: Math.round(totalDuration / executions),
       averageOperations: Math.round(totalOperations / executions),
+      catchUpExecutions: catchUp.filter(Boolean).length,
     };
   }
 
@@ -158,17 +208,21 @@ export class AutomationDayService {
    * renvoyées à zéro : l'axe doit exister en entier dès le début de la journée,
    * sinon la frise se redessinerait à chaque heure qui passe.
    */
-  private computeSlots(logs: AutomationLogRow[]): AutomationSlotDto[] {
+  private computeSlots(
+    logs: AutomationLogRow[],
+    catchUp: boolean[],
+  ): AutomationSlotDto[] {
     const slots: AutomationSlotDto[] = Array.from(
       { length: SLOT_COUNT },
       (_, index) => ({
         startHour: index * SLOT_HOURS,
         executions: 0,
         succeeded: 0,
+        catchUp: 0,
       }),
     );
 
-    for (const log of logs) {
+    logs.forEach((log, index) => {
       // L'heure est lue dans le fuseau du projet, pas en UTC : une exécution de
       // 23h30 à Paris appartient à la tranche 22h-00h de la journée en cours,
       // alors qu'elle est déjà le lendemain en UTC.
@@ -177,7 +231,8 @@ export class AutomationDayService {
 
       slot.executions += 1;
       if (log.status_code !== FAILED_STATUS_CODE) slot.succeeded += 1;
-    }
+      if (catchUp[index]) slot.catchUp += 1;
+    });
 
     return slots;
   }

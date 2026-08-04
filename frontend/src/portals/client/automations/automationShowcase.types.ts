@@ -73,6 +73,13 @@ export type AutomationDaySlot = {
   /** Heure de début, de 0 à 22, dans le fuseau du projet. */
   startHour: number;
   count: number;
+  /**
+   * Part de `count` issue d'un rattrapage : une file vidée d'un coup après une
+   * reprise du scénario. Ces leads existent, mais ne sont pas arrivés à cette
+   * heure-là. Signalé plutôt que masqué, sinon la tranche se lirait comme un
+   * pic d'activité qui n'a pas eu lieu.
+   */
+  catchUp: number;
 };
 
 /**
@@ -111,6 +118,8 @@ export type AutomationPipelineInsights = {
   outputTotal: number;
   outputRate: string;
   lastOutputAt: string;
+  /** Total des exécutions de rattrapage de la journée. Zéro le reste du temps. */
+  catchUpTotal: number;
 };
 
 export type AutomationMetric = {
@@ -140,10 +149,4 @@ export type AutomationShowcase = {
   metrics: AutomationMetric[];
   pipelineInsights: AutomationPipelineInsights;
   graph: AutomationGraph;
-  /**
-   * Dernière synchronisation depuis Make. La collecte étant horaire, les
-   * chiffres peuvent avoir jusqu'à une heure de retard, ce que la page doit
-   * pouvoir dire plutôt que de laisser croire à du temps réel.
-   */
-  syncedAt: string | null;
 };

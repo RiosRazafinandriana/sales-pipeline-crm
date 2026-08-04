@@ -110,6 +110,8 @@ type DaySlot = {
   /** Libellé de plage, « 08-10 ». */
   label: string;
   count: number;
+  /** Part de `count` traitée en rattrapage après une reprise du scénario. */
+  catchUp: number;
   windowIndex: number;
 };
 
@@ -182,16 +184,18 @@ function windowIndexOf(hour: number): number {
  * la frise se redessinerait au fil de la journée.
  */
 function hydrateSlots(slots: AutomationDaySlot[]): DaySlot[] {
-  const totals = new Map(slots.map((slot) => [slot.startHour, slot.count]));
+  const received = new Map(slots.map((slot) => [slot.startHour, slot]));
 
   return Array.from({ length: SLOT_COUNT }, (_, index) => {
     const startHour = index * SLOT_HOURS;
+    const slot = received.get(startHour);
 
     return {
       key: `slot-${pad(startHour)}`,
       startHour,
       label: `${pad(startHour)}-${pad(startHour + SLOT_HOURS)}`,
-      count: totals.get(startHour) ?? 0,
+      count: slot?.count ?? 0,
+      catchUp: slot?.catchUp ?? 0,
       windowIndex: windowIndexOf(startHour),
     };
   });
@@ -875,6 +879,7 @@ export function AutomationPipeline({
                     undefined
                   }
                   data-flowing={label ? "" : undefined}
+                  data-catchup={slot.catchUp > 0 ? "" : undefined}
                   style={
                     {
                       "--mark-weight": slot.count / peak,
@@ -895,6 +900,9 @@ export function AutomationPipeline({
                     <span className={styles.dayTooltip} aria-hidden="true">
                       <time>{slot.label}</time>
                       <strong>{formatCount(slot.count)} leads</strong>
+                      {slot.catchUp > 0 && (
+                        <em>dont {formatCount(slot.catchUp)} en rattrapage</em>
+                      )}
                     </span>
                   )}
                 </li>
@@ -907,6 +915,23 @@ export function AutomationPipeline({
               <span key={window.id}>{window.label}</span>
             ))}
           </div>
+
+          {/*
+            Sans cette mention, une file vidée d'un coup se lirait comme un pic
+            d'activité. On énonce le FAIT observé, des traitements enchaînés en
+            moins d'une seconde, sans en affirmer la cause : reprise du
+            scénario, arrivée groupée depuis la source, les logs ne permettent
+            pas de trancher.
+          */}
+          {insights.catchUpTotal > 0 && (
+            <p className={styles.dayNotice}>
+              {formatCount(insights.catchUpTotal)} traitement
+              {insights.catchUpTotal > 1 ? "s" : ""} enchaîné
+              {insights.catchUpTotal > 1 ? "s" : ""} en moins d'une seconde :
+              leur tranche est celle du traitement, pas nécessairement celle de
+              l'arrivée.
+            </p>
+          )}
         </div>
       )}
     </div>

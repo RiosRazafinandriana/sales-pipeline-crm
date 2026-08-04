@@ -93,7 +93,6 @@ export function assembleShowcase(day: AutomationDayResponse): AutomationShowcase
     accent: presentation.accent,
     outputKind: presentation.outputKind,
     graph: presentation.graph,
-    syncedAt: day.syncedAt,
     metrics: [
       {
         id: presentation.sourceMetric.id,
@@ -124,7 +123,9 @@ export function assembleShowcase(day: AutomationDayResponse): AutomationShowcase
       slots: slots.map((slot) => ({
         startHour: slot.startHour,
         count: slot.executions,
+        catchUp: slot.catchUp,
       })),
+      catchUpTotal: totals.catchUpExecutions,
       processingBatchLabel: lastFilled
         ? `Tranche ${pad(lastFilled.startHour)}-${pad(lastFilled.startHour + 2)}`
         : "Aucune exécution",
