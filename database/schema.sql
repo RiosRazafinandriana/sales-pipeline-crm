@@ -308,6 +308,10 @@ BEGIN
            SET devis_status = p_quote_status
          WHERE id = p_quote_id 
            AND qualified_lead_id = p_lead_id;
+		
+		IF NOT FOUND THEN
+			RAISE EXCEPTION 'Devis introuvable pour ce lead' USING ERRCODE = 'P0002';
+		END IF;
     END IF;
 END;
 $$;

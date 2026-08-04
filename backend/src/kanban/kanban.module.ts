@@ -8,6 +8,7 @@ import { EnQualificationColumnService } from './columns/en-qualification/en-qual
 import { DevisAEnvoyerColumnService } from './columns/devis-a-envoyer/devis-a-envoyer.service';
 import { ARecontacterColumnService } from './columns/a_recontacter/a-recontacter.service';
 import { DevisEnvoyeColumnService } from './columns/devis-envoye/devis-envoye.service';
+import { AReponduColumnService } from './columns/a-repondu/a-repondu.service';
 
 @Module({
   controllers: [KanbanController],
@@ -20,6 +21,7 @@ import { DevisEnvoyeColumnService } from './columns/devis-envoye/devis-envoye.se
     DevisAEnvoyerColumnService,
     ARecontacterColumnService,
     DevisEnvoyeColumnService,
+    AReponduColumnService
   ],
   exports: [KanbanService],
 })

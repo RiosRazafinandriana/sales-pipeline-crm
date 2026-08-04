@@ -132,6 +132,7 @@ export class KanbanRepository {
           "Un conflit est survenu lors de l'opération.",
         );
       case '23503':
+      case 'P0002':
         // Violation de FK sur interactions : qualified_lead_id, commercial_id
         // ou devis_id pointe vers une ligne absente.
         throw new NotFoundException(
