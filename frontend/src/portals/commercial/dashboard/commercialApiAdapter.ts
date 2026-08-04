@@ -21,6 +21,18 @@ export interface ApiKanbanLead {
   is_email_bienvenue_sent?: boolean;
   custom_fields_value?: Record<string, string | number | boolean | null>;
   devis?: ApiKanbanQuote[] | ApiKanbanQuote | null;
+  interactions?: ApiLeadInteraction[] | null;
+}
+
+interface ApiLeadInteraction {
+  id: string;
+  type: string;
+  auteur_type: string;
+  contenu?: string | null;
+  date_planifiee?: string | null;
+  duree_appel?: number | null;
+  statut_communication?: string | null;
+  created_at: string;
 }
 
 interface ApiKanbanQuote {
@@ -85,6 +97,26 @@ export function mapApiLeadToCommercialLead(
         new Date(left.created_at).getTime(),
     )[0];
   const leadStatus = raw.lead_status as LeadStatus;
+  const interactions = (raw.interactions ?? []).map((interaction) => ({
+    id: interaction.id,
+    type: interaction.type,
+    authorType: interaction.auteur_type,
+    content: interaction.contenu ?? undefined,
+    plannedAt: interaction.date_planifiee ?? undefined,
+    durationSeconds: interaction.duree_appel ?? undefined,
+    communicationStatus: interaction.statut_communication ?? undefined,
+    createdAt: interaction.created_at,
+  }));
+  const latestReminder = interactions.find(
+    (interaction) => interaction.type === "rappel" && interaction.plannedAt,
+  );
+  const latestAppointment = interactions.find(
+    (interaction) =>
+      interaction.plannedAt &&
+      ["rdv", "rdv_closing", "rdv_découverte", "rdv_decouverte"].includes(
+        interaction.type,
+      ),
+  );
 
   return {
     id: raw.id,
@@ -101,13 +133,17 @@ export function mapApiLeadToCommercialLead(
     owner: "Non assigné",
     createdAt: raw.created_at ?? new Date().toISOString(),
     description: buildDescription(raw),
-    callCount: 0,
-    messageCount: 0,
-    appointmentAt: undefined,
-    hasCallSummary: false,
+    callCount: interactions.filter((interaction) => interaction.type === "appel").length,
+    messageCount: interactions.filter((interaction) => interaction.type === "message").length,
+    appointmentAt: latestAppointment?.plannedAt,
+    reminderAt: latestReminder?.plannedAt,
+    hasCallSummary: interactions.some(
+      (interaction) => interaction.type === "appel" && Boolean(interaction.content),
+    ),
     hasCallRecording: false,
     isPriority: raw.est_priorite ?? false,
     comments: [],
+    interactions,
     treatment: undefined,
     responseLabel: undefined,
     overdue: undefined,
@@ -161,10 +197,29 @@ export async function applyCommercialKanbanTransition(input: {
   transition: string;
   leadId: string;
   commercialId: string;
+  noteAppel?: string;
+  noteRappel?: string;
+  dureeAppel?: number;
+  recontactDate?: string;
+  statutCommunication?: "nrp" | "messagerie" | "a_repondu";
 }): Promise<UpdateLeadStatusResponse> {
   const response = await apiClient.patch<UpdateLeadStatusResponse>(
     commercialApiConfig.kanbanTransitionPath(input.column, input.transition),
-    { idLead: input.leadId, idCommercial: input.commercialId },
+    {
+      idLead: input.leadId,
+      idCommercial: input.commercialId,
+      ...(input.noteAppel ? { noteAppel: input.noteAppel } : {}),
+      ...(input.noteRappel ? { noteRappel: input.noteRappel } : {}),
+      ...(input.dureeAppel !== undefined
+        ? { duree_appel: input.dureeAppel }
+        : {}),
+      ...(input.recontactDate
+        ? { recontactDate: input.recontactDate }
+        : {}),
+      ...(input.statutCommunication
+        ? { statut_communication: input.statutCommunication }
+        : {}),
+    },
   );
   return response.data;
 }

@@ -104,6 +104,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["planifier un rappel", "programmer une relance", "reporter"],
     surfaces: ["details", "menu"],
     backendKey: "lead.reminder.plan",
+    primaryKind: "prepare-reminder",
     requiresLock: true,
   },
   [CommercialLeadAction.RescheduleReminder]: {
@@ -112,6 +113,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["reporter le rappel", "reporter"],
     surfaces: ["details", "menu"],
     backendKey: "lead.reminder.reschedule",
+    primaryKind: "prepare-reminder",
     requiresLock: true,
   },
   [CommercialLeadAction.PlanAppointment]: {
@@ -459,6 +461,8 @@ export function resolveCommercialLeadActionByPrimaryKind(
       return CommercialLeadAction.ProcessResponse;
     case "validate-follow-up":
       return CommercialLeadAction.ValidateFollowUp;
+    case "prepare-reminder":
+      return CommercialLeadAction.PlanReminder;
     case "prepare-appointment":
       return CommercialLeadAction.PlanAppointment;
     case "take-lead":
@@ -499,6 +503,15 @@ export async function executeCommercialLeadAction(
       );
       return;
     case CommercialLeadAction.PlanReminder:
+      context.openDialog(
+        lead,
+        cloneCommercialActionWithKind(
+          action,
+          "prepare-reminder",
+          "Planifier",
+        ),
+      );
+      return;
     case CommercialLeadAction.PlanAppointment:
       context.openDialog(
         lead,
@@ -514,7 +527,7 @@ export async function executeCommercialLeadAction(
         lead,
         cloneCommercialActionWithKind(
           action,
-          "prepare-appointment",
+          "prepare-reminder",
           "Reporter",
         ),
       );

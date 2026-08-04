@@ -7,6 +7,10 @@ import {
   CommercialLeadAction,
   getCommercialLeadActionLabel,
 } from "./commercialActionRegistry";
+import {
+  getLeadCallOutcome,
+  getReminderContext,
+} from "./commercialInteractionModel";
 
 function stableNumber(value: string): number {
   return [...value].reduce(
@@ -74,11 +78,16 @@ function projectedSchedule(
   lead: CommercialLead,
   preferredBucket: ActionBucket,
 ): Pick<CommercialAction, "bucket" | "deadlineLabel"> {
-  if (lead.appointmentAt) {
+  const scheduledAt = lead.reminderAt ?? lead.appointmentAt;
+  if (scheduledAt) {
     return {
-      bucket: getBucketFromDate(lead.appointmentAt),
-      deadlineLabel: formatDeadline(lead.appointmentAt),
+      bucket: getBucketFromDate(scheduledAt),
+      deadlineLabel: formatDeadline(scheduledAt),
     };
+  }
+
+  if (lead.leadStatus === "a_recontacter") {
+    return { bucket: "upcoming", deadlineLabel: "Rappel à planifier" };
   }
 
   const hash = stableNumber(lead.id);
@@ -110,7 +119,8 @@ function projectedBucket(
   lead: CommercialLead,
   fallback: ActionBucket,
 ): ActionBucket {
-  if (lead.appointmentAt) return getBucketFromDate(lead.appointmentAt);
+  const scheduledAt = lead.reminderAt ?? lead.appointmentAt;
+  if (scheduledAt) return getBucketFromDate(scheduledAt);
   if (lead.isPriority && fallback === "today") return "now";
   return fallback;
 }
@@ -147,12 +157,7 @@ export function buildCommercialAction(
   lead: CommercialLead,
 ): CommercialAction | null {
   const project = getProjectContext(lead);
-  const communicationStatus = getCustomString(
-    lead,
-    "statut_communication",
-    "communication_status",
-    "dernier_statut_appel",
-  );
+  const communicationStatus = getLeadCallOutcome(lead);
   const plannedType = getCustomString(
     lead,
     "next_action",
@@ -250,25 +255,41 @@ export function buildCommercialAction(
       });
 
     case "a_recontacter": {
-      const attemptValue = Number(
-        lead.customFields.nrp_attempts ??
-          lead.customFields.tentatives_nrp ??
-          (stableNumber(lead.id) % 4) + 1,
-      );
+      const rawAttemptValue =
+        lead.customFields.nrp_attempts ?? lead.customFields.tentatives_nrp;
+      const attemptValue =
+        rawAttemptValue === undefined ? undefined : Number(rawAttemptValue);
       const limitValue = Number(
         lead.customFields.nrp_max_attempts ?? lead.customFields.nrp_limit ?? 5,
       );
       const isVoicemail = communicationStatus === "messagerie";
+      const isNrp = communicationStatus === "nrp";
+      const isAnswered = communicationStatus === "a_repondu";
 
       return createAction(lead, {
         category: "call",
         tone: "warning",
-        statusLabel: isVoicemail ? "MESSAGERIE" : "RAPPEL",
-        label: isVoicemail ? "RAPPEL APRÈS MESSAGERIE" : "RAPPEL NRP",
+        statusLabel: isVoicemail ? "MESSAGERIE" : isNrp ? "NRP" : "RAPPEL",
+        label: isVoicemail
+          ? "RAPPEL APRÈS MESSAGERIE"
+          : isNrp
+            ? "RAPPEL APRÈS NRP"
+            : isAnswered
+              ? "RAPPEL DEMANDÉ"
+              : "RAPPEL PLANIFIÉ",
         reason: isVoicemail
           ? "Un message vocal a été laissé lors du dernier appel"
-          : "Le prospect n’a pas répondu à la dernière tentative",
-        context: [project, `Tentative NRP : ${attemptValue}/${limitValue}`],
+          : isNrp
+            ? "Le prospect n’a pas répondu à la dernière tentative"
+            : isAnswered
+              ? "Le prospect a répondu et souhaite être rappelé"
+              : "Une reprise de contact est planifiée",
+        context: [
+          project,
+          isNrp && Number.isFinite(attemptValue)
+            ? `Tentative NRP : ${attemptValue}/${limitValue}`
+            : getReminderContext(lead),
+        ],
         primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.Call),
         primaryKind: "call",
         secondaryActions: [
@@ -276,13 +297,13 @@ export function buildCommercialAction(
             CommercialLeadAction.RescheduleReminder,
           ),
           getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
-          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
           getCommercialLeadActionLabel(CommercialLeadAction.ViewHistory),
         ],
         priorityRank: 80,
-        preferredBucket: stableNumber(lead.id) % 3 === 0 ? "overdue" : "today",
-        nrpAttempt: attemptValue,
-        nrpLimit: limitValue,
+        preferredBucket: "today",
+        nrpAttempt:
+          isNrp && Number.isFinite(attemptValue) ? attemptValue : undefined,
+        nrpLimit: isNrp ? limitValue : undefined,
       });
     }
 

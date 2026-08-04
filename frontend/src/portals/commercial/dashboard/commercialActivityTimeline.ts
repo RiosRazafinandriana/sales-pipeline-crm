@@ -3,18 +3,96 @@ import type {
   LeadActivity,
   LeadComment,
 } from "./commercialDashboard.types";
+import {
+  getCallOutcomeLabel,
+  normalizeCallOutcome,
+} from "./commercialInteractionModel";
 
-function shiftedDate(base: string, hours: number): string {
-  const value = new Date(base);
-  if (Number.isNaN(value.getTime())) return new Date().toISOString();
-  value.setHours(value.getHours() + hours);
-  return value.toISOString();
+function formatPlannedDate(value?: string): string | undefined {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return new Intl.DateTimeFormat("fr-FR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
 }
 
-function recentDate(hoursAgo: number): string {
-  const value = new Date();
-  value.setHours(value.getHours() - hoursAgo);
-  return value.toISOString();
+function interactionToActivity(
+  interaction: CommercialLead["interactions"][number],
+): LeadActivity | null {
+  const plannedDate = formatPlannedDate(interaction.plannedAt);
+
+  switch (interaction.type) {
+    case "appel": {
+      const outcome = normalizeCallOutcome(interaction.communicationStatus);
+      const outcomeLabel = getCallOutcomeLabel(outcome);
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "call",
+        title: `Appel effectué · ${outcomeLabel}`,
+        description:
+          interaction.content?.trim() || "Résultat d’appel enregistré.",
+        createdAt: interaction.createdAt,
+        metadata: [
+          `Résultat : ${outcomeLabel}`,
+          ...(typeof interaction.durationSeconds === "number"
+            ? [`Durée : ${interaction.durationSeconds} s`]
+            : []),
+        ],
+      };
+    }
+    case "rappel":
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "reminder",
+        title: "Rappel planifié",
+        description:
+          interaction.content?.trim() ||
+          "Une nouvelle prise de contact a été programmée.",
+        createdAt: interaction.createdAt,
+        metadata: plannedDate ? [`Prévu le ${plannedDate}`] : undefined,
+      };
+    case "message":
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "message",
+        title: "Message envoyé",
+        description: interaction.content?.trim() || "Message enregistré.",
+        createdAt: interaction.createdAt,
+      };
+    case "changement_statut":
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "status",
+        title: "Statut commercial modifié",
+        description:
+          interaction.content?.trim().replaceAll("_", " ") ||
+          "Transition Kanban enregistrée.",
+        createdAt: interaction.createdAt,
+      };
+    case "rdv":
+    case "rdv_closing":
+    case "rdv_découverte":
+    case "rdv_decouverte":
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "appointment",
+        title:
+          interaction.type === "rdv_closing"
+            ? "RDV closing planifié"
+            : interaction.type === "rdv_découverte" ||
+                interaction.type === "rdv_decouverte"
+              ? "RDV découverte planifié"
+              : "Rendez-vous planifié",
+        description:
+          interaction.content?.trim() || "Rendez-vous commercial enregistré.",
+        createdAt: interaction.createdAt,
+        metadata: plannedDate ? [`Prévu le ${plannedDate}`] : undefined,
+      };
+    default:
+      return null;
+  }
 }
 
 export function buildLeadActivityTimeline(
@@ -32,39 +110,10 @@ export function buildLeadActivityTimeline(
     },
   ];
 
-  if (
-    lead.callCount > 0 ||
-    lead.leadStatus === "en_qualification" ||
-    lead.leadStatus === "a_recontacter"
-  ) {
-    const isNrp = lead.leadStatus === "a_recontacter";
-    const communicationStatus = String(
-      lead.customFields.statut_communication ??
-        lead.customFields.communication_status ??
-        "",
-    ).toLowerCase();
-    const isVoicemail = communicationStatus === "messagerie";
-    activities.push({
-      id: `${lead.id}-call`,
-      type: isVoicemail ? "message" : "call",
-      title: isVoicemail
-        ? "Messagerie vocale"
-        : isNrp
-          ? "Appel effectué · NRP"
-          : "Appel effectué · A répondu",
-      description: isVoicemail
-        ? "Le dernier appel a abouti sur la messagerie du prospect."
-        : isNrp
-          ? "Le prospect n’a pas répondu. Une nouvelle tentative a été programmée."
-          : "Le besoin a été qualifié avec le prospect.",
-      createdAt: recentDate(28),
-      metadata: isVoicemail
-        ? ["Rappel recommandé"]
-        : isNrp
-          ? ["Résultat : NRP"]
-          : ["Résultat : a répondu", "Durée : 8 min"],
-    });
-  }
+  lead.interactions.forEach((interaction) => {
+    const activity = interactionToActivity(interaction);
+    if (activity) activities.push(activity);
+  });
 
   if (lead.quote) {
     activities.push({
@@ -86,73 +135,6 @@ export function buildLeadActivityTimeline(
       ],
     });
 
-    if (
-      lead.leadStatus === "devis_envoyé" ||
-      lead.leadStatus === "a_relancer" ||
-      lead.leadStatus === "a_repondu" ||
-      lead.leadStatus === "acquis"
-    ) {
-      activities.push({
-        id: `${lead.id}-quote-sent`,
-        type: "message",
-        title: "Devis envoyé",
-        description: `${lead.quote.number} a été envoyé par e-mail au prospect.`,
-        createdAt: shiftedDate(lead.quote.createdAt, 3),
-        metadata: ["Canal : Gmail", "Statut : envoyé"],
-      });
-    }
-  }
-
-  if (lead.appointmentAt) {
-    const appointmentType = String(
-      lead.customFields.appointment_type ??
-        lead.customFields.type_rdv ??
-        "rdv",
-    );
-    activities.push({
-      id: `${lead.id}-appointment`,
-      type: "appointment",
-      title:
-        appointmentType === "rdv_closing"
-          ? "RDV closing planifié"
-          : appointmentType === "rdv_decouverte"
-            ? "RDV découverte planifié"
-            : "Rendez-vous planifié",
-      description: "Une échéance a été ajoutée dans Mes actions.",
-      createdAt: recentDate(4),
-      metadata: [
-        new Intl.DateTimeFormat("fr-FR", {
-          dateStyle: "medium",
-          timeStyle: "short",
-        }).format(new Date(lead.appointmentAt)),
-      ],
-    });
-  }
-
-  if (lead.leadStatus === "a_relancer") {
-    activities.push({
-      id: `${lead.id}-follow-up`,
-      type: "reminder",
-      title: "Relance préparée automatiquement",
-      description: "La relance attend la validation d’un commercial.",
-      createdAt: recentDate(2),
-      metadata: [
-        String(lead.customFields.type_relance ?? "J+3"),
-        "Validation humaine requise",
-      ],
-    });
-  }
-
-  if (lead.leadStatus === "a_repondu") {
-    activities.push({
-      id: `${lead.id}-response`,
-      type: "message",
-      title: "Réponse client reçue",
-      description:
-        "Le prospect souhaite avancer et échanger sur les dernières modalités.",
-      createdAt: recentDate(1),
-      metadata: ["À traiter"],
-    });
   }
 
   comments.forEach((comment) => {

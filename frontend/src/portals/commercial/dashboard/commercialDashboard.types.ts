@@ -19,6 +19,23 @@ export interface LeadTreatment {
   startedAt: string;
 }
 
+export type CallCommunicationStatus =
+  | "a_repondu"
+  | "nrp"
+  | "messagerie"
+  | "non_attribué";
+
+export interface LeadInteraction {
+  id: string;
+  type: string;
+  authorType: string;
+  content?: string;
+  plannedAt?: string;
+  durationSeconds?: number;
+  communicationStatus?: string;
+  createdAt: string;
+}
+
 export interface CommercialLead {
   id: string;
   leadStatus: LeadStatus;
@@ -35,12 +52,14 @@ export interface CommercialLead {
   callCount: number;
   messageCount: number;
   appointmentAt?: string;
+  reminderAt?: string;
   hasCallSummary: boolean;
   hasCallRecording: boolean;
   isPriority: boolean;
   priority: LeadPriority;
   owner: string;
   comments: LeadComment[];
+  interactions: LeadInteraction[];
   treatment?: LeadTreatment;
   responseLabel?: string;
   overdue?: boolean;
@@ -108,6 +127,7 @@ export type QuickActionKind =
   | "validate-follow-up"
   | "process-response"
   | "fix-phone"
+  | "prepare-reminder"
   | "prepare-appointment"
   | "view-history";
 

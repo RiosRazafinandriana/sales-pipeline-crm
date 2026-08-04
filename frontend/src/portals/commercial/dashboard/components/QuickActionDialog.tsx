@@ -32,10 +32,23 @@ import styles from "../CommercialActionsPage.module.css";
 export interface QuickActionResult {
   status?: LeadStatus;
   appointmentAt?: string;
+  reminderAt?: string;
   appointmentType?: AppointmentType;
   phone?: string;
   toast: string;
   mockOnly?: boolean;
+  kanbanTransition?: {
+    column: "en_qualification";
+    transition:
+      | "en_qualification - devis_a_envoyer"
+      | "en_qualification - a_recontacter";
+    noteAppel?: string;
+    noteRappel?: string;
+    dureeAppel?: number;
+    recontactDate?: string;
+    statutCommunication?: "nrp" | "messagerie" | "a_repondu";
+  };
+  openQuoteAfter?: boolean;
   call?: {
     outcome: CallOutcome;
     content: string;
@@ -59,7 +72,7 @@ type QuickActionDialogProps = {
 
 const NEXT_STEPS: Array<{ value: LeadStatus; label: string }> = [
   { value: "en_qualification", label: "Continuer la qualification" },
-  { value: "devis_a_envoyer", label: "Créer ou ajuster un devis" },
+  { value: "devis_a_envoyer", label: "Créer un devis" },
   { value: "a_recontacter", label: "Planifier un rappel" },
   { value: "acquis", label: "Le client accepte" },
   { value: "perdu", label: "Classer comme perdu" },
@@ -158,6 +171,8 @@ export function QuickActionDialog({
       case "call": {
         const needsReminder =
           callOutcome === "nrp" || callOutcome === "messagerie";
+        const asksReminderAfterReply =
+          callOutcome === "a_repondu" && nextStatus === "a_recontacter";
         const content =
           notes.trim() ||
           (callOutcome === "nrp"
@@ -168,22 +183,65 @@ export function QuickActionDialog({
                 ? "Numéro non attribué"
                 : "Compte rendu d’appel");
 
+        const createsQuote =
+          callOutcome === "a_repondu" &&
+          nextStatus === "devis_a_envoyer";
+        const schedulesRecontact =
+          (needsReminder || asksReminderAfterReply) &&
+          lead.leadStatus === "en_qualification";
+        const schedulesReminder = needsReminder || asksReminderAfterReply;
+
         await onComplete({
-          appointmentAt: needsReminder ? reminderIso : undefined,
+          ...(createsQuote
+            ? {
+                status: "devis_a_envoyer" as const,
+                kanbanTransition: {
+                  column: "en_qualification" as const,
+                  transition:
+                    "en_qualification - devis_a_envoyer" as const,
+                  noteAppel: content,
+                  dureeAppel: 0,
+                },
+                openQuoteAfter: true,
+              }
+            : {}),
+          ...(schedulesRecontact
+            ? {
+                status: "a_recontacter" as const,
+                kanbanTransition: {
+                  column: "en_qualification" as const,
+                  transition:
+                    "en_qualification - a_recontacter" as const,
+                  noteAppel: content,
+                  noteRappel: content,
+                  dureeAppel: 0,
+                  recontactDate: reminderIso,
+                  statutCommunication:
+                    callOutcome === "a_repondu"
+                      ? "a_repondu"
+                      : (callOutcome as "nrp" | "messagerie"),
+                },
+              }
+            : {}),
+          reminderAt: schedulesReminder ? reminderIso : undefined,
           toast:
-            callOutcome === "a_repondu"
-              ? "Appel enregistré et prochaine étape appliquée."
-              : callOutcome === "messagerie"
-                ? "Messagerie enregistrée et rappel programmé."
-                : callOutcome === "nrp"
-                  ? "NRP enregistré et rappel programmé."
-              : callOutcome === "non_attribué"
-                ? "Le numéro est signalé comme non attribué."
-                : "Appel enregistré.",
+            createsQuote
+              ? "Appel enregistré. Vous pouvez maintenant créer le devis."
+              : asksReminderAfterReply
+                ? "Rappel planifié après réponse client."
+                : callOutcome === "a_repondu"
+                  ? "Appel enregistré et prochaine étape appliquée."
+                  : callOutcome === "messagerie"
+                    ? "Messagerie enregistrée et rappel programmé."
+                    : callOutcome === "nrp"
+                      ? "NRP enregistré et rappel programmé."
+                      : callOutcome === "non_attribué"
+                        ? "Le numéro est signalé comme non attribué."
+                        : "Appel enregistré.",
           call: {
             outcome: callOutcome,
             content,
-            recontactDate: needsReminder ? reminderIso : undefined,
+            recontactDate: schedulesReminder ? reminderIso : undefined,
           },
         });
         return;
@@ -217,7 +275,7 @@ export function QuickActionDialog({
       case "process-response":
         await onComplete({
           status: nextStatus,
-          appointmentAt:
+          reminderAt:
             nextStatus === "a_recontacter" ? reminderIso : undefined,
           toast: "La réponse client a été traitée.",
           mockOnly: true,
@@ -239,6 +297,33 @@ export function QuickActionDialog({
           appointmentType,
           toast: "Le rendez-vous a été ajouté à Mes actions.",
           mockOnly: true,
+        });
+        return;
+
+      case "prepare-reminder":
+        await onComplete({
+          status:
+            lead.leadStatus === "en_qualification"
+              ? "a_recontacter"
+              : lead.leadStatus,
+          reminderAt: reminderIso,
+          toast:
+            lead.leadStatus === "en_qualification"
+              ? "Le rappel a été planifié et le lead a été déplacé."
+              : "Le rappel a été programmé.",
+          mockOnly: lead.leadStatus !== "en_qualification",
+          kanbanTransition:
+            lead.leadStatus === "en_qualification"
+              ? {
+                  column: "en_qualification",
+                  transition: "en_qualification - a_recontacter",
+                  noteAppel: notes.trim() || "Rappel planifié",
+                  noteRappel: notes.trim() || "Rappel planifié",
+                  dureeAppel: 0,
+                  recontactDate: reminderIso,
+                  statutCommunication: "a_repondu",
+                }
+              : undefined,
         });
         return;
 
@@ -353,8 +438,10 @@ export function QuickActionDialog({
                   <div className={styles.nextStepGrid}>
                     {NEXT_STEPS.filter(
                       (step) =>
-                        step.value !== "acquis" ||
-                        lead.leadStatus === "a_repondu",
+                        (step.value !== "acquis" ||
+                          lead.leadStatus === "a_repondu") &&
+                        (step.value !== "devis_a_envoyer" ||
+                          lead.leadStatus === "en_qualification"),
                     ).map((step) => (
                       <label
                         key={step.value}
@@ -409,6 +496,48 @@ export function QuickActionDialog({
                   </label>
                 </div>
               )}
+
+              {callOutcome === "a_repondu" &&
+                nextStatus === "a_recontacter" && (
+                  <div className={styles.reminderPanel}>
+                    <label>Quand souhaitez-vous rappeler ?</label>
+                    <div className={styles.presetRow}>
+                      <button
+                        type="button"
+                        onClick={() => applyReminderPreset(2)}
+                      >
+                        Dans 2 h
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyReminderPreset(4)}
+                      >
+                        Dans 4 h
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyReminderPreset(24)}
+                      >
+                        Demain
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyReminderPreset(48)}
+                      >
+                        Après-demain
+                      </button>
+                    </div>
+                    <label className={styles.inputLabel}>
+                      Date et heure personnalisées
+                      <input
+                        type="datetime-local"
+                        value={reminderAt}
+                        onChange={(event) => setReminderAt(event.target.value)}
+                        required
+                      />
+                    </label>
+                  </div>
+                )}
 
               <label className={styles.inputLabel}>
                 Note d’appel
@@ -600,6 +729,46 @@ export function QuickActionDialog({
                   onChange={(event) => setNotes(event.target.value)}
                   rows={4}
                   placeholder="Décideurs présents, objections à lever, proposition à présenter…"
+                />
+              </label>
+            </>
+          )}
+
+          {action.primaryKind === "prepare-reminder" && (
+            <>
+              <div className={styles.reminderPanel}>
+                <label>Quand souhaitez-vous rappeler ?</label>
+                <div className={styles.presetRow}>
+                  <button type="button" onClick={() => applyReminderPreset(2)}>
+                    Dans 2 h
+                  </button>
+                  <button type="button" onClick={() => applyReminderPreset(4)}>
+                    Dans 4 h
+                  </button>
+                  <button type="button" onClick={() => applyReminderPreset(24)}>
+                    Demain
+                  </button>
+                  <button type="button" onClick={() => applyReminderPreset(48)}>
+                    Après-demain
+                  </button>
+                </div>
+                <label className={styles.inputLabel}>
+                  Date et heure du rappel
+                  <input
+                    type="datetime-local"
+                    value={reminderAt}
+                    onChange={(event) => setReminderAt(event.target.value)}
+                    required
+                  />
+                </label>
+              </div>
+              <label className={styles.inputLabel}>
+                Note de rappel
+                <textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Motif du rappel, contexte, prochaine action…"
+                  rows={3}
                 />
               </label>
             </>

@@ -58,6 +58,7 @@ import {
 import { executeCommercialLeadAction } from "./commercialActionExecutor";
 import { buildSystemBadges } from "./commercialBadgeEngine";
 import {
+  applyCommercialKanbanTransition,
   recordCallOutcome,
   setLeadPriority,
   type Commentaire,
@@ -69,6 +70,7 @@ import type {
   CommercialLead,
   LeadBadge,
   LeadComment,
+  LeadInteraction,
   LeadStatus,
   LeadTreatment,
 } from "./commercialDashboard.types";
@@ -344,6 +346,16 @@ export default function CommercialDashboardPage() {
     );
   }, [apiComments, detailsLead?.comments, detailsLeadId, localComments]);
 
+  const updateLocalLead = (
+    leadId: string,
+    updates: Partial<CommercialLead>,
+  ) => {
+    setOverrides((current) => ({
+      ...current,
+      [leadId]: { ...current[leadId], ...updates },
+    }));
+  };
+
   useEffect(() => {
     const quote = detailsLead?.quote;
     if (
@@ -479,16 +491,6 @@ export default function CommercialDashboardPage() {
     const timer = window.setTimeout(() => setArrivalLeadId(null), 1500);
     return () => window.clearTimeout(timer);
   }, [arrivalLeadId]);
-
-  const updateLocalLead = (
-    leadId: string,
-    updates: Partial<CommercialLead>,
-  ) => {
-    setOverrides((current) => ({
-      ...current,
-      [leadId]: { ...current[leadId], ...updates },
-    }));
-  };
 
   const changeView = (nextView: DashboardView) => {
     const next = new URLSearchParams(searchParams);
@@ -702,7 +704,20 @@ export default function CommercialDashboardPage() {
         });
       }
 
-      if (
+      if (result.kanbanTransition && !qaSimulation && !result.mockOnly) {
+        await applyCommercialKanbanTransition({
+          column: result.kanbanTransition.column,
+          transition: result.kanbanTransition.transition,
+          leadId: lead.id,
+          commercialId: currentUserId,
+          noteAppel: result.kanbanTransition.noteAppel,
+          noteRappel: result.kanbanTransition.noteRappel,
+          dureeAppel: result.kanbanTransition.dureeAppel,
+          recontactDate: result.kanbanTransition.recontactDate,
+          statutCommunication:
+            result.kanbanTransition.statutCommunication,
+        });
+      } else if (
         result.call &&
         !qaSimulation &&
         !result.mockOnly
@@ -717,6 +732,37 @@ export default function CommercialDashboardPage() {
         await updateStatus(lead, result.status, simulateState);
       }
 
+      const optimisticInteractions: LeadInteraction[] = [];
+      const interactionCreatedAt = new Date().toISOString();
+      const persistedCallOutcome =
+        result.call?.outcome ??
+        result.kanbanTransition?.statutCommunication;
+      const persistedCallContent =
+        result.call?.content ?? result.kanbanTransition?.noteAppel;
+
+      if (persistedCallOutcome) {
+        optimisticInteractions.push({
+          id: `optimistic-call-${interactionCreatedAt}`,
+          type: "appel",
+          authorType: "commercial",
+          content: persistedCallContent,
+          durationSeconds: result.kanbanTransition?.dureeAppel ?? 0,
+          communicationStatus: persistedCallOutcome,
+          createdAt: interactionCreatedAt,
+        });
+      }
+
+      if (result.reminderAt) {
+        optimisticInteractions.push({
+          id: `optimistic-reminder-${interactionCreatedAt}`,
+          type: "rappel",
+          authorType: "commercial",
+          content: result.kanbanTransition?.noteRappel,
+          plannedAt: result.reminderAt,
+          createdAt: interactionCreatedAt,
+        });
+      }
+
       updateLocalLead(lead.id, {
         ...(result.status ? { leadStatus: result.status } : {}),
         ...(result.call &&
@@ -726,6 +772,15 @@ export default function CommercialDashboardPage() {
           : {}),
         ...(result.appointmentAt
           ? { appointmentAt: result.appointmentAt }
+          : {}),
+        ...(result.reminderAt ? { reminderAt: result.reminderAt } : {}),
+        ...(optimisticInteractions.length > 0
+          ? {
+              interactions: [
+                ...optimisticInteractions,
+                ...lead.interactions,
+              ],
+            }
           : {}),
         ...(result.phone ? { phone: result.phone } : {}),
         ...(result.appointmentType
@@ -738,7 +793,7 @@ export default function CommercialDashboardPage() {
               },
             }
           : {}),
-                ...(result.call
+        ...(result.call
           ? {
               customFields: {
                 ...lead.customFields,
@@ -755,7 +810,28 @@ export default function CommercialDashboardPage() {
       });
       setDialog(null);
       setToast(result.toast);
-      if (!qaSimulation) refetch();
+      if (result.openQuoteAfter) {
+        setPromotedLeadIds((current) => [
+          lead.id,
+          ...current.filter((leadId) => leadId !== lead.id),
+        ]);
+        changeView("pipeline");
+        setQuoteLead({ ...lead, leadStatus: "devis_a_envoyer" });
+      } else if (result.kanbanTransition && result.status) {
+        setPromotedLeadIds((current) => [
+          lead.id,
+          ...current.filter((leadId) => leadId !== lead.id),
+        ]);
+        changeView("pipeline");
+      }
+      if (!qaSimulation) {
+        await refetch();
+        setOverrides((current) => {
+          const next = { ...current };
+          delete next[lead.id];
+          return next;
+        });
+      }
     } catch (error) {
       setActionError(
         error instanceof Error

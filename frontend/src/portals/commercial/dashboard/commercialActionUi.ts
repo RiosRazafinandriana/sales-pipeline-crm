@@ -14,6 +14,7 @@ type DialogKind =
   | "validate-follow-up"
   | "process-response"
   | "fix-phone"
+  | "prepare-reminder"
   | "prepare-appointment"
   | "quote-tracking"
   | "history";
@@ -61,6 +62,13 @@ const DIALOG_COPY: Record<DialogKind, CommercialDialogCopy> = {
       "La modification est simulée côté frontend tant qu’aucun endpoint dédié n’est disponible.",
     submitLabel: "Enregistrer le numéro",
   },
+  "prepare-reminder": {
+    eyebrow: "Rappel",
+    title: "Planifier un rappel",
+    description:
+      "Choisissez une date précise pour recontacter le prospect sans confondre avec un rendez-vous.",
+    submitLabel: "Enregistrer le rappel",
+  },
   "prepare-appointment": {
     eyebrow: "Rendez-vous",
     title: "Préparer le prochain rendez-vous",
@@ -98,6 +106,7 @@ export function getCommercialDialogBehavior(action: CommercialAction) {
     isCallDialog: kind === "call",
     isProcessResponseDialog: kind === "process-response",
     isFixPhoneDialog: kind === "fix-phone",
+    isReminderDialog: kind === "prepare-reminder",
     isAppointmentDialog: kind === "prepare-appointment",
   };
 }

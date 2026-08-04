@@ -3173,6 +3173,98 @@ button.leadBadge:hover {
   margin: 0;
 }
 
+.reminderSummary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 13px 14px;
+  border: 1px solid color-mix(in srgb, var(--status-warning) 42%, var(--border-subtle));
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--status-warning) 14%, transparent), transparent 52%),
+    var(--bg-surface);
+}
+
+.reminderSummary[data-outcome="a_repondu"] {
+  border-color: color-mix(in srgb, var(--status-success) 45%, var(--border-subtle));
+  background:
+    linear-gradient(110deg, color-mix(in srgb, var(--status-success) 14%, transparent), transparent 52%),
+    var(--bg-surface);
+}
+
+.reminderSummaryIcon {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  color: var(--status-warning);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--status-warning) 15%, var(--bg-muted));
+}
+
+.reminderSummary[data-outcome="a_repondu"] .reminderSummaryIcon {
+  color: var(--brand-green-light);
+  background: color-mix(in srgb, var(--status-success) 16%, var(--bg-muted));
+}
+
+.reminderSummaryMain {
+  min-width: 0;
+}
+
+.reminderSummaryMain > span,
+.reminderSummaryMain > strong,
+.reminderSummaryMain > p {
+  display: block;
+}
+
+.reminderSummaryMain > span {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.reminderSummaryMain > strong {
+  margin-top: 3px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+
+.reminderSummaryMain > p {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 1.45;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reminderSummaryOrigin {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+.reminderSummaryOrigin > span {
+  padding: 4px 7px;
+  color: var(--brand-green-light);
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 9px;
+  font-weight: 750;
+}
+
+.reminderSummaryOrigin > small {
+  color: var(--text-muted);
+  font-size: 9px;
+  text-align: right;
+}
+
 .contactGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3658,6 +3750,21 @@ button.leadBadge:hover {
     height: 100dvh;
     border: 0;
     border-radius: 0;
+  }
+
+  .reminderSummary {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .reminderSummaryOrigin {
+    grid-column: 1 / -1;
+    justify-items: start;
+    padding-top: 8px;
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .reminderSummaryOrigin > small {
+    text-align: left;
   }
 
   .trelloHeader {

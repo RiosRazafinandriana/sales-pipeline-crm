@@ -8,7 +8,7 @@ export interface UseCommercialKanbanLeadsResult {
   data: CommercialLead[];
   isLoading: boolean;
   isError: boolean;
-  refetch: () => void;
+  refetch: () => Promise<void>;
 }
 
 /**
@@ -50,12 +50,14 @@ export function useCommercialKanbanLeads(
     },
   });
 
-  const refetch = () => {
-    ALL_PIPELINE_STATUS_KEYS.forEach((status) => {
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.leads.dashboard(projectId ?? "", { status }),
-      });
-    });
+  const refetch = async () => {
+    await Promise.all(
+      ALL_PIPELINE_STATUS_KEYS.map((status) =>
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.leads.dashboard(projectId ?? "", { status }),
+        }),
+      ),
+    );
   };
   return { data, isLoading, isError, refetch };
 }
