@@ -3,6 +3,7 @@ import { Column } from "src/domain";
 import { IColumnService } from "./column-service.interface";
 import { NouveauColumnService } from "./nouveau/nouveau.service";
 import { EnQualificationColumnService } from "./en-qualification/en-qualification.service";
+import { DevisAEnvoyerColumnService } from "./devis-a-envoyer/devis-a-envoyer.service";
 
 @Injectable()
 export class ColumnResolver {
@@ -10,10 +11,12 @@ export class ColumnResolver {
 
     constructor(
         private readonly nouveauService: NouveauColumnService,
-        private readonly enqualificationService: EnQualificationColumnService
+        private readonly enqualificationService: EnQualificationColumnService,
+        private readonly devisaenvoyerService: DevisAEnvoyerColumnService
     ){
         this.servicesMap.set(Column.NOUVEAU, nouveauService)
         this.servicesMap.set(Column.EN_QUALIFICATION, enqualificationService)
+        this.servicesMap.set(Column.DEVIS_A_ENVOYER, devisaenvoyerService)
     }
 
     getService(column: Column): IColumnService {
