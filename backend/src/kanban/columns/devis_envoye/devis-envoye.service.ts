@@ -1,0 +1,64 @@
+import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  Column,
+  InteractionActorType,
+  InteractionsType,
+  Transition,
+} from 'src/domain';
+import { KanbanRepository } from 'src/kanban/kanban.repository';
+import { IColumnService } from '../column-service.interface';
+import { validateAs } from '../payload.validator';
+import { devis_envoye_to_a_reponduDto } from './dto/devis-envoye.dto';
+
+@Injectable()
+export class DevisEnvoyeColumnService implements IColumnService {
+  constructor(private readonly kanbanRepository: KanbanRepository) {}
+
+  async process(
+    tag_transition: Transition,
+    payload: any,
+  ): Promise<{ success: boolean }> {
+    switch (tag_transition) {
+      case Transition.DEVIS_ENVOYE_VERS_A_REPONDU:
+        return this.changeStatusToARepondu(
+          await validateAs(devis_envoye_to_a_reponduDto, payload),
+          tag_transition,
+        );
+    }
+
+    throw new UnprocessableEntityException(
+      `La transition "${tag_transition}" n'est pas autorisée depuis la colonne "${Column.DEVIS_ENVOYE}".`,
+    );
+  }
+
+  private async changeStatusToARepondu(
+    dto: devis_envoye_to_a_reponduDto,
+    tag_transition: string,
+  ) {
+    const auteur = dto.idCommercial
+      ? InteractionActorType.COMMERCIAL
+      : InteractionActorType.SYSTEME;
+
+    await this.kanbanRepository.applyTransition({
+      idLead: dto.idLead,
+      leadStatus: Column.A_REPONDU,
+      interactions: [
+        {
+          idCommercial: dto.idCommercial,
+          idQuote: dto.idQuote,
+          type: InteractionsType.REPONSE_DEVIS,
+          auteur,
+          contenu: dto.contenu,
+        },
+        {
+          idCommercial: dto.idCommercial,
+          type: InteractionsType.CHANGEMENT_STATUT,
+          auteur,
+          contenu: tag_transition,
+        },
+      ],
+    });
+
+    return { success: true };
+  }
+}

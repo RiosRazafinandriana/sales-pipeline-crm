@@ -1,36 +1,41 @@
-import { Injectable, NotImplementedException } from "@nestjs/common";
-import { Column } from "src/domain";
-import { IColumnService } from "./column-service.interface";
-import { NouveauColumnService } from "./nouveau/nouveau.service";
-import { EnQualificationColumnService } from "./en-qualification/en-qualification.service";
-import { DevisAEnvoyerColumnService } from "./devis-a-envoyer/devis-a-envoyer.service";
-import { ARecontacterColumnService } from "./a_recontacter/a-recontacter.service";
+import { Injectable, NotImplementedException } from '@nestjs/common';
+import { Column } from 'src/domain';
+import { IColumnService } from './column-service.interface';
+import { NouveauColumnService } from './nouveau/nouveau.service';
+import { EnQualificationColumnService } from './en-qualification/en-qualification.service';
+import { DevisAEnvoyerColumnService } from './devis-a-envoyer/devis-a-envoyer.service';
+import { ARecontacterColumnService } from './a_recontacter/a-recontacter.service';
+import { DevisEnvoyeColumnService } from './devis_envoye/devis-envoye.service';
 
 @Injectable()
 export class ColumnResolver {
-    private readonly servicesMap = new Map<Column, IColumnService>()
+  private readonly servicesMap = new Map<Column, IColumnService>();
 
-    constructor(
-        private readonly nouveauService: NouveauColumnService,
-        private readonly enqualificationService: EnQualificationColumnService,
-        private readonly devisaenvoyerService: DevisAEnvoyerColumnService,
-        private readonly arecontacterService: ARecontacterColumnService
-    ){
-        this.servicesMap.set(Column.NOUVEAU, nouveauService)
-        this.servicesMap.set(Column.EN_QUALIFICATION, enqualificationService)
-        this.servicesMap.set(Column.DEVIS_A_ENVOYER, devisaenvoyerService)
-        this.servicesMap.set(Column.A_RECONTACTER, arecontacterService)
+  constructor(
+    private readonly nouveauService: NouveauColumnService,
+    private readonly enqualificationService: EnQualificationColumnService,
+    private readonly devisaenvoyerService: DevisAEnvoyerColumnService,
+    private readonly arecontacterService: ARecontacterColumnService,
+    private readonly devisenvoyeService: DevisEnvoyeColumnService,
+  ) {
+    this.servicesMap.set(Column.NOUVEAU, nouveauService);
+    this.servicesMap.set(Column.EN_QUALIFICATION, enqualificationService);
+    this.servicesMap.set(Column.DEVIS_A_ENVOYER, devisaenvoyerService);
+    this.servicesMap.set(Column.A_RECONTACTER, arecontacterService);
+    this.servicesMap.set(Column.DEVIS_ENVOYE, devisenvoyeService);
+  }
+
+  getService(column: Column): IColumnService {
+    const service = this.servicesMap.get(column);
+
+    // La colonne est déjà garantie valide par ParseEnumPipe : une absence ici
+    // ne peut signifier que « colonne légitime, pas encore implémentée ».
+    if (!service) {
+      throw new NotImplementedException(
+        `La colonne "${column}" n'est pas encore prise en charge.`,
+      );
     }
 
-    getService(column: Column): IColumnService {
-        const service = this.servicesMap.get(column)
-
-        // La colonne est déjà garantie valide par ParseEnumPipe : une absence ici
-        // ne peut signifier que « colonne légitime, pas encore implémentée ».
-        if (!service) {
-            throw new NotImplementedException(`La colonne "${column}" n'est pas encore prise en charge.`);
-        }
-
-        return service
-    }
+    return service;
+  }
 }

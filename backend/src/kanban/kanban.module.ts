@@ -7,18 +7,20 @@ import { NouveauColumnService } from './columns/nouveau/nouveau.service';
 import { EnQualificationColumnService } from './columns/en-qualification/en-qualification.service';
 import { DevisAEnvoyerColumnService } from './columns/devis-a-envoyer/devis-a-envoyer.service';
 import { ARecontacterColumnService } from './columns/a_recontacter/a-recontacter.service';
+import { DevisEnvoyeColumnService } from './columns/devis_envoye/devis-envoye.service';
 
 @Module({
   controllers: [KanbanController],
   providers: [
-    KanbanService, 
-    KanbanRepository, 
-    ColumnResolver, 
-    NouveauColumnService, 
+    KanbanService,
+    KanbanRepository,
+    ColumnResolver,
+    NouveauColumnService,
     EnQualificationColumnService,
     DevisAEnvoyerColumnService,
-    ARecontacterColumnService
+    ARecontacterColumnService,
+    DevisEnvoyeColumnService,
   ],
-  exports: [KanbanService]
+  exports: [KanbanService],
 })
 export class KanbanModule {}

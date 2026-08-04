@@ -23,9 +23,8 @@ import {
 // La table interactions est polymorphe : le type détermine les colonnes remplies.
 // Les champs optionnels absents ne sont pas sérialisés, la colonne reste NULL.
 // Le lead n'y figure pas : il est porté par la transition, donc commun à toutes.
-export type InteractionInput = {
-  idCommercial: string;
-  type: InteractionsType;
+type BaseInteractionInput = {
+  idCommercial?: string;
   auteur: InteractionActorType;
   contenu?: string;
   canal?: Canal;
@@ -36,10 +35,24 @@ export type InteractionInput = {
   statut_communication?: appelState | StatutMessage;
 };
 
+type StandardInteractionInput = BaseInteractionInput & {
+  type: Exclude<InteractionsType, InteractionsType.REPONSE_DEVIS>;
+  idQuote?: never;
+};
+
+type QuoteResponseInteractionInput = BaseInteractionInput & {
+  type: InteractionsType.REPONSE_DEVIS;
+  idQuote: string;
+  contenu: string;
+};
+
+export type InteractionInput =
+  StandardInteractionInput | QuoteResponseInteractionInput;
+
 export type QuoteInput = {
   idQuote: string;
   quoteStatus?: StatutDevis;
-}
+};
 
 export type TransitionInput = {
   idLead: string;
@@ -64,6 +77,7 @@ export class KanbanRepository {
       p_lead_status: transition.leadStatus,
       p_interactions: transition.interactions.map((interaction) => ({
         commercial_id: interaction.idCommercial,
+        devis_id: interaction.idQuote,
         type: interaction.type,
         auteur_type: interaction.auteur,
         canal: interaction.canal,
@@ -74,7 +88,7 @@ export class KanbanRepository {
       })),
       p_quote_id: transition.quote?.idQuote ?? null,
       p_quote_status: transition.quote?.quoteStatus ?? null,
-    })
+    });
 
     if (error) {
       this.handleError(
@@ -89,9 +103,9 @@ export class KanbanRepository {
     const { data, error } = await this.supabase
       .from('qualified_leads')
       .update({ est_priorite: priority })
-      .eq('id', idLead) 
-      .select() 
-      .single(); 
+      .eq('id', idLead)
+      .select()
+      .single();
 
     if (error) {
       throw new InternalServerErrorException(
@@ -118,10 +132,10 @@ export class KanbanRepository {
           "Un conflit est survenu lors de l'opération.",
         );
       case '23503':
-        // Violation de FK sur interactions : qualified_lead_id ou commercial_id
-        // pointe vers une ligne absente. C'est une erreur du client, pas du serveur.
+        // Violation de FK sur interactions : qualified_lead_id, commercial_id
+        // ou devis_id pointe vers une ligne absente.
         throw new NotFoundException(
-          "Le lead ou le commercial ciblé n'existe pas.",
+          "Le lead, le commercial ou le devis ciblé n'existe pas.",
         );
       case '22P02':
         throw new BadRequestException(
