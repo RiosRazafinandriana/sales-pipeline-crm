@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { formatDayLabel, todayIn } from "../automationShowcase.dates";
 import type {
   AutomationAccent,
+  AutomationDaySlot,
   AutomationGraph,
   AutomationOutputKind,
-  AutomationPipelineBatch,
   AutomationPipelineInsights,
 } from "../automationShowcase.types";
 import styles from "./AutomationPipeline.module.css";
@@ -170,47 +170,19 @@ function windowIndexOf(hour: number): number {
 }
 
 /**
- * Regroupe les arrivées en tranches de deux heures.
+ * Complète les tranches reçues de leur habillage d'affichage.
  *
- * L'heure est lue dans le fuseau du projet, jamais dans celui du lecteur : une
- * arrivée de 23h30 à Paris ne doit pas basculer dans la tranche du lendemain
- * pour quelqu'un qui consulte depuis un autre fuseau.
+ * Le regroupement horaire lui-même est fait par le serveur : l'heure d'une
+ * exécution se lit dans le fuseau du projet, et le refaire ici suivrait le
+ * fuseau du lecteur, plaçant les mêmes exécutions dans des tranches
+ * différentes selon d'où l'on consulte.
+ *
+ * La grille est reconstruite en entier plutôt que projetée depuis la réponse :
+ * les douze tranches doivent exister même si l'API en omettait une, sans quoi
+ * la frise se redessinerait au fil de la journée.
  */
-function buildSlots(
-  batches: AutomationPipelineBatch[],
-  timeZone: string,
-): DaySlot[] {
-  const hourFormatter = new Intl.DateTimeFormat("fr-FR", {
-    hour: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  });
-
-  /*
-   * `format()` est inutilisable ici : en locale française il rend « 08 h », que
-   * Number() transforme en NaN, ce qui viderait silencieusement toutes les
-   * tranches. `formatToParts` isole la valeur numérique quelle que soit la
-   * décoration de la locale.
-   */
-  const hourOf = (date: Date): number => {
-    const part = hourFormatter
-      .formatToParts(date)
-      .find((item) => item.type === "hour");
-
-    return part ? Number(part.value) : Number.NaN;
-  };
-
-  const totals = new Map<number, number>();
-
-  batches.forEach((item) => {
-    const hour = hourOf(new Date(item.receivedAt));
-
-    if (Number.isNaN(hour)) return;
-
-    const startHour = Math.floor(hour / SLOT_HOURS) * SLOT_HOURS;
-
-    totals.set(startHour, (totals.get(startHour) ?? 0) + item.count);
-  });
+function hydrateSlots(slots: AutomationDaySlot[]): DaySlot[] {
+  const totals = new Map(slots.map((slot) => [slot.startHour, slot.count]));
 
   return Array.from({ length: SLOT_COUNT }, (_, index) => {
     const startHour = index * SLOT_HOURS;
@@ -584,11 +556,11 @@ export function AutomationPipeline({
   variant = "full",
 }: AutomationPipelineProps) {
   const isPreview = variant === "preview";
-  const { day, batches } = insights;
+  const { day } = insights;
 
   const slots = useMemo(
-    () => buildSlots(batches, day.timeZone),
-    [batches, day.timeZone],
+    () => hydrateSlots(insights.slots),
+    [insights.slots],
   );
 
   /*
@@ -811,8 +783,8 @@ export function AutomationPipeline({
                       {formatCount(insights.processingCount)} leads
                     </span>
                     <small>
-                      {processingLabels.length || 3} étapes ·{" "}
-                      {insights.processingThroughput}
+                      {processingLabels.length} étapes ·{" "}
+                      {insights.processingOperations}
                     </small>
                   </div>
                   <em>{insights.processingDuration}</em>

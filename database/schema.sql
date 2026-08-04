@@ -268,6 +268,10 @@ CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, c
 CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
+-- Vue journée du portail client : logs d'un scénario sur une plage horaire.
+CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_timestamp ON automation_logs (scenario_id, timestamp_utc);
+-- Résolution d'un scénario par son projet (isolation tenant).
+CREATE INDEX IF NOT EXISTS idx_make_automations_project ON public.make_automations (project_id);
 CREATE INDEX IF NOT EXISTS "idx_qualified_leads_project_status" ON "qualified_leads"("project_id", "lead_status");
 
 -- Index trigram pour accélérer la recherche par nom/email (ILIKE '%terme%') du kanban
