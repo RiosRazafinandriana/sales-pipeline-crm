@@ -2,10 +2,8 @@ import apiClient from "@/shared/api/apiClient";
 import type {
   CommercialLead,
   LeadPriority,
-  LeadStage,
   LeadStatus,
 } from "./commercialDashboard.types";
-import { resolveStage } from "./commercialDashboard.constants";
 import { commercialApiConfig } from "./commercialApiConfig";
 
 export interface ApiKanbanLead {
@@ -72,9 +70,7 @@ function buildDescription(raw: ApiKanbanLead): string {
 
 export function mapApiLeadToCommercialLead(
   raw: ApiKanbanLead,
-  forcedStage?: LeadStage,
 ): CommercialLead {
-  const stage = forcedStage ?? resolveStage(raw.lead_status) ?? "to-contact";
   const priority: LeadPriority =
     QUALIFICATION_TO_PRIORITY[raw.qualification_lead ?? ""] ?? "Basse";
   const quoteRows = raw.devis
@@ -103,7 +99,6 @@ export function mapApiLeadToCommercialLead(
     score: raw.scoring ?? 0,
     priority,
     owner: "Non assigné",
-    stage,
     createdAt: raw.created_at ?? new Date().toISOString(),
     description: buildDescription(raw),
     callCount: 0,
@@ -153,8 +148,7 @@ export async function fetchCommercialKanbanLeadsByStatus({
   );
 
   const rawLeads = data?.data?.leads ?? [];
-  const forcedStage = resolveStage(status);
-  return rawLeads.map((raw) => mapApiLeadToCommercialLead(raw, forcedStage));
+  return rawLeads.map((raw) => mapApiLeadToCommercialLead(raw));
 }
 
 export interface UpdateLeadStatusResponse {

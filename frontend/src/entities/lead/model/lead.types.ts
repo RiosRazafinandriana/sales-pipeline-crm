@@ -19,7 +19,7 @@ export interface LeadCv {
   fullName: string;
   phone: string | null;
   email: string;
-  status: string;
+  status: LeadStatus;
   qualification: LeadQualification;
   scoring: number;
   isQuoteSent: boolean;
@@ -68,3 +68,4 @@ export type RawLeadCv = {
   montantDevisTtc?: number | null;
   devis_status?: string | null;
 };
+import type { LeadStatus } from "./lead-status";

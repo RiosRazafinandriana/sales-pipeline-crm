@@ -48,7 +48,7 @@ export class CommercialQuotesService {
     // Le lead doit être dans la colonne devis_a_envoyer pour pouvoir se voir créer un devis
     if (lead.lead_status !== Column.DEVIS_A_ENVOYER) {
       throw new ConflictException(
-        'Le devis ne peut être créé que depuis la colonne « Préparer le devis ».',
+        'Le devis ne peut être créé que depuis la colonne « Devis à envoyer ».',
       );
     }
 
