@@ -155,7 +155,7 @@ Note : la fonction SQL ne vérifie pas l'existence du lead — c'est de la valid
 | `nouveau` | ✅ | 1/1 |
 | `en_qualification` | ✅ | 3/3 |
 | `devis_a_envoyer` | ✅ | 1/1 |
-| `a_recontacter` | ❌ | 0/2 |
+| `a_recontacter` | ✅ | 2/2 |
 | `devis_envoyé` | ❌ | 0/2 |
 | `a_repondu` | ❌ | 0/3 |
 | `a_relancer` | ❌ | 0/2 |
