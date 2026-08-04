@@ -58,6 +58,7 @@ export enum InteractionsType {
   RDV = 'rdv', // plusieurs types
   CHANGEMENT_STATUT = 'changement_statut',
   MESSAGE = 'message', // plusieurs canaux
+  REPONSE_DEVIS = 'reponse_devis',
 }
 
 export enum InteractionActorType {

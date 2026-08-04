@@ -148,15 +148,15 @@ Note : la fonction SQL ne vérifie pas l'existence du lead — c'est de la valid
 
 ## 7. État actuel
 
-**5 transitions sur 14** sont implémentées.
+**8 transitions sur 14** sont implémentées.
 
 | Colonne | Service | Transitions sortantes |
 |---|---|---|
 | `nouveau` | ✅ | 1/1 |
 | `en_qualification` | ✅ | 3/3 |
 | `devis_a_envoyer` | ✅ | 1/1 |
-| `a_recontacter` | ❌ | 0/2 |
-| `devis_envoyé` | ❌ | 0/2 |
+| `a_recontacter` | ✅ | 2/2 |
+| `devis_envoyé` | ✅ | 1/2 |
 | `a_repondu` | ❌ | 0/3 |
 | `a_relancer` | ❌ | 0/2 |
 | `acquis`, `perdu` | — | terminaux, aucun service nécessaire |

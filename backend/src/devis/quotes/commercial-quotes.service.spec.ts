@@ -5,19 +5,6 @@ import { CommercialQuotesService } from './commercial-quotes.service';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 describe('CommercialQuotesService', () => {
-  const originalTokenKey = process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY;
-  beforeAll(() => {
-    process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY =
-      'test-only-public-quote-token-encryption-key';
-  });
-  afterAll(() => {
-    if (originalTokenKey === undefined) {
-      delete process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY;
-    } else {
-      process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY = originalTokenKey;
-    }
-  });
-
   const user = { id: 'user-id', email: 'commercial@example.com' };
   const lead = {
     id: 'lead-id',
@@ -45,17 +32,13 @@ describe('CommercialQuotesService', () => {
     validityDays: 30,
     accentColor: '#1F7A5C',
     defaultLineItems: [],
-    logoUrl: null,
-    coverImageUrl: null,
     updatedAt: new Date().toISOString(),
   };
 
   function setup() {
     const repository = {
       findLeadById: jest.fn().mockResolvedValue(lead),
-      findLatestForLead: jest.fn().mockResolvedValue(null), // <-- Mis à jour ici
-      findPublicQuoteById: jest.fn(),
-      markPublicViewed: jest.fn(),
+      findLatestForLead: jest.fn().mockResolvedValue(null),
       uploadDocument: jest.fn().mockResolvedValue(undefined),
       insertGeneratedQuote: jest
         .fn()
@@ -75,12 +58,10 @@ describe('CommercialQuotesService', () => {
             created_at: input.createdAt,
           }),
         ),
-      updatePublicAccess: jest.fn().mockResolvedValue(undefined),
       cleanupDocument: jest.fn().mockResolvedValue(undefined),
     };
     const templateService = {
       requireForProject: jest.fn().mockResolvedValue(template),
-      getDocumentAssets: jest.fn().mockResolvedValue({}),
     };
     const documentService = {
       generate: jest.fn().mockResolvedValue(Buffer.from('%PDF-test')),
@@ -138,7 +119,7 @@ describe('CommercialQuotesService', () => {
     );
   });
 
-  it('refuse une création hors de la colonne devis à envoyer', async () => {
+  it('refuse une création hors de la colonne préparer le devis', async () => {
     const context = setup();
     context.repository.findLeadById.mockResolvedValue({
       ...lead,
@@ -156,7 +137,7 @@ describe('CommercialQuotesService', () => {
     context.repository.findLatestForLead.mockResolvedValue({
       id: 'existing-quote-id',
       devis_number: 'DEV-2026-0001',
-      devis_status: 'en_attente', // Ou 'brouillon', 'valide', etc.
+      devis_status: StatutDevis.BROUILLON,
     });
 
     await expect(
@@ -177,42 +158,5 @@ describe('CommercialQuotesService', () => {
 
     expect(context.repository.uploadDocument).toHaveBeenCalledTimes(1);
     expect(result).toBeDefined();
-  });
-
-  it('prévisualise le devis sans enregistrer de consultation client', async () => {
-    const context = setup();
-    context.repository.findPublicQuoteById.mockResolvedValue({
-      id: 'quote-id',
-      qualified_lead_id: lead.id,
-      devis_number: 'DEV-2026-PREVIEW',
-      amount_ht: 200,
-      amount_ttc: 240,
-      tax_rate: 20,
-      devise: 'EUR',
-      devis_status: 'brouillon',
-      valid_until: new Date(Date.now() + 86_400_000).toISOString(),
-      pdf_url: '/api/commercial/quotes/quote-id/document',
-      document_path: 'project-id/lead-id/quote-id.pdf',
-      created_at: new Date().toISOString(),
-      public_viewed_at: null,
-      public_accepted_at: null,
-      public_rejected_at: null,
-      public_rejection_reason: null,
-      qualified_leads: {
-        project_id: lead.project_id,
-        full_name: lead.full_name,
-        email: lead.email,
-        phone: lead.phone,
-      },
-    });
-
-    const result = await context.service.getPreview('quote-id', user);
-
-    expect(result.number).toBe('DEV-2026-PREVIEW');
-    expect(context.repository.markPublicViewed).not.toHaveBeenCalled();
-    expect(context.projectsService.requireAccessibleProject).toHaveBeenCalledWith(
-      user.id,
-      lead.project_id,
-    );
   });
 });

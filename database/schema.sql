@@ -93,21 +93,6 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- table d'association "Interactions" pour suivre les interactions entre commercial et lead (commentaires, appels, messages), la clé étrangère vers commercial doit être nullable pour ne pas se limiter aux actions commerciales
-CREATE TABLE IF NOT EXISTS "interactions" (
-	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
-	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
-	"type" TEXT NOT NULL, -- ex: commentaire, appel, rappel, message, changement_statut, rdv_closing, rdv_découverte, rdv 
-	"canal" TEXT, -- ex: gmail, whatsapp, sms
-	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
-	"contenu" TEXT,
-	"date_planifiee" TIMESTAMPTZ, -- tout dates futurs, ex: date de rappel, date de rdv
-	"duree_appel" INT,
-	"statut_communication" TEXT, -- ex: a_repondu, a_recontacter, envoyé, nrp, non_attribué
-	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-);
-
 CREATE TABLE IF NOT EXISTS "devis" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
@@ -145,6 +130,21 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- table d'association "Interactions" pour suivre les interactions entre commercial et lead (commentaires, appels, messages), la clé étrangère vers commercial doit être nullable pour ne pas se limiter aux actions commerciales
+CREATE TABLE IF NOT EXISTS "interactions" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
+	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
+	"devis_id" UUID NULL REFERENCES "devis"("id") ON DELETE SET NULL,
+	"type" TEXT NOT NULL, -- ex: commentaire, appel, rappel, message, changement_statut, rdv_closing, rdv_découverte, rdv, reponse_devis
+	"canal" TEXT, -- ex: gmail, whatsapp, sms
+	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
+	"contenu" TEXT,
+	"date_planifiee" TIMESTAMPTZ, -- tout dates futurs, ex: date de rappel, date de rdv
+	"duree_appel" INT,
+	"statut_communication" TEXT, -- ex: a_repondu, a_recontacter, envoyé, nrp, non_attribué
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
 -- Mise à niveau idempotente pour les bases déjà créées avant les liens publics.
 -- `CREATE TABLE IF NOT EXISTS` ne rajoute pas les colonnes à une table existante.
 ALTER TABLE IF EXISTS "devis"
@@ -305,14 +305,15 @@ BEGIN
 
 	IF jsonb_array_length(p_interactions) > 0 THEN
 		INSERT INTO interactions (
-			qualified_lead_id, commercial_id, type, auteur_type,
+			qualified_lead_id, commercial_id, devis_id, type, auteur_type,
 			canal, contenu, date_planifiee, duree_appel, statut_communication
 		)
 		SELECT
-			p_lead_id, i.commercial_id, i.type, i.auteur_type,
+			p_lead_id, i.commercial_id, i.devis_id, i.type, i.auteur_type,
 			i.canal, i.contenu, i.date_planifiee, i.duree_appel, i.statut_communication
 		FROM jsonb_to_recordset(p_interactions) AS i(
 			commercial_id uuid,
+			devis_id uuid,
 			type text,
 			auteur_type text,
 			canal text,
@@ -325,9 +326,13 @@ BEGIN
 
 	IF p_quote_id IS NOT NULL AND p_quote_status IS NOT NULL THEN
         UPDATE devis 
-           SET status = p_quote_status
+           SET devis_status = p_quote_status
          WHERE id = p_quote_id 
            AND qualified_lead_id = p_lead_id;
+		
+		IF NOT FOUND THEN
+			RAISE EXCEPTION 'Devis introuvable pour ce lead' USING ERRCODE = 'P0002';
+		END IF;
     END IF;
 END;
 $$;
