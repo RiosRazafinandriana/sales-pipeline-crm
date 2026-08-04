@@ -61,13 +61,13 @@ describe('buildLogRows', () => {
     expect(buildLogRows(scenario, [demarrage])).toHaveLength(0);
   });
 
-  it('écarte une entrée sans imtId, qui ne peut pas servir de clé d\'upsert', () => {
+  it("écarte une entrée sans imtId, qui ne peut pas servir de clé d'upsert", () => {
     const sansCle = { ...execution, imtId: '' };
 
     expect(buildLogRows(scenario, [sansCle])).toHaveLength(0);
   });
 
-  it('conserve le statut d\'échec plutôt que de le normaliser', () => {
+  it("conserve le statut d'échec plutôt que de le normaliser", () => {
     const echec = { ...execution, imtId: 'autre', status: 3 };
 
     expect(buildLogRows(scenario, [echec])[0].status_code).toBe(3);

@@ -6,8 +6,8 @@
  * sans les toucher.
  *
  * Les chiffres viennent des logs Make, miroités dans `automation_logs` par une
- * synchronisation horaire. Ils peuvent donc avoir jusqu'à une heure de retard,
- * ce que `syncedAt` permet d'afficher.
+ * synchronisation horaire. La page indique cette fréquence sans afficher une
+ * heure de synchronisation calculée à partir de `created_at`.
  */
 
 import { useMemo } from "react";

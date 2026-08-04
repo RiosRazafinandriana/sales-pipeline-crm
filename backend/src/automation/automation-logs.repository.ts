@@ -191,29 +191,6 @@ export class AutomationLogsRepository {
     return data ?? [];
   }
 
-  /**
-   * Instant de la dernière écriture locale pour ce scénario. Sert à afficher
-   * l'âge des chiffres : la synchronisation Make étant horaire, la page peut
-   * avoir jusqu'à une heure de retard et doit pouvoir le dire.
-   */
-  async getLastSyncedAtForScenario(scenarioId: string): Promise<string | null> {
-    const { data, error } = await this.supabase
-      .from('automation_logs')
-      .select('created_at')
-      .eq('scenario_id', scenarioId)
-      .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle<{ created_at: string }>();
-
-    if (error) {
-      throw new Error(
-        `[Repo Logs] Échec de la récupération de la dernière synchronisation : ${error.message}`,
-      );
-    }
-
-    return data?.created_at ?? null;
-  }
-
   async getScenariosForProject(projectId: string) {
     const { data, error } = await this.supabase
       .from('make_automations')

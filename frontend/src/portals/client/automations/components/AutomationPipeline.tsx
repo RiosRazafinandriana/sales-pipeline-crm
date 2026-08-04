@@ -901,7 +901,11 @@ export function AutomationPipeline({
                       <time>{slot.label}</time>
                       <strong>{formatCount(slot.count)} leads</strong>
                       {slot.catchUp > 0 && (
-                        <em>dont {formatCount(slot.catchUp)} en rattrapage</em>
+                        <em>
+                          {formatCount(slot.catchUp)} traitement
+                          {slot.catchUp > 1 ? "s" : ""} enchaîné
+                          {slot.catchUp > 1 ? "s" : ""} rapidement
+                        </em>
                       )}
                     </span>
                   )}
