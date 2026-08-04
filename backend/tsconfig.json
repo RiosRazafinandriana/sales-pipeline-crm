@@ -17,6 +17,7 @@
     "paths": {
       "src/*": ["./src/*"]
     },
+    "types": ["jest", "node"],
     "incremental": true,
     "tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo",
     "skipLibCheck": true,

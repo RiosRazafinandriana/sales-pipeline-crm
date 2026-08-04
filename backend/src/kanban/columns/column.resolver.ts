@@ -5,7 +5,7 @@ import { NouveauColumnService } from './nouveau/nouveau.service';
 import { EnQualificationColumnService } from './en-qualification/en-qualification.service';
 import { DevisAEnvoyerColumnService } from './devis-a-envoyer/devis-a-envoyer.service';
 import { ARecontacterColumnService } from './a_recontacter/a-recontacter.service';
-import { DevisEnvoyeColumnService } from './devis_envoye/devis-envoye.service';
+import { DevisEnvoyeColumnService } from './devis-envoye/devis-envoye.service';
 
 @Injectable()
 export class ColumnResolver {

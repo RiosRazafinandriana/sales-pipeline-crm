@@ -148,7 +148,7 @@ Note : la fonction SQL ne vérifie pas l'existence du lead — c'est de la valid
 
 ## 7. État actuel
 
-**5 transitions sur 14** sont implémentées.
+**8 transitions sur 14** sont implémentées.
 
 | Colonne | Service | Transitions sortantes |
 |---|---|---|

@@ -1,5 +1,5 @@
 import { ConflictException } from '@nestjs/common';
-import { Column } from 'src/domain';
+import { Column, StatutDevis } from 'src/domain';
 import type { InsertGeneratedQuote } from './commercial-quotes.repository';
 import { CommercialQuotesService } from './commercial-quotes.service';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
@@ -12,7 +12,7 @@ describe('CommercialQuotesService', () => {
     full_name: 'Client Démo',
     email: 'client@example.com',
     phone: '+33600000000',
-    lead_status: Column.EN_QUALIFICATION,
+    lead_status: Column.DEVIS_A_ENVOYER,
   };
   const template: QuoteTemplateView = {
     id: 'template-id',
@@ -38,7 +38,7 @@ describe('CommercialQuotesService', () => {
   function setup() {
     const repository = {
       findLeadById: jest.fn().mockResolvedValue(lead),
-      findLatestForLead: jest.fn().mockResolvedValue(null), // <-- Mis à jour ici
+      findLatestForLead: jest.fn().mockResolvedValue(null),
       uploadDocument: jest.fn().mockResolvedValue(undefined),
       insertGeneratedQuote: jest
         .fn()
@@ -137,7 +137,7 @@ describe('CommercialQuotesService', () => {
     context.repository.findLatestForLead.mockResolvedValue({
       id: 'existing-quote-id',
       devis_number: 'DEV-2026-0001',
-      devis_status: 'en_attente', // Ou 'brouillon', 'valide', etc.
+      devis_status: StatutDevis.BROUILLON,
     });
 
     await expect(
@@ -151,7 +151,7 @@ describe('CommercialQuotesService', () => {
     context.repository.findLatestForLead.mockResolvedValue({
       id: 'existing-quote-id',
       devis_number: 'DEV-2026-0001',
-      devis_status: 'refuse', // Statut accepté
+      devis_status: StatutDevis.REFUSE,
     });
 
     const result = await context.service.createForLead('lead-id', dto, user);
