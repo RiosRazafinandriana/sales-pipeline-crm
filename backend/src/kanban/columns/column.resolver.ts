@@ -4,6 +4,7 @@ import { IColumnService } from "./column-service.interface";
 import { NouveauColumnService } from "./nouveau/nouveau.service";
 import { EnQualificationColumnService } from "./en-qualification/en-qualification.service";
 import { DevisAEnvoyerColumnService } from "./devis-a-envoyer/devis-a-envoyer.service";
+import { ARecontacterColumnService } from "./a_recontacter/a-recontacter.service";
 
 @Injectable()
 export class ColumnResolver {
@@ -12,11 +13,13 @@ export class ColumnResolver {
     constructor(
         private readonly nouveauService: NouveauColumnService,
         private readonly enqualificationService: EnQualificationColumnService,
-        private readonly devisaenvoyerService: DevisAEnvoyerColumnService
+        private readonly devisaenvoyerService: DevisAEnvoyerColumnService,
+        private readonly arecontacterService: ARecontacterColumnService
     ){
         this.servicesMap.set(Column.NOUVEAU, nouveauService)
         this.servicesMap.set(Column.EN_QUALIFICATION, enqualificationService)
         this.servicesMap.set(Column.DEVIS_A_ENVOYER, devisaenvoyerService)
+        this.servicesMap.set(Column.A_RECONTACTER, arecontacterService)
     }
 
     getService(column: Column): IColumnService {
