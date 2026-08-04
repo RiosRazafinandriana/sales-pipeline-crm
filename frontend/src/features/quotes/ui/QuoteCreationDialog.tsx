@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { useProjectServices } from "@/features/project-services/api/project-services.queries";
 import {
   getQuoteApiErrorMessage,
 } from "../api/quote.api";
@@ -60,6 +61,7 @@ export function QuoteCreationDialog({
 }: QuoteCreationDialogProps) {
   const templateQuery = useQuoteTemplate(projectId);
   const createQuote = useCreateQuote(projectId, lead.id);
+  const servicesQuery = useProjectServices(projectId);
   const [subject, setSubject] = useState("");
   const [introduction, setIntroduction] = useState("");
   const [terms, setTerms] = useState("");
@@ -307,6 +309,44 @@ export function QuoteCreationDialog({
                     <p>Quantités et prix hors taxes du devis.</p>
                   </div>
                 </div>
+
+                {servicesQuery.data?.some((service) => service.isActive) && (
+                  <div className={styles.servicePicker}>
+                    <label htmlFor="project-service">Catalogue du projet</label>
+                    <select
+                      id="project-service"
+                      defaultValue=""
+                      onChange={(event) => {
+                        const service = servicesQuery.data?.find(
+                          (item) => item.id === event.target.value,
+                        );
+                        if (!service) return;
+                        setLineItems((current) => [
+                          ...(current.length === 1 && !current[0].description
+                            ? []
+                            : current),
+                          {
+                            description: service.description
+                              ? `${service.name} - ${service.description}`
+                              : service.name,
+                            quantity: 1,
+                            unitPriceHt: service.unitPriceHt,
+                          },
+                        ]);
+                        event.target.value = "";
+                      }}
+                    >
+                      <option value="">Ajouter une prestation prédéfinie…</option>
+                      {servicesQuery.data
+                        .filter((service) => service.isActive)
+                        .map((service) => (
+                          <option key={service.id} value={service.id}>
+                            {service.name} · {formatMoney(service.unitPriceHt, service.currency)}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className={styles.linesHeader} aria-hidden="true">
                   <span>Description</span>

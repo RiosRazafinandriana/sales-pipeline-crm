@@ -8,6 +8,7 @@ import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { UpdateQuoteTemplateDto } from './dto/quote-template.dto';
+import type { UploadedQuoteTemplateAsset } from './quote-template-asset.types';
 
 export interface QuoteTemplateRecord {
   id: string;
@@ -27,6 +28,8 @@ export interface QuoteTemplateRecord {
   validity_days: number;
   accent_color: string;
   default_line_items: QuoteLineItemDto[];
+  logo_path: string | null;
+  cover_image_path: string | null;
   updated_at: string;
 }
 
@@ -112,6 +115,28 @@ export class QuoteTemplateRepository {
     }
 
     return data;
+  }
+
+  async saveAsset(projectId: string, kind: 'logo' | 'cover', file: UploadedQuoteTemplateAsset): Promise<string> {
+    const extension = file.mimetype === 'image/png' ? 'png' : 'jpg';
+    const path = `${projectId}/${kind}.${extension}`;
+    const { error } = await this.supabase.storage.from('quote-template-assets').upload(path, file.buffer, { contentType: file.mimetype, upsert: true });
+    if (error) this.fail('saveAsset', error.message, "Impossible d'enregistrer l'image.");
+    const column = kind === 'logo' ? 'logo_path' : 'cover_image_path';
+    const { error: updateError } = await this.supabase.from('quote_templates').update({ [column]: path, updated_at: new Date().toISOString() }).eq('project_id', projectId);
+    if (updateError) this.fail('saveAssetPath', updateError.message, "Impossible d'associer l'image au modèle.");
+    return path;
+  }
+
+  async downloadAsset(path: string): Promise<Buffer> {
+    const { data, error } = await this.supabase.storage.from('quote-template-assets').download(path);
+    if (error) this.fail('downloadAsset', error.message, "Impossible de charger l'image du modèle.");
+    return Buffer.from(await data.arrayBuffer());
+  }
+
+  async signedAssetUrl(path: string): Promise<string | null> {
+    const { data, error } = await this.supabase.storage.from('quote-template-assets').createSignedUrl(path, 3600);
+    return error ? null : data.signedUrl;
   }
 
   private fail(

@@ -43,6 +43,10 @@ export const queryKeys = {
       ["projects", projectId, "quotes", quoteId] as const,
   },
 
+  projectServices: {
+    list: (projectId: string) => ["projects", projectId, "services"] as const,
+  },
+
   automations: {
     all: (projectId: string) => ["projects", projectId, "automations"] as const,
     logs: (projectId: string, range?: string) =>

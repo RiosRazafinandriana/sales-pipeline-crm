@@ -22,6 +22,8 @@ describe('QuoteDocumentService', () => {
     validityDays: 30,
     accentColor: '#1F7A5C',
     defaultLineItems: [],
+    logoUrl: null,
+    coverImageUrl: null,
     updatedAt: new Date().toISOString(),
   };
 
@@ -59,4 +61,5 @@ describe('QuoteDocumentService', () => {
     expect(parsed.getPageCount()).toBe(1);
     expect(parsed.getTitle()).toBe('Devis DEV-2026-ABCDEF12');
   });
+
 });

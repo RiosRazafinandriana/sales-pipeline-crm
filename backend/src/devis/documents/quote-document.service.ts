@@ -26,6 +26,7 @@ export interface QuoteDocumentInput {
   taxAmount: number;
   totalTtc: number;
   template: QuoteTemplateView;
+  assets?: { logo?: Buffer; cover?: Buffer; logoType?: 'png' | 'jpg'; coverType?: 'png' | 'jpg' };
 }
 
 type FontSet = {
@@ -42,8 +43,23 @@ export class QuoteDocumentService {
       bold: await document.embedFont(StandardFonts.HelveticaBold),
     };
     const accent = this.parseColor(input.template.accentColor);
+    const logo = input.assets?.logo ? await (input.assets.logoType === 'png' ? document.embedPng(input.assets.logo) : document.embedJpg(input.assets.logo)) : undefined;
+    const cover = input.assets?.cover ? await (input.assets.coverType === 'png' ? document.embedPng(input.assets.cover) : document.embedJpg(input.assets.cover)) : undefined;
+    if (cover) {
+      const coverPage = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+      const scale = Math.max(PAGE_WIDTH / cover.width, PAGE_HEIGHT / cover.height);
+      const width = cover.width * scale;
+      const height = cover.height * scale;
+      coverPage.drawImage(cover, {
+        x: (PAGE_WIDTH - width) / 2,
+        y: (PAGE_HEIGHT - height) / 2,
+        width,
+        height,
+      });
+    }
+
     let page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-    let y = this.drawHeader(page, fonts, input, accent);
+    let y = this.drawHeader(page, fonts, input, accent, logo);
 
     y = this.drawCustomerAndMetadata(page, fonts, input, y, accent);
     y = this.drawSubject(page, fonts, input, y, accent);
@@ -90,6 +106,7 @@ export class QuoteDocumentService {
     fonts: FontSet,
     input: QuoteDocumentInput,
     accent: ReturnType<typeof rgb>,
+    logo?: Awaited<ReturnType<PDFDocument['embedPng']>>,
   ): number {
     page.drawRectangle({
       x: 0,
@@ -98,8 +115,12 @@ export class QuoteDocumentService {
       height: 12,
       color: accent,
     });
+    if (logo) {
+      const scale = Math.min(82 / logo.width, 42 / logo.height);
+      page.drawImage(logo, { x: MARGIN, y: PAGE_HEIGHT - 78, width: logo.width * scale, height: logo.height * scale });
+    }
     page.drawText(this.clean(input.template.issuerName), {
-      x: MARGIN,
+      x: logo ? MARGIN + 96 : MARGIN,
       y: PAGE_HEIGHT - 62,
       size: 18,
       font: fonts.bold,

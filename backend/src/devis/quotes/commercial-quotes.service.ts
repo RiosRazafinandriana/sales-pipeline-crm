@@ -65,6 +65,7 @@ export class CommercialQuotesService {
       lead.project_id,
       user,
     );
+    const assets = await this.templateService.getDocumentAssets(template);
     
     const lineItems = this.normalizeLineItems(dto.lineItems);
     const subtotalHt = this.money(
@@ -106,6 +107,7 @@ export class CommercialQuotesService {
       taxAmount,
       totalTtc,
       template,
+      assets,
     });
 
     await this.repository.uploadDocument(documentPath, pdf);
