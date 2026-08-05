@@ -1,3 +1,5 @@
+// Factory Pattern via l'injection de dépendance de Nest.js pour l'instanciation (IoC via Singleton Pattern et DI)
+
 import { Injectable, NotImplementedException } from '@nestjs/common';
 import { Column } from 'src/domain';
 import { IColumnService } from './column-service.interface';
