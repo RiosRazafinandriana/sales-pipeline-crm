@@ -2,20 +2,28 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
   Get,
+  MessageEvent,
   Param,
   ParseEnumPipe,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
+  Sse,
   UseGuards,
 } from '@nestjs/common';
+import { map, Observable } from 'rxjs';
+import { CurrentUser } from 'src/auth/current-user.decorator';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { KanbanService } from './kanban.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
 import { GetLeadsStatusQueryDto } from './dto/get-leads-by-status-query.dto';
 import { ColumnResolver } from './columns/column.resolver';
 import { Column, Transition } from 'src/domain';
+import { KanbanRealtimeService } from './kanban-realtime.service';
 
 // Instanciés une fois : les paramètres d'URL sont typés Column/Transition, mais
 // le type s'efface à l'exécution — sans ces pipes, n'importe quelle chaîne passe.
@@ -39,13 +47,29 @@ const TRANSITION_PARAM = new ParseEnumPipe(Transition, {
 export class KanbanController {
   constructor(
     private readonly kanbanService: KanbanService,
-    private readonly columnResolver: ColumnResolver
+    private readonly columnResolver: ColumnResolver,
+    private readonly realtimeService: KanbanRealtimeService,
   ) {}
 
+  @Sse('events')
+  async streamEvents(
+    @Query('projectId', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<Observable<MessageEvent>> {
+    await this.kanbanService.requireProjectAccess(user.id, projectId);
+    return this.realtimeService
+      .eventsForProject(projectId)
+      .pipe(map((event) => ({ type: 'kanban', data: event })));
+  }
+
   @Get('leads')
-  async getLeadsByStatus(@Query() query: GetLeadsStatusQueryDto) {
+  async getLeadsByStatus(
+    @Query() query: GetLeadsStatusQueryDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
     const statuses = query.statuses ?? [];
     const data = await this.kanbanService.getLeadsByStatus(
+      user.id,
       statuses,
       query.projectId,
       query.search,
@@ -59,16 +83,23 @@ export class KanbanController {
     @Param('column', COLUMN_PARAM) column: Column, // colonne de départ
     @Param('tag_transition', TRANSITION_PARAM) tag_transition: Transition, // direction de la transition
     @Body() payload: Record<string, any>, // payload de la transition
+    @CurrentUser() user: AuthenticatedUser,
   ) {
-      const targetService = this.columnResolver.getService(column)
-      return targetService.process(tag_transition, payload)
+    await this.kanbanService.ensureTreatmentForAction(user.id, payload.idLead);
+    const targetService = this.columnResolver.getService(column);
+    return targetService.process(tag_transition, {
+      ...payload,
+      idCommercial: user.id,
+    });
   }
 
   @Patch('leads/:idLead/priority')
   async setLeadPriority(
     @Param('idLead', ParseUUIDPipe) idLead: string,
     @Body('priority') priority: boolean,
+    @CurrentUser() user: AuthenticatedUser,
   ) {
+    await this.kanbanService.ensureTreatmentForAction(user.id, idLead);
     const updatedLead = await this.kanbanService.setLeadPriority(
       idLead,
       priority,
@@ -78,5 +109,32 @@ export class KanbanController {
       success: true,
       data: updatedLead,
     };
+  }
+
+  @Post('leads/:idLead/treatment')
+  async acquireTreatment(
+    @Param('idLead', ParseUUIDPipe) idLead: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.kanbanService.acquireTreatment(user.id, idLead);
+    return { success: true, data };
+  }
+
+  @Patch('leads/:idLead/treatment/heartbeat')
+  async heartbeatTreatment(
+    @Param('idLead', ParseUUIDPipe) idLead: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.kanbanService.heartbeatTreatment(user.id, idLead);
+    return { success: true, data };
+  }
+
+  @Delete('leads/:idLead/treatment')
+  async releaseTreatment(
+    @Param('idLead', ParseUUIDPipe) idLead: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.kanbanService.releaseTreatment(user.id, idLead);
+    return { success: true, data };
   }
 }

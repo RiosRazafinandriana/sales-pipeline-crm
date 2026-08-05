@@ -65,7 +65,10 @@ import {
 import { executeCommercialLeadAction } from "./commercialActionExecutor";
 import { buildSystemBadges } from "./commercialBadgeEngine";
 import {
+  acquireLeadTreatment,
+  heartbeatLeadTreatment,
   recordCallOutcome,
+  releaseLeadTreatment,
   setLeadPriority,
   type Commentaire,
 } from "./commercialDashboard.api";
@@ -82,11 +85,14 @@ import type {
   LeadComment,
   LeadInteraction,
   LeadStatus,
-  LeadTreatment,
 } from "./commercialDashboard.types";
 import { useAddCommentaire, useCommentaires } from "./useCommentaires";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
+import {
+  useKanbanRealtime,
+  type KanbanRealtimeEvent,
+} from "./useKanbanRealtime";
 import styles from "./CommercialActionsPage.module.css";
 
 type DashboardView = "actions" | "pipeline";
@@ -181,7 +187,6 @@ function TransitionOverlay({
 }
 
 const BADGE_STORAGE_KEY = "monetiq-flow-commercial-badges";
-const TREATMENT_STORAGE_KEY = "monetiq-flow-commercial-treatments";
 
 function loadBadgeStore(): BadgeStore {
   try {
@@ -196,17 +201,6 @@ function loadBadgeStore(): BadgeStore {
     };
   } catch {
     return { definitions: [], assignments: {} };
-  }
-}
-
-function loadTreatmentStore(): Record<string, LeadTreatment> {
-  try {
-    const value = window.localStorage.getItem(TREATMENT_STORAGE_KEY);
-    return value
-      ? (JSON.parse(value) as Record<string, LeadTreatment>)
-      : {};
-  } catch {
-    return {};
   }
 }
 
@@ -296,8 +290,6 @@ export default function CommercialDashboardPage() {
     searchParams.get("lead"),
   );
   const [badgeStore, setBadgeStore] = useState<BadgeStore>(loadBadgeStore);
-  const [treatmentStore, setTreatmentStore] =
-    useState<Record<string, LeadTreatment>>(loadTreatmentStore);
   const [localComments, setLocalComments] = useState<
     Record<string, LeadComment[]>
   >({});
@@ -315,6 +307,35 @@ export default function CommercialDashboardPage() {
     Partial<Record<string, HTMLDivElement | null>>
   >({});
   const commentsQuery = useCommentaires(detailsLeadId ?? "");
+  const realtimeStatus = useKanbanRealtime(
+    projectId,
+    (event: KanbanRealtimeEvent) => {
+      setOverrides((current) => {
+        const leadOverride = current[event.leadId];
+        if (!leadOverride || !("treatment" in leadOverride)) return current;
+        const nextLeadOverride = { ...leadOverride };
+        delete nextLeadOverride.treatment;
+        const next = { ...current };
+        if (Object.keys(nextLeadOverride).length > 0) {
+          next[event.leadId] = nextLeadOverride;
+        } else {
+          delete next[event.leadId];
+        }
+        return next;
+      });
+      if (
+        event.previousStatus &&
+        event.nextStatus &&
+        event.previousStatus !== event.nextStatus
+      ) {
+        setPromotedLeadIds((current) => [
+          event.leadId,
+          ...current.filter((leadId) => leadId !== event.leadId),
+        ]);
+        setArrivalLeadId(event.leadId);
+      }
+    },
+  );
 
   const view: DashboardView =
     searchParams.get("view") === "pipeline" ? "pipeline" : "actions";
@@ -323,13 +344,17 @@ export default function CommercialDashboardPage() {
       fetchedLeads.map((lead) => ({
         ...lead,
         ...overrides[lead.id],
-        ...(treatmentStore[lead.id]
-          ? { treatment: treatmentStore[lead.id] }
-          : {}),
       })),
-    [fetchedLeads, overrides, treatmentStore],
+    [fetchedLeads, overrides],
   );
   const actions = useMemo(() => buildCommercialActions(leads), [leads]);
+  const ownedTreatmentLeadIds = useMemo(
+    () =>
+      leads
+        .filter((lead) => lead.treatment?.userId === currentUserId)
+        .map((lead) => lead.id),
+    [currentUserId, leads],
+  );
   const leadById = useMemo(
     () => new Map(leads.map((lead) => [lead.id, lead])),
     [leads],
@@ -466,20 +491,21 @@ export default function CommercialDashboardPage() {
   }, [badgeStore]);
 
   useEffect(() => {
-    window.localStorage.setItem(
-      TREATMENT_STORAGE_KEY,
-      JSON.stringify(treatmentStore),
-    );
-  }, [treatmentStore]);
+    if (ownedTreatmentLeadIds.length === 0) return;
 
-  useEffect(() => {
-    const syncTreatments = (event: StorageEvent) => {
-      if (event.key !== TREATMENT_STORAGE_KEY) return;
-      setTreatmentStore(loadTreatmentStore());
+    const renewLocks = async () => {
+      const results = await Promise.allSettled(
+        ownedTreatmentLeadIds.map((leadId) =>
+          heartbeatLeadTreatment(leadId),
+        ),
+      );
+      if (results.some((result) => result.status === "rejected")) {
+        void refetch();
+      }
     };
-    window.addEventListener("storage", syncTreatments);
-    return () => window.removeEventListener("storage", syncTreatments);
-  }, []);
+    const interval = window.setInterval(() => void renewLocks(), 30_000);
+    return () => window.clearInterval(interval);
+  }, [ownedTreatmentLeadIds, refetch]);
 
   useEffect(() => {
     if (!transitionCue) return;
@@ -556,7 +582,7 @@ export default function CommercialDashboardPage() {
     });
   };
 
-  const toggleTreatment = (lead: CommercialLead) => {
+  const toggleTreatment = async (lead: CommercialLead) => {
     if (lead.treatment && lead.treatment.userId !== currentUserId) {
       setToast(
         `${lead.company} est déjà en traitement par ${lead.treatment.userName}.`,
@@ -564,26 +590,46 @@ export default function CommercialDashboardPage() {
       return;
     }
 
-    const releasing = lead.treatment?.userId === currentUserId;
-    const nextTreatment: LeadTreatment | undefined = releasing
-      ? undefined
-      : {
-          userId: currentUserId,
-          userName: currentUserName,
-          startedAt: new Date().toISOString(),
-        };
-    updateLocalLead(lead.id, { treatment: nextTreatment });
-    setTreatmentStore((current) => {
-      const next = { ...current };
-      if (nextTreatment) next[lead.id] = nextTreatment;
-      else delete next[lead.id];
-      return next;
+    try {
+      const releasing = lead.treatment?.userId === currentUserId;
+      const result = releasing
+        ? await releaseLeadTreatment(lead.id)
+        : await acquireLeadTreatment(lead.id);
+      updateLocalLead(lead.id, {
+        treatment: result.treatment ?? undefined,
+        ...(result.version ? { version: result.version } : {}),
+      });
+      setToast(
+        releasing
+          ? `${lead.company} est de nouveau disponible pour l’équipe.`
+          : `Traitement de ${lead.company} démarré par vous.`,
+      );
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Le verrou de traitement n’a pas pu être modifié.";
+      setToast(message);
+      void refetch();
+    }
+  };
+
+  const ensureTreatment = async (lead: CommercialLead) => {
+    if (lead.treatment?.userId === currentUserId) return lead.treatment;
+    if (lead.treatment) {
+      throw new Error(
+        `${lead.treatment.userName} traite actuellement ce lead.`,
+      );
+    }
+    const result = await acquireLeadTreatment(lead.id);
+    if (!result.treatment) {
+      throw new Error("Le verrou de traitement n’a pas été obtenu.");
+    }
+    updateLocalLead(lead.id, {
+      treatment: result.treatment,
+      ...(result.version ? { version: result.version } : {}),
     });
-    setToast(
-      lead.treatment?.userId === currentUserId
-        ? `${lead.company} est de nouveau disponible pour l’équipe.`
-        : `Traitement de ${lead.company} démarré par vous.`,
-    );
+    return result.treatment;
   };
 
   const getLeadCardRect = (leadId: string): DOMRect | undefined =>
@@ -724,17 +770,17 @@ export default function CommercialDashboardPage() {
       return;
     }
 
-    if (!lead.treatment) {
-      const nextTreatment: LeadTreatment = {
-        userId: currentUserId,
-        userName: currentUserName,
-        startedAt: new Date().toISOString(),
-      };
-      updateLocalLead(lead.id, { treatment: nextTreatment });
-      setTreatmentStore((current) => ({
-        ...current,
-        [lead.id]: nextTreatment,
-      }));
+    try {
+      await ensureTreatment(lead);
+    } catch (error) {
+      const message = getMailApiErrorMessage(
+        error,
+        "Ce lead ne peut pas être verrouillé pour le moment.",
+      );
+      setActionError(message);
+      setToast(message);
+      void refetch();
+      return;
     }
     setDetailsLeadId(null);
 
@@ -784,14 +830,6 @@ export default function CommercialDashboardPage() {
           error instanceof Error
             ? error.message
             : "La prise en charge n’a pas pu être enregistrée.";
-        if (isTakeLeadAction && !lead.treatment) {
-          updateLocalLead(lead.id, { treatment: undefined });
-          setTreatmentStore((current) => {
-            const next = { ...current };
-            delete next[lead.id];
-            return next;
-          });
-        }
         setActionError(message);
         setToast(
           isTakeLeadAction
@@ -1008,6 +1046,7 @@ export default function CommercialDashboardPage() {
     const sourceRect = getLeadCardRect(lead.id);
 
     try {
+      await ensureTreatment(lead);
       await executeCommercialLeadAction(actionDefinition.id, {
         lead,
         action,
@@ -1025,8 +1064,11 @@ export default function CommercialDashboardPage() {
         openDetails: (value) => setDetailsLeadId(value.id),
         showToast: setToast,
       });
-    } catch {
-      setToast("L’action n’a pas pu être exécutée.");
+    } catch (error) {
+      setToast(
+        getMailApiErrorMessage(error, "L’action n’a pas pu être exécutée."),
+      );
+      void refetch();
     }
   };
 
@@ -1157,6 +1199,15 @@ export default function CommercialDashboardPage() {
     setPriorityOnly(false);
   };
 
+  const realtimeLabel =
+    realtimeStatus === "connected"
+      ? "Temps réel actif"
+      : realtimeStatus === "connecting"
+        ? "Connexion temps réel…"
+        : realtimeStatus === "reconnecting"
+          ? "Reconnexion temps réel…"
+          : "Temps réel indisponible";
+
   return (
     <section className={styles.page}>
       <div className={styles.viewBar}>
@@ -1189,8 +1240,8 @@ export default function CommercialDashboardPage() {
           </button>
         </div>
         <div className={styles.viewContext}>
-          <span className={styles.liveDot} />
-          <span>Données synchronisées</span>
+          <span className={styles.liveDot} data-status={realtimeStatus} />
+          <span>{realtimeLabel}</span>
           <strong>{currentProject?.name ?? "Projet actif"}</strong>
         </div>
       </div>

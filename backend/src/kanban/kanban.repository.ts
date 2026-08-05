@@ -62,6 +62,55 @@ export type TransitionInput = {
   quote?: QuoteInput;
 };
 
+export type LeadTreatmentSnapshot = {
+  project_id: string;
+  version: number;
+  treatment_commercial_id: string | null;
+  treatment_started_at: string | null;
+  treatment_expires_at: string | null;
+  treatment_commercial:
+    | {
+        id: string;
+        first_name: string;
+        last_name: string;
+      }
+    | Array<{
+        id: string;
+        first_name: string;
+        last_name: string;
+      }>
+    | null;
+};
+
+const KANBAN_LEAD_SELECT = `
+  *,
+  treatment_commercial:commercial_accounts!qualified_leads_treatment_commercial_id_fkey (
+    id,
+    first_name,
+    last_name
+  ),
+  interactions (
+    id,
+    type,
+    auteur_type,
+    contenu,
+    date_planifiee,
+    duree_appel,
+    statut_communication,
+    created_at
+  ),
+  devis (
+    id,
+    devis_number,
+    devis_status,
+    amount_ttc,
+    devise,
+    pdf_url,
+    public_token_encrypted,
+    created_at
+  )
+`;
+
 @Injectable()
 export class KanbanRepository {
   private readonly logger = new Logger(KanbanRepository.name);
@@ -89,6 +138,10 @@ export class KanbanRepository {
       })),
       p_quote_id: transition.quote?.idQuote ?? null,
       p_quote_status: transition.quote?.quoteStatus ?? null,
+      p_commercial_id:
+        transition.interactions.find((interaction) => interaction.idCommercial)
+          ?.idCommercial ?? null,
+      p_expected_version: null,
     });
 
     if (error) {
@@ -143,6 +196,14 @@ export class KanbanRepository {
         throw new BadRequestException(
           'Identifiant ou format de donnée invalide.',
         );
+      case 'P0003':
+        throw new ConflictException(
+          'Ce lead a été modifié par un autre utilisateur. Actualisez la carte.',
+        );
+      case 'P0004':
+        throw new ConflictException(
+          'Ce lead est actuellement traité par un autre commercial.',
+        );
       default:
         throw new InternalServerErrorException(fallbackMessage);
     }
@@ -157,21 +218,7 @@ export class KanbanRepository {
   async getLeadsByStatus(status: string[], projectId: string, search?: string) {
     let query = this.supabase
       .from('qualified_leads')
-      .select(
-        `
-                *,
-                devis (
-                  id,
-                  devis_number,
-                  devis_status,
-                  amount_ttc,
-                  devise,
-                  pdf_url,
-                  public_token_encrypted,
-                  created_at
-                )
-            `,
-      )
+      .select(KANBAN_LEAD_SELECT)
       .eq('project_id', projectId)
       .in('lead_status', status);
 
@@ -203,6 +250,88 @@ export class KanbanRepository {
             : lead.devis,
       })),
     };
+  }
+
+  async getLeadTreatmentSnapshot(
+    leadId: string,
+  ): Promise<LeadTreatmentSnapshot | null> {
+    const { data, error } = await this.supabase
+      .from('qualified_leads')
+      .select(
+        `
+          project_id,
+          version,
+          treatment_commercial_id,
+          treatment_started_at,
+          treatment_expires_at,
+          treatment_commercial:commercial_accounts!qualified_leads_treatment_commercial_id_fkey (
+            id,
+            first_name,
+            last_name
+          )
+        `,
+      )
+      .eq('id', leadId)
+      .maybeSingle();
+
+    if (error) {
+      this.handleError(
+        'getLeadTreatmentSnapshot',
+        error,
+        'Impossible de récupérer le verrou du lead.',
+      );
+    }
+
+    return data as LeadTreatmentSnapshot | null;
+  }
+
+  async acquireLeadTreatment(
+    leadId: string,
+    commercialId: string,
+    ttlSeconds = 120,
+  ): Promise<boolean> {
+    return this.runTreatmentRpc('kanban_acquire_lead_treatment', {
+      p_lead_id: leadId,
+      p_commercial_id: commercialId,
+      p_ttl_seconds: ttlSeconds,
+    });
+  }
+
+  async heartbeatLeadTreatment(
+    leadId: string,
+    commercialId: string,
+    ttlSeconds = 120,
+  ): Promise<boolean> {
+    return this.runTreatmentRpc('kanban_heartbeat_lead_treatment', {
+      p_lead_id: leadId,
+      p_commercial_id: commercialId,
+      p_ttl_seconds: ttlSeconds,
+    });
+  }
+
+  async releaseLeadTreatment(
+    leadId: string,
+    commercialId: string,
+  ): Promise<boolean> {
+    return this.runTreatmentRpc('kanban_release_lead_treatment', {
+      p_lead_id: leadId,
+      p_commercial_id: commercialId,
+    });
+  }
+
+  private async runTreatmentRpc(
+    functionName: string,
+    parameters: Record<string, string | number>,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc(functionName, parameters);
+    if (error) {
+      this.handleError(
+        functionName,
+        error,
+        'Impossible de mettre à jour le verrou de traitement.',
+      );
+    }
+    return data === true;
   }
 
   private addPublicUrl<T extends { public_token_encrypted?: string | null }>(

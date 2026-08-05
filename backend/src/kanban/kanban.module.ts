@@ -9,8 +9,11 @@ import { DevisAEnvoyerColumnService } from './columns/devis-a-envoyer/devis-a-en
 import { ARecontacterColumnService } from './columns/a_recontacter/a-recontacter.service';
 import { DevisEnvoyeColumnService } from './columns/devis-envoye/devis-envoye.service';
 import { AReponduColumnService } from './columns/a-repondu/a-repondu.service';
+import { ProjectsModule } from 'src/projects/projects.module';
+import { KanbanRealtimeService } from './kanban-realtime.service';
 
 @Module({
+  imports: [ProjectsModule],
   controllers: [KanbanController],
   providers: [
     KanbanService,
@@ -21,7 +24,8 @@ import { AReponduColumnService } from './columns/a-repondu/a-repondu.service';
     DevisAEnvoyerColumnService,
     ARecontacterColumnService,
     DevisEnvoyeColumnService,
-    AReponduColumnService
+    AReponduColumnService,
+    KanbanRealtimeService,
   ],
   exports: [KanbanService],
 })
