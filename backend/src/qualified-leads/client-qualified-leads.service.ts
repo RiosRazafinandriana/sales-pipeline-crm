@@ -7,15 +7,6 @@ import { PaginatedDashboardResponseDto } from "./dto/paginated-dashboard-respons
 export class ClientQualifiedLeadsService {
     constructor(private readonly qualifiedRepository: QualifiedLeadsRepository){}
 
-    async getQualifiedLeads(){
-        return this.qualifiedRepository.getQualifiedLeads()
-    }
-
-    async countNewQualifiedLeads(){
-        const count = await this.qualifiedRepository.countNewQualifiedLeads()
-        return count ?? 0
-    }
-
     async getQualifiedLeadsForDashboard(
         projectId: string,
         page: number = 1,
