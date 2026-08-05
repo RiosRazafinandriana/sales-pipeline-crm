@@ -31,17 +31,6 @@ Tout `projectId`, `leadId` ou `quoteId` qui arrive par la query, l'URL ou le bod
 
 Le même service d'insertion est aussi utilisé pour tracer un message après `POST /api/commercial/mail/send` : l'envoi du mail est bien attribué à l'utilisateur authentifié, mais le rattachement de l'interaction au lead reste sans contrôle tenant.
 
-### Aucun filtre projet
-
-Ces deux routes ne prennent pas de `projectId`. La première retourne les lignes de `qualified_leads` sans aucun filtre ; la seconde applique seulement une fenêtre temporelle de 72 heures et retourne un compteur global. N'importe quel client authentifié peut donc lire les leads de **tous** les tenants ou leur volume récent, sans avoir à deviner un UUID.
-
-- `GET /api/client/qualifiedleads`
-- `GET /api/client/qualifiedleads/new/count`
-
-Si ces routes restent nécessaires, elles doivent recevoir un projet et appliquer le contrôle commun. Sinon, leur suppression est préférable à la conservation d'endpoints globaux.
-
-`GET /api/utilisateurs/count` cumule deux problèmes : son compteur de commerciaux est global et son repository interroge `utilisateurs`, table absente du schéma versionné qui utilise `users` et `commercial_accounts`. Sauf dépendance à une vue legacy non versionnée, la route est cassée ; il faut la migrer ou la supprimer.
-
 ### Aucun contrôle de rôle sur les métriques historiques
 
 `src/automation/automation-logs.controller.ts` n'a **ni `@UseGuards(RolesGuard)` ni `@Roles()`**. Seul l'`AuthGuard` global s'applique, donc tout utilisateur authentifié y accède, client comme commercial.
