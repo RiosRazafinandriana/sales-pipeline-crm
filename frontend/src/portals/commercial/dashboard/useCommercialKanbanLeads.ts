@@ -1,4 +1,5 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { queryKeys } from "@/shared/api/queryKeys"; // ⚠️ adapte le chemin si besoin
 import { fetchCommercialKanbanLeadsByStatus } from "./commercialDashboard.api";
 import { ALL_PIPELINE_STATUS_KEYS } from "./commercialDashboard.constants";
@@ -50,7 +51,7 @@ export function useCommercialKanbanLeads(
     },
   });
 
-  const refetch = async () => {
+  const refetch = useCallback(async () => {
     await Promise.all(
       ALL_PIPELINE_STATUS_KEYS.map((status) =>
         queryClient.invalidateQueries({
@@ -65,6 +66,6 @@ export function useCommercialKanbanLeads(
           queryKeys.leads.dashboard(projectId ?? "", { status }),
         ) ?? [],
     );
-  };
+  }, [projectId, queryClient]);
   return { data, isLoading, isError, refetch };
 }

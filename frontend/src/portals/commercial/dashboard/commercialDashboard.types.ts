@@ -17,6 +17,7 @@ export interface LeadTreatment {
   userId: string;
   userName: string;
   startedAt: string;
+  expiresAt: string;
 }
 
 export type CallCommunicationStatus =
@@ -38,6 +39,7 @@ export interface LeadInteraction {
 
 export interface CommercialLead {
   id: string;
+  version: number;
   leadStatus: LeadStatus;
   company: string;
   createdAt: string;

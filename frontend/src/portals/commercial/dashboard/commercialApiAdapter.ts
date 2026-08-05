@@ -16,6 +16,22 @@ export interface ApiKanbanLead {
   email: string;
   created_at: string;
   lead_status: string;
+  version?: number;
+  treatment_commercial_id?: string | null;
+  treatment_started_at?: string | null;
+  treatment_expires_at?: string | null;
+  treatment_commercial?:
+    | {
+        id: string;
+        first_name: string;
+        last_name: string;
+      }
+    | Array<{
+        id: string;
+        first_name: string;
+        last_name: string;
+      }>
+    | null;
   qualification_lead?: "chaud" | "tiede" | "froid" | string;
   scoring?: number;
   est_priorite?: boolean;
@@ -118,9 +134,18 @@ export function mapApiLeadToCommercialLead(
         interaction.type,
       ),
   );
+  const treatmentCommercial = Array.isArray(raw.treatment_commercial)
+    ? raw.treatment_commercial[0]
+    : raw.treatment_commercial;
+  const treatmentIsActive = Boolean(
+    raw.treatment_commercial_id &&
+      raw.treatment_expires_at &&
+      new Date(raw.treatment_expires_at).getTime() > Date.now(),
+  );
 
   return {
     id: raw.id,
+    version: raw.version ?? 1,
     leadStatus,
     company: raw.full_name || "Contact sans nom",
     email: raw.email ?? "",
@@ -145,7 +170,16 @@ export function mapApiLeadToCommercialLead(
     isPriority: raw.est_priorite ?? false,
     comments: [],
     interactions,
-    treatment: undefined,
+    treatment: treatmentIsActive
+      ? {
+          userId: raw.treatment_commercial_id as string,
+          userName: treatmentCommercial
+            ? `${treatmentCommercial.first_name} ${treatmentCommercial.last_name}`.trim()
+            : "Un commercial",
+          startedAt: raw.treatment_started_at ?? raw.created_at,
+          expiresAt: raw.treatment_expires_at as string,
+        }
+      : undefined,
     responseLabel: undefined,
     overdue: undefined,
     dueToday: undefined,
@@ -240,6 +274,46 @@ export async function setCommercialLeadPriority(
     { priority },
   );
   return response.data;
+}
+
+export type TreatmentResponse = {
+  success: boolean;
+  data: {
+    treatment: {
+      userId: string;
+      userName: string;
+      startedAt: string;
+      expiresAt: string;
+    } | null;
+    version?: number;
+  };
+};
+
+export async function acquireCommercialLeadTreatment(
+  leadId: string,
+): Promise<TreatmentResponse['data']> {
+  const { data } = await apiClient.post<TreatmentResponse>(
+    commercialApiConfig.treatmentPath(leadId),
+  );
+  return data.data;
+}
+
+export async function heartbeatCommercialLeadTreatment(
+  leadId: string,
+): Promise<TreatmentResponse['data']> {
+  const { data } = await apiClient.patch<TreatmentResponse>(
+    commercialApiConfig.treatmentHeartbeatPath(leadId),
+  );
+  return data.data;
+}
+
+export async function releaseCommercialLeadTreatment(
+  leadId: string,
+): Promise<TreatmentResponse['data']> {
+  const { data } = await apiClient.delete<TreatmentResponse>(
+    commercialApiConfig.treatmentPath(leadId),
+  );
+  return data.data;
 }
 
 export interface CommercialAccount {

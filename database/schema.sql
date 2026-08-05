@@ -99,7 +99,12 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
 	"custom_fields_value" JSONB,
-	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+	"updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+	"version" BIGINT NOT NULL DEFAULT 1,
+	"treatment_commercial_id" UUID REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
+	"treatment_started_at" TIMESTAMP WITH TIME ZONE,
+	"treatment_expires_at" TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS "devis" (
@@ -313,6 +318,9 @@ CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_timestamp ON automation_
 -- Résolution d'un scénario par son projet (isolation tenant).
 CREATE INDEX IF NOT EXISTS idx_make_automations_project ON public.make_automations (project_id);
 CREATE INDEX IF NOT EXISTS "idx_qualified_leads_project_status" ON "qualified_leads"("project_id", "lead_status");
+CREATE INDEX IF NOT EXISTS "idx_qualified_leads_treatment_expiry"
+	ON "qualified_leads"("treatment_expires_at")
+	WHERE "treatment_commercial_id" IS NOT NULL;
 
 -- Index trigram pour accélérer la recherche par nom/email (ILIKE '%terme%') du kanban
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -331,18 +339,125 @@ CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 -- Aucune règle métier, aucune validation : le statut cible et le type des
 -- interactions sont décidés par le module kanban du backend, la fonction se
 -- contente de les écrire.
+CREATE OR REPLACE FUNCTION qualified_leads_touch_version()
+RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+    NEW.updated_at := NOW();
+    IF NEW.version = OLD.version THEN
+        NEW.version := OLD.version + 1;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS qualified_leads_touch_version_trigger ON qualified_leads;
+CREATE TRIGGER qualified_leads_touch_version_trigger
+BEFORE UPDATE ON qualified_leads
+FOR EACH ROW EXECUTE FUNCTION qualified_leads_touch_version();
+
+CREATE OR REPLACE FUNCTION kanban_acquire_lead_treatment(
+    p_lead_id UUID,
+    p_commercial_id UUID,
+    p_ttl_seconds INTEGER DEFAULT 120
+)
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_acquired BOOLEAN;
+BEGIN
+    UPDATE qualified_leads
+       SET treatment_commercial_id = p_commercial_id,
+           treatment_started_at = CASE
+               WHEN treatment_commercial_id = p_commercial_id
+                   THEN COALESCE(treatment_started_at, NOW())
+               ELSE NOW()
+           END,
+           treatment_expires_at = NOW() + make_interval(secs => p_ttl_seconds)
+     WHERE id = p_lead_id
+       AND (treatment_commercial_id IS NULL
+            OR treatment_expires_at IS NULL
+            OR treatment_expires_at <= NOW()
+            OR treatment_commercial_id = p_commercial_id)
+    RETURNING TRUE INTO v_acquired;
+    RETURN COALESCE(v_acquired, FALSE);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION kanban_heartbeat_lead_treatment(
+    p_lead_id UUID,
+    p_commercial_id UUID,
+    p_ttl_seconds INTEGER DEFAULT 120
+)
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_renewed BOOLEAN;
+BEGIN
+    UPDATE qualified_leads
+       SET treatment_expires_at = NOW() + make_interval(secs => p_ttl_seconds)
+     WHERE id = p_lead_id
+       AND treatment_commercial_id = p_commercial_id
+       AND treatment_expires_at > NOW()
+    RETURNING TRUE INTO v_renewed;
+    RETURN COALESCE(v_renewed, FALSE);
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION kanban_release_lead_treatment(
+    p_lead_id UUID,
+    p_commercial_id UUID
+)
+RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE v_released BOOLEAN;
+BEGIN
+    UPDATE qualified_leads
+       SET treatment_commercial_id = NULL,
+           treatment_started_at = NULL,
+           treatment_expires_at = NULL
+     WHERE id = p_lead_id
+       AND treatment_commercial_id = p_commercial_id
+    RETURNING TRUE INTO v_released;
+    RETURN COALESCE(v_released, FALSE);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION kanban_acquire_lead_treatment(UUID, UUID, INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION kanban_heartbeat_lead_treatment(UUID, UUID, INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION kanban_release_lead_treatment(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION kanban_acquire_lead_treatment(UUID, UUID, INTEGER) TO service_role;
+GRANT EXECUTE ON FUNCTION kanban_heartbeat_lead_treatment(UUID, UUID, INTEGER) TO service_role;
+GRANT EXECUTE ON FUNCTION kanban_release_lead_treatment(UUID, UUID) TO service_role;
+
+DROP FUNCTION IF EXISTS kanban_apply_transition(UUID, TEXT, JSONB, UUID, TEXT);
 CREATE OR REPLACE FUNCTION kanban_apply_transition(
     p_lead_id uuid,
     p_lead_status text,
     p_interactions jsonb,
-	p_quote_id uuid DEFAULT NULL,       
-    p_quote_status text DEFAULT NULL    
+	p_quote_id uuid DEFAULT NULL,
+    p_quote_status text DEFAULT NULL,
+    p_commercial_id uuid DEFAULT NULL,
+    p_expected_version bigint DEFAULT NULL
 )
 RETURNS void
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
+DECLARE
+    v_lead qualified_leads%ROWTYPE;
 BEGIN
+    SELECT * INTO v_lead
+      FROM qualified_leads
+     WHERE id = p_lead_id
+       FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Lead introuvable' USING ERRCODE = 'P0002';
+    END IF;
+    IF p_expected_version IS NOT NULL AND v_lead.version <> p_expected_version THEN
+        RAISE EXCEPTION 'Version du lead obsolète' USING ERRCODE = 'P0003';
+    END IF;
+    IF v_lead.treatment_commercial_id IS NOT NULL
+       AND v_lead.treatment_expires_at > NOW()
+       AND v_lead.treatment_commercial_id <> p_commercial_id THEN
+        RAISE EXCEPTION 'Lead verrouillé par un autre commercial' USING ERRCODE = 'P0004';
+    END IF;
+
     UPDATE qualified_leads
        SET lead_status = p_lead_status
      WHERE id = p_lead_id;
@@ -380,6 +495,102 @@ BEGIN
     END IF;
 END;
 $$;
+
+-- Les mutations sont publiées dans un canal Supabase privé. Le backend est le
+-- seul abonné à ce canal et retransmet ensuite les événements via SSE aux
+-- commerciaux autorisés sur le projet.
+CREATE OR REPLACE FUNCTION kanban_broadcast_lead_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, realtime AS $$
+DECLARE
+    v_project_id UUID;
+    v_lead_id UUID;
+    v_version BIGINT;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        v_project_id := OLD.project_id;
+        v_lead_id := OLD.id;
+        v_version := OLD.version;
+    ELSE
+        v_project_id := NEW.project_id;
+        v_lead_id := NEW.id;
+        v_version := NEW.version;
+    END IF;
+
+    PERFORM realtime.send(
+        jsonb_build_object(
+            'entity', 'lead',
+            'operation', lower(TG_OP),
+            'projectId', v_project_id,
+            'leadId', v_lead_id,
+            'previousStatus', CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE OLD.lead_status END,
+            'nextStatus', CASE WHEN TG_OP = 'DELETE' THEN NULL ELSE NEW.lead_status END,
+            'version', v_version,
+            'occurredAt', NOW()
+        ),
+        'kanban.changed',
+        'kanban-events',
+        TRUE
+    );
+
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION kanban_broadcast_related_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, realtime AS $$
+DECLARE
+    v_lead_id UUID;
+    v_entity TEXT;
+    v_lead qualified_leads%ROWTYPE;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        v_lead_id := OLD.qualified_lead_id;
+    ELSE
+        v_lead_id := NEW.qualified_lead_id;
+    END IF;
+    v_entity := CASE WHEN TG_TABLE_NAME = 'interactions' THEN 'interaction' ELSE 'quote' END;
+
+    SELECT * INTO v_lead FROM qualified_leads WHERE id = v_lead_id;
+    IF FOUND THEN
+        PERFORM realtime.send(
+            jsonb_build_object(
+                'entity', v_entity,
+                'operation', lower(TG_OP),
+                'projectId', v_lead.project_id,
+                'leadId', v_lead.id,
+                'previousStatus', v_lead.lead_status,
+                'nextStatus', v_lead.lead_status,
+                'version', v_lead.version,
+                'occurredAt', NOW()
+            ),
+            'kanban.changed',
+            'kanban-events',
+            TRUE
+        );
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS qualified_leads_kanban_broadcast ON qualified_leads;
+CREATE TRIGGER qualified_leads_kanban_broadcast
+AFTER INSERT OR UPDATE OR DELETE ON qualified_leads
+FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_lead_change();
+
+DROP TRIGGER IF EXISTS interactions_kanban_broadcast ON interactions;
+CREATE TRIGGER interactions_kanban_broadcast
+AFTER INSERT OR UPDATE OR DELETE ON interactions
+FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_related_change();
+
+DROP TRIGGER IF EXISTS devis_kanban_broadcast ON devis;
+CREATE TRIGGER devis_kanban_broadcast
+AFTER INSERT OR UPDATE OR DELETE ON devis
+FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_related_change();
 
 -- =============================================================================
 -- POLITIQUES RLS

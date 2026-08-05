@@ -1,12 +1,15 @@
 export {
   addCommercialCommentaire as addCommentaire,
+  acquireCommercialLeadTreatment as acquireLeadTreatment,
   applyCommercialKanbanTransition,
   type ApiKanbanLead,
   type CallOutcome,
   type Commentaire,
   fetchCommercialKanbanLeadsByStatus,
   getCommercialCommentairesByLead as getCommentairesByLead,
+  heartbeatCommercialLeadTreatment as heartbeatLeadTreatment,
   recordCommercialCallOutcome as recordCallOutcome,
+  releaseCommercialLeadTreatment as releaseLeadTreatment,
   setCommercialLeadPriority as setLeadPriority,
   type UpdateLeadStatusResponse,
 } from "./commercialApiAdapter";
