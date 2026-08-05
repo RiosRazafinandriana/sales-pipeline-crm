@@ -1,4 +1,15 @@
 -- =============================================================================
+-- Schéma de référence Monetiq Flow
+--
+-- Ce fichier a déjà divergé de la base réelle par le passé. Dernier alignement
+-- vérifié par introspection de la base Supabase le 2026-08-05 : colonnes,
+-- types, nullabilité, clés étrangères, index, contraintes, fonctions,
+-- triggers et buckets de stockage des 15 tables du schéma `public`.
+-- Non vérifié à ce jour : les politiques RLS et les GRANT.
+-- Avant de vous appuyer dessus pour écrire une migration, revérifiez.
+-- =============================================================================
+
+-- =============================================================================
 -- TABLES
 -- =============================================================================
 
@@ -133,6 +144,10 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"public_accepted_at" TIMESTAMPTZ,
 	"public_rejected_at" TIMESTAMPTZ,
 	"public_rejection_reason" TEXT,
+	-- Refus enregistré côté commercial, distinct du refus via le lien public.
+	-- Déclarées jusqu'ici uniquement dans backend/src/devis/public/quote-public.sql.
+	"rejected_at" TIMESTAMPTZ,
+	"rejection_reason" TEXT,
 	"line_items" JSONB,
 	"template_snapshot" JSONB,
     "offer_name" TEXT,
@@ -168,7 +183,10 @@ ALTER TABLE IF EXISTS "devis"
 	ADD COLUMN IF NOT EXISTS "public_viewed_at" TIMESTAMPTZ,
 	ADD COLUMN IF NOT EXISTS "public_accepted_at" TIMESTAMPTZ,
 	ADD COLUMN IF NOT EXISTS "public_rejected_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "public_rejection_reason" TEXT;
+	ADD COLUMN IF NOT EXISTS "public_rejection_reason" TEXT,
+	ADD COLUMN IF NOT EXISTS "signed_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "rejected_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "rejection_reason" TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
 	ON "devis" ("public_token_hash")
@@ -310,7 +328,11 @@ CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, c
 
 
 -- Index pour accélérer les recherches par statut Make
-CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
+-- ATTENTION : cet index est déclaré ici mais N'EXISTE PAS dans la base de
+-- production (audit du 2026-08-05). Il manquait aussi le IF NOT EXISTS, ce qui
+-- faisait échouer tout rejeu complet du script. À créer ou à retirer, à
+-- trancher avec l'équipe.
+CREATE INDEX IF NOT EXISTS idx_make_automations_status ON public.make_automations(last_status);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
 -- Vue journée du portail client : logs d'un scénario sur une plage horaire.
@@ -321,6 +343,9 @@ CREATE INDEX IF NOT EXISTS "idx_qualified_leads_project_status" ON "qualified_le
 CREATE INDEX IF NOT EXISTS "idx_qualified_leads_treatment_expiry"
 	ON "qualified_leads"("treatment_expires_at")
 	WHERE "treatment_commercial_id" IS NOT NULL;
+-- Présent en base. Redondant avec l'index unique quote_templates_project_id_key
+-- qui couvre déjà project_id : candidat à la suppression.
+CREATE INDEX IF NOT EXISTS idx_quote_templates_project ON quote_templates (project_id);
 
 -- Index trigram pour accélérer la recherche par nom/email (ILIKE '%terme%') du kanban
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
@@ -653,10 +678,18 @@ CREATE INDEX IF NOT EXISTS idx_project_services_project_active
 
 ALTER TABLE public.quote_templates
     ADD COLUMN IF NOT EXISTS logo_path TEXT NULL,
+    ADD COLUMN IF NOT EXISTS logo_mime_type TEXT NULL,
     ADD COLUMN IF NOT EXISTS cover_image_path TEXT NULL;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-template-assets', 'quote-template-assets', false, 5242880,
+        ARRAY['image/png', 'image/jpeg'])
+ON CONFLICT (id) DO NOTHING;
+
+-- Bucket présent en base mais qui n'avait jamais été reporté ici (audit du
+-- 2026-08-05). Images embarquées dans les devis, plafonnées à 2 Mo.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('quote-assets', 'quote-assets', false, 2097152,
         ARRAY['image/png', 'image/jpeg'])
 ON CONFLICT (id) DO NOTHING;
 
