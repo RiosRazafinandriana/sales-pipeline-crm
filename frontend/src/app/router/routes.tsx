@@ -26,8 +26,12 @@ export const appRoutes = [
       { path: "/admin", element: <Navigate to={routes.adminDashboard} replace /> },
       {
         element: <ProjectGuard />,
-        children: [clientRoutes, commercialRoutes],
+        children: [commercialRoutes],
       },
+      // Le portail client porte sa propre garde projet en interne : sa page
+      // Commerciaux est à périmètre compte et doit s'afficher même quand aucun
+      // projet n'est sélectionné.
+      clientRoutes,
       adminRoutes,
     ],
   },

@@ -4,6 +4,7 @@ import {
   CreditCard,
   FileText,
   Settings,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -44,6 +45,12 @@ export const clientNavigation: NavigationItem[] = [
     label: "Rapports",
     to: "/client/reports",
     icon: BarChart3,
+  },
+  {
+    label: "Commerciaux",
+    to: "/client/commerciaux",
+    icon: UserCog,
+    permission: "commercials:manage",
   },
   {
     label: "Paramètres",

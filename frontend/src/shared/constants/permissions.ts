@@ -7,6 +7,7 @@ export type Permission =
   | "leads:read"
   | "quotes:read"
   | "automations:read"
+  | "commercials:manage"
   | "users:manage"
   | "tenants:manage";
 
@@ -16,6 +17,7 @@ export const rolePermissions: Record<AppRole, Permission[]> = {
     "leads:read",
     "quotes:read",
     "automations:read",
+    "commercials:manage",
     "users:manage",
     "tenants:manage",
   ],
@@ -24,6 +26,7 @@ export const rolePermissions: Record<AppRole, Permission[]> = {
     "leads:read",
     "quotes:read",
     "automations:read",
+    "commercials:manage",
   ],
   [ROLES.commercial]: ["commercial:access", "leads:read", "quotes:read"],
 };
