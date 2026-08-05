@@ -139,6 +139,19 @@
   margin: 0 0 12px;
 }
 
+/*
+  Mention de fraîcheur : délibérément discrète, elle qualifie les chiffres
+  au-dessus sans leur disputer l'attention.
+*/
+.syncNotice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
 .metric {
   padding: 12px 14px;
   border: 1px solid var(--border-subtle);

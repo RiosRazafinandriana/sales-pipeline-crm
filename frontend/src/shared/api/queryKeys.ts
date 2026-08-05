@@ -5,12 +5,11 @@ export const queryKeys = {
     detail: (projectId: string) => ["projects", projectId] as const,
   },
 
-  users: {
-    all: (projectId: string) => ["projects", projectId, "users"] as const,
-    list: (projectId: string) =>
-      ["projects", projectId, "users", "list"] as const,
-    detail: (projectId: string, userId: string) =>
-      ["projects", projectId, "users", userId] as const,
+  // Périmètre compte et non projet : un commercial peut être affecté à
+  // plusieurs projets, ou à aucun.
+  commercials: {
+    all: ["commercials"] as const,
+    list: ["commercials", "list"] as const,
   },
 
   leads: {
@@ -51,8 +50,10 @@ export const queryKeys = {
     all: (projectId: string) => ["projects", projectId, "automations"] as const,
     list: (projectId: string) =>
       ["projects", projectId, "automations", "list"] as const,
-    detail: (projectId: string, automationId: string) =>
-      ["projects", projectId, "automations", automationId] as const,
+    detail: (projectId: string, automationId: string, day?: string) =>
+      day
+        ? (["projects", projectId, "automations", automationId, day] as const)
+        : (["projects", projectId, "automations", automationId] as const),
     logs: (projectId: string, range?: string) =>
       range
         ? (["projects", projectId, "automations", "logs", range] as const)

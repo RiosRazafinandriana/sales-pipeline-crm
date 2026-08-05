@@ -9,6 +9,10 @@ import {
 } from '@nestjs/common';
 import { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
+import type {
+  InteractionCommercialDto,
+  InteractionHistoryItemDto,
+} from './dto';
 
 // Ligne prête à insérer dans `interactions` (colonnes snake_case du schéma).
 // Les colonnes non pertinentes pour un type donné restent à null.
@@ -25,6 +29,33 @@ export interface InteractionRow {
   // à terme. Nulle sur les types qui n'en portent pas.
   date_planifiee: string | null;
 }
+
+export interface PersistedInteractionRecord extends InteractionRow {
+  id: string;
+  devis_id: string | null;
+  created_at: string | null;
+}
+
+export interface LeadProjectRecord {
+  id: string;
+  project_id: string;
+}
+
+interface RawInteractionHistoryRecord extends Omit<
+  InteractionHistoryItemDto,
+  'commercial_accounts'
+> {
+  commercial_accounts:
+    InteractionCommercialDto | InteractionCommercialDto[] | null;
+}
+
+type QueryResult<T> = {
+  data: T;
+  error: PostgrestError | null;
+  count?: number | null;
+};
+
+const INTERACTION_HISTORY_PAGE_SIZE = 1000;
 
 @Injectable()
 export class InteractionsRepository {
@@ -65,12 +96,14 @@ export class InteractionsRepository {
     }
   }
 
-  async create(row: InteractionRow) {
-    const { data, error } = await this.supabase
+  async create(row: InteractionRow): Promise<PersistedInteractionRecord> {
+    const rawResult: unknown = await this.supabase
       .from('interactions')
       .insert(row)
       .select()
       .single();
+    const { data, error } =
+      rawResult as QueryResult<PersistedInteractionRecord>;
 
     if (error) {
       this.handleError(
@@ -85,11 +118,16 @@ export class InteractionsRepository {
 
   // Plusieurs lignes en une seule instruction : un appel et le rappel qu'il
   // programme sont insérés ensemble ou pas du tout.
-  async createMany(rows: InteractionRow[]) {
-    const { data, error } = await this.supabase
+  async createMany(
+    rows: InteractionRow[],
+  ): Promise<PersistedInteractionRecord[]> {
+    const rawResult: unknown = await this.supabase
       .from('interactions')
       .insert(rows)
       .select();
+    const { data, error } = rawResult as QueryResult<
+      PersistedInteractionRecord[] | null
+    >;
 
     if (error) {
       this.handleError(
@@ -102,8 +140,93 @@ export class InteractionsRepository {
     return data ?? [];
   }
 
-  async findCommentsByLeadId(leadId: string) {
-    const { data, error } = await this.supabase
+  async findLeadProjectById(leadId: string): Promise<LeadProjectRecord | null> {
+    const rawResult: unknown = await this.supabase
+      .from('qualified_leads')
+      .select('id, project_id')
+      .eq('id', leadId)
+      .maybeSingle();
+    const { data, error } = rawResult as QueryResult<LeadProjectRecord | null>;
+
+    if (error) {
+      this.handleError(
+        'findLeadProjectById',
+        error,
+        'Erreur lors de la récupération du lead.',
+      );
+    }
+
+    return data;
+  }
+
+  async findAllByLeadId(leadId: string): Promise<InteractionHistoryItemDto[]> {
+    const history: RawInteractionHistoryRecord[] = [];
+    let totalCount: number | null = null;
+    let offset = 0;
+
+    do {
+      const rawResult: unknown = await this.supabase
+        .from('interactions')
+        .select(
+          `
+            id,
+            qualified_lead_id,
+            commercial_id,
+            devis_id,
+            type,
+            canal,
+            auteur_type,
+            contenu,
+            date_planifiee,
+            duree_appel,
+            statut_communication,
+            created_at,
+            commercial_accounts (
+              id,
+              first_name,
+              last_name
+            )
+          `,
+          { count: 'exact' },
+        )
+        .eq('qualified_lead_id', leadId)
+        .order('created_at', { ascending: false, nullsFirst: false })
+        .order('id', { ascending: false })
+        .range(offset, offset + INTERACTION_HISTORY_PAGE_SIZE - 1);
+      const { data, error, count } = rawResult as QueryResult<
+        RawInteractionHistoryRecord[] | null
+      >;
+
+      if (error) {
+        this.handleError(
+          'findAllByLeadId',
+          error,
+          "Erreur lors de la récupération de l'historique des interactions.",
+        );
+      }
+
+      const page = data ?? [];
+      history.push(...page);
+      totalCount = count ?? totalCount;
+      offset += page.length;
+
+      if (page.length === 0) {
+        break;
+      }
+    } while (totalCount === null || history.length < totalCount);
+
+    return history.map((interaction) => ({
+      ...interaction,
+      commercial_accounts: Array.isArray(interaction.commercial_accounts)
+        ? (interaction.commercial_accounts[0] ?? null)
+        : interaction.commercial_accounts,
+    }));
+  }
+
+  async findCommentsByLeadId(
+    leadId: string,
+  ): Promise<Record<string, unknown>[]> {
+    const rawResult: unknown = await this.supabase
       .from('interactions')
       .select(
         `
@@ -120,11 +243,14 @@ export class InteractionsRepository {
       .eq('qualified_lead_id', leadId)
       .eq('type', 'commentaire')
       .order('created_at', { ascending: false });
+    const { data, error } = rawResult as QueryResult<
+      Record<string, unknown>[] | null
+    >;
 
     if (error) {
       throw new InternalServerErrorException(error.message);
     }
 
-    return data;
+    return data ?? [];
   }
 }

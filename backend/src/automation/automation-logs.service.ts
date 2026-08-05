@@ -14,12 +14,17 @@ interface MakeScenariosResponse {
   scenarios?: MakeScenario[];
 }
 
+/**
+ * Entrée du journal Make. `id` et `status` sont déclarés optionnels parce
+ * qu'ils le sont réellement : l'endpoint mélange les exécutions avec les
+ * événements de cycle de vie du scénario, qui n'en portent pas.
+ */
 interface MakeScenarioLog {
   imtId: string;
-  id: string;
+  id?: string;
   eventType?: string;
   type?: string;
-  status: number;
+  status?: number;
   timestamp: string | number | Date;
   duration?: number;
   operations?: number;
@@ -51,6 +56,50 @@ interface RawAutomationLog {
   duration_ms: number | null;
   status_code: number | null;
   timestamp_utc: string;
+}
+
+/**
+ * Convertit les entrées Make d'un scénario en lignes de `automation_logs`.
+ *
+ * L'endpoint `/logs` mélange deux natures d'entrées : les EXÉCUTIONS
+ * (`type: auto`, porteuses d'un `id`, d'un statut et d'une durée) et les
+ * ÉVÉNEMENTS DE CYCLE DE VIE du scénario (`start`, `modify`, `warning`), dont
+ * certains n'ont aucun `id`.
+ *
+ * Seules les exécutions sont conservées, pour deux raisons :
+ *
+ * 1. `execution_id` est NOT NULL. Comme l'insertion se fait en un seul lot,
+ *    une unique entrée sans `id` faisait rejeter tout le lot par Postgres, et
+ *    donc perdre l'intégralité des exécutions du scénario, à chaque passage du
+ *    cron. Douze des vingt-quatre scénarios actifs étaient dans ce cas.
+ * 2. Ces entrées n'ont pas de statut. Insérées, elles seraient arrivées avec
+ *    `status_code` à NULL et auraient été comptées comme des exécutions
+ *    réussies, alors qu'un démarrage de scénario n'est pas un traitement.
+ *
+ * Fonction pure, exportée pour être testée directement.
+ */
+export function buildLogRows(
+  scenario: MakeScenario,
+  logs: MakeScenarioLog[],
+): AutomationLogToSave[] {
+  return logs
+    .filter(
+      (log): log is MakeScenarioLog & { id: string; status: number } =>
+        Boolean(log.imtId) && Boolean(log.id) && typeof log.status === 'number',
+    )
+    .map((log) => ({
+      imt_id: log.imtId,
+      execution_id: log.id,
+      scenario_id: scenario.id,
+      scenario_name: scenario.name,
+      event_type: log.eventType ?? log.type,
+      status_code: log.status,
+      timestamp_utc: new Date(log.timestamp).toISOString(),
+      duration_ms: log.duration ?? 0,
+      operations_consumed: log.operations ?? 0,
+      transfer_bytes: log.transfer ?? 0,
+      error_details: log.error ? JSON.stringify(log.error) : null,
+    }));
 }
 
 interface ScenarioMetrics {
@@ -199,21 +248,7 @@ export class AutomationLogsService {
         return;
       }
 
-      const logsToSave: AutomationLogToSave[] = logs
-        .filter((log) => Boolean(log.imtId))
-        .map((log) => ({
-          imt_id: log.imtId,
-          execution_id: log.id,
-          scenario_id: scenario.id,
-          scenario_name: scenario.name,
-          event_type: log.eventType ?? log.type,
-          status_code: log.status,
-          timestamp_utc: new Date(log.timestamp).toISOString(),
-          duration_ms: log.duration ?? 0,
-          operations_consumed: log.operations ?? 0,
-          transfer_bytes: log.transfer ?? 0,
-          error_details: log.error ? JSON.stringify(log.error) : null,
-        }));
+      const logsToSave = buildLogRows(scenario, logs);
 
       if (logsToSave.length === 0) {
         this.logger.warn(

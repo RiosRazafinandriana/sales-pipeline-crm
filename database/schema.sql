@@ -27,13 +27,22 @@ CREATE TABLE IF NOT EXISTS "client_accounts" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- "account_id" est le client propriétaire du commercial. Nullable : la route
+-- admin de création n'en fournit pas, et une ligne à NULL reste invisible de
+-- tous les tenants puisque toute lecture filtre dessus.
 CREATE TABLE IF NOT EXISTS "commercial_accounts" (
     "id" UUID REFERENCES "users" ("id") ON DELETE CASCADE PRIMARY KEY,
     "first_name" TEXT NOT NULL,
     "last_name" TEXT NOT NULL,
+    "account_id" UUID REFERENCES "client_accounts"("id") ON DELETE CASCADE,
     "is_active" BOOLEAN DEFAULT true,
     "created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Mise à niveau idempotente pour les bases créées avant le rattachement des
+-- commerciaux à leur client (migration 20260805_commercial_accounts_account_id).
+ALTER TABLE IF EXISTS "commercial_accounts"
+    ADD COLUMN IF NOT EXISTS "account_id" UUID REFERENCES "client_accounts"("id") ON DELETE CASCADE;
 
 CREATE TABLE IF NOT EXISTS "projects" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -286,6 +295,8 @@ CREATE TABLE IF NOT EXISTS public.project_services (
 -- INDEX
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
+-- Liste des commerciaux d'un client, actifs d'abord (portail client).
+CREATE INDEX IF NOT EXISTS "idx_commercial_accounts_account" ON "commercial_accounts"("account_id", "is_active");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
 CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
 	ON "devis"("qualified_lead_id")
@@ -297,6 +308,10 @@ CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, c
 CREATE INDEX idx_make_automations_status ON public.make_automations(last_status);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
+-- Vue journée du portail client : logs d'un scénario sur une plage horaire.
+CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_timestamp ON automation_logs (scenario_id, timestamp_utc);
+-- Résolution d'un scénario par son projet (isolation tenant).
+CREATE INDEX IF NOT EXISTS idx_make_automations_project ON public.make_automations (project_id);
 CREATE INDEX IF NOT EXISTS "idx_qualified_leads_project_status" ON "qualified_leads"("project_id", "lead_status");
 
 -- Index trigram pour accélérer la recherche par nom/email (ILIKE '%terme%') du kanban

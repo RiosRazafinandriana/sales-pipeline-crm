@@ -17,6 +17,9 @@ import { RolesGuard } from './roles.guard';
   ],
   controllers: [AuthController],
   providers: [AuthGuard, RolesGuard, AuthService, AuthRepository],
-  exports: [AuthGuard, RolesGuard],
+  // AuthRepository est exporté pour que les modules qui créent ou modifient un
+  // compte (portail client : gestion des commerciaux) réutilisent les
+  // primitives d'auth au lieu de les redupliquer.
+  exports: [AuthGuard, RolesGuard, AuthRepository],
 })
 export class AuthModule {}
