@@ -51,33 +51,47 @@ export type AutomationGraph = {
   edges?: AutomationGraphEdge[];
 };
 
-/** Issue d'un lot. Dérivée de `status_code` côté API (3 = échec dans le service actuel). */
-export type AutomationBatchStatus = "success" | "partial" | "failed";
+/**
+ * Geste propre à l'automatisation, qui décide de toute sa mise en scène : le
+ * pictogramme animé au centre, le glyphe porté par les étiquettes en mouvement
+ * et le nœud de sortie.
+ *
+ * Un engrenage disait « traitement » sans rien dire de plus, et toutes les
+ * automatisations se ressemblant d'un projet à l'autre, chaque client voyait le
+ * même dessin. Une scène nomme ce que le scénario fait vraiment.
+ *
+ * `scoring` : un lead entre, il en ressort noté et rangé par température.
+ * `mailing` : un message part vers une personne.
+ * `handoff` : une carte de suivi est créée pour l'équipe commerciale.
+ * `generic` : scénario non documenté, repli neutre.
+ *
+ * Clé nommée et non composant React : le catalogue reste déclaratif, comme
+ * pour `accent` et `tone`.
+ */
+export type AutomationScene = "scoring" | "mailing" | "handoff" | "generic";
 
 /**
- * Nature de la sortie de l'automatisation, qui décide de la métaphore visuelle.
- * `database` : les leads qualifiés sont réenregistrés en base.
- * `recipients` : quelque chose part vers des personnes.
+ * Tranche de deux heures, telle que le serveur l'a déjà calculée.
+ *
+ * Le regroupement se fait côté API et non ici : l'heure d'une exécution se lit
+ * dans le fuseau du projet, que seul le serveur connaît. Un découpage refait
+ * dans le navigateur suivrait le fuseau du lecteur et placerait les mêmes
+ * exécutions dans des tranches différentes selon d'où l'on consulte.
+ *
+ * `startHour` suffit à situer la tranche : la grille est fixe, douze tranches
+ * de minuit à minuit. Le libellé se calcule à l'affichage.
  */
-export type AutomationOutputKind = "database" | "recipients";
-
-/**
- * Arrivée de leads. Volontairement dépouillée : une arrivée, c'est un instant
- * et un nombre. L'origine n'est pas représentée, les leads viennent de la base
- * et rien d'autre n'est promis que ce que `automation_logs` sait tenir.
- */
-export type AutomationPipelineBatch = {
-  id: string;
-  /**
-   * Horodatage d'arrivée, ISO 8601 AVEC offset ("2026-08-03T14:32:00+02:00").
-   * Source de vérité unique : le regroupement par tranche de deux heures, la
-   * frise et les délais d'animation en dérivent. Le libellé est calculé à
-   * l'affichage, jamais stocké : deux vérités divergeraient au premier
-   * changement d'heure.
-   */
-  receivedAt: string;
+export type AutomationDaySlot = {
+  /** Heure de début, de 0 à 22, dans le fuseau du projet. */
+  startHour: number;
   count: number;
-  status?: AutomationBatchStatus;
+  /**
+   * Part de `count` issue d'un rattrapage : une file vidée d'un coup après une
+   * reprise du scénario. Ces leads existent, mais ne sont pas arrivés à cette
+   * heure-là. Signalé plutôt que masqué, sinon la tranche se lirait comme un
+   * pic d'activité qui n'a pas eu lieu.
+   */
+  catchUp: number;
 };
 
 /**
@@ -98,33 +112,38 @@ export type AutomationPipelineDay = {
 export type AutomationPipelineInsights = {
   sourceTotal: number;
   sourcePeriod: string;
+  /** Heure de la dernière exécution, « 20:50 », ou tiret si la journée est vide. */
   lastEntryAt: string;
   day: AutomationPipelineDay;
-  /** Trié du plus ancien au plus récent. */
-  batches: AutomationPipelineBatch[];
+  /** Douze tranches ordonnées de 00h à 22h, tranches vides comprises. */
+  slots: AutomationDaySlot[];
   processingBatchLabel: string;
   processingCount: number;
   processingDuration: string;
-  processingThroughput: string;
+  /**
+   * Charge moyenne d'une exécution, « 14 opérations ».
+   *
+   * Remplace un débit en « leads/s » que rien ne permettait de calculer : les
+   * logs Make donnent une durée par exécution, pas un flux.
+   */
+  processingOperations: string;
   outputTotal: number;
   outputRate: string;
   lastOutputAt: string;
+  /** Total des exécutions de rattrapage de la journée. Zéro le reste du temps. */
+  catchUpTotal: number;
 };
 
 export type AutomationMetric = {
   id: string;
   label: string;
-  /**
-   * Valeur déjà formatée par la source.
-   * TODO: au branchement API, préférer { value: number; unit: string } et
-   * formater à l'affichage avec toLocaleString("fr-FR").
-   */
+  /** Déjà formatée en français : l'API renvoie des nombres, pas des libellés. */
   value: string;
   tone?: AutomationTone;
 };
 
 export type AutomationShowcase = {
-  /** Slug utilisé tel quel dans l'URL de détail. */
+  /** `scenario_id` Make, utilisé tel quel dans l'URL de détail. */
   id: string;
   name: string;
   /** Une phrase, affichée sur la carte de la liste. */
@@ -134,11 +153,11 @@ export type AutomationShowcase = {
   status: AutomationStatus;
   /** Déclencheur de l'automatisation, en clair. */
   trigger: string;
-  /** Nom exact du scénario Make. Clé de jointure avec /api/automation-metrics. */
+  /** Nom exact du scénario Make. Clé de jointure avec le catalogue éditorial. */
   scenarioName: string;
   accent: AutomationAccent;
-  /** Décide de la métaphore de sortie : base de données ou destinataires. */
-  outputKind: AutomationOutputKind;
+  /** Décide de toute la mise en scène : centre, glyphes et nœud de sortie. */
+  scene: AutomationScene;
   metrics: AutomationMetric[];
   pipelineInsights: AutomationPipelineInsights;
   graph: AutomationGraph;
