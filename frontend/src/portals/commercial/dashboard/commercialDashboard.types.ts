@@ -30,11 +30,20 @@ export interface LeadInteraction {
   id: string;
   type: string;
   authorType: string;
+  authorId?: string;
+  authorName?: string;
+  channel?: string;
+  quoteId?: string;
   content?: string;
   plannedAt?: string;
   durationSeconds?: number;
   communicationStatus?: string;
   createdAt: string;
+}
+
+export interface LeadInteractionCounts {
+  nrp: number;
+  messagerie: number;
 }
 
 export interface CommercialLead {

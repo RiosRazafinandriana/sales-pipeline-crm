@@ -1,6 +1,8 @@
 import apiClient from "@/shared/api/apiClient";
 import type {
   CommercialLead,
+  LeadInteraction,
+  LeadInteractionCounts,
   LeadPriority,
   LeadStatus,
 } from "./commercialDashboard.types";
@@ -41,15 +43,26 @@ export interface ApiKanbanLead {
   interactions?: ApiLeadInteraction[] | null;
 }
 
-interface ApiLeadInteraction {
+export interface ApiInteractionCommercial {
   id: string;
+  first_name: string;
+  last_name: string;
+}
+
+export interface ApiLeadInteraction {
+  id: string;
+  qualified_lead_id?: string;
+  commercial_id?: string | null;
+  devis_id?: string | null;
   type: string;
+  canal?: string | null;
   auteur_type: string;
   contenu?: string | null;
   date_planifiee?: string | null;
   duree_appel?: number | null;
   statut_communication?: string | null;
-  created_at: string;
+  created_at?: string | null;
+  commercial_accounts?: ApiInteractionCommercial | null;
 }
 
 interface ApiKanbanQuote {
@@ -114,16 +127,7 @@ export function mapApiLeadToCommercialLead(
         new Date(left.created_at).getTime(),
     )[0];
   const leadStatus = raw.lead_status as LeadStatus;
-  const interactions = (raw.interactions ?? []).map((interaction) => ({
-    id: interaction.id,
-    type: interaction.type,
-    authorType: interaction.auteur_type,
-    content: interaction.contenu ?? undefined,
-    plannedAt: interaction.date_planifiee ?? undefined,
-    durationSeconds: interaction.duree_appel ?? undefined,
-    communicationStatus: interaction.statut_communication ?? undefined,
-    createdAt: interaction.created_at,
-  }));
+  const interactions = mapApiLeadInteractions(raw.interactions ?? []);
   const latestReminder = interactions.find(
     (interaction) => interaction.type === "rappel" && interaction.plannedAt,
   );
@@ -202,6 +206,45 @@ export function mapApiLeadToCommercialLead(
       : undefined,
     customFields: raw.custom_fields_value ?? {},
   };
+}
+
+export function mapApiLeadInteraction(
+  interaction: ApiLeadInteraction,
+): LeadInteraction {
+  const account = interaction.commercial_accounts;
+  const authorName = account
+    ? `${account.first_name ?? ""} ${account.last_name ?? ""}`.trim()
+    : undefined;
+
+  return {
+    id: interaction.id,
+    type: interaction.type.trim().toLocaleLowerCase("fr"),
+    authorType: interaction.auteur_type,
+    authorId: interaction.commercial_id ?? undefined,
+    authorName: authorName || undefined,
+    channel: interaction.canal ?? undefined,
+    quoteId: interaction.devis_id ?? undefined,
+    content: interaction.contenu ?? undefined,
+    plannedAt: interaction.date_planifiee ?? undefined,
+    durationSeconds: interaction.duree_appel ?? undefined,
+    communicationStatus: interaction.statut_communication ?? undefined,
+    createdAt:
+      interaction.created_at ??
+      interaction.date_planifiee ??
+      "1970-01-01T00:00:00.000Z",
+  };
+}
+
+function mapApiLeadInteractions(
+  interactions: ApiLeadInteraction[],
+): LeadInteraction[] {
+  return interactions
+    .map(mapApiLeadInteraction)
+    .sort(
+      (left, right) =>
+        new Date(right.createdAt).getTime() -
+        new Date(left.createdAt).getTime(),
+    );
 }
 
 export async function fetchCommercialKanbanLeadsByStatus({
@@ -316,43 +359,34 @@ export async function releaseCommercialLeadTreatment(
   return data.data;
 }
 
-export interface CommercialAccount {
-  id: string;
-  first_name: string;
-  last_name: string;
-  is_active: boolean;
-  created_at: string;
-}
-
-export interface Commentaire {
-  id: string;
-  qualified_lead_id: string;
-  commercial_id?: string | null;
-  type: string;
-  canal?: string | null;
-  auteur_type: string;
-  contenu?: string | null;
-  created_at: string;
-  commercial_accounts?: CommercialAccount | null;
-}
-
-export interface GetCommentairesResponse {
+interface ApiLeadInteractionsResponse {
   success: boolean;
-  data: Commentaire[];
+  data: {
+    leadId: string;
+    callCounts: LeadInteractionCounts;
+    interactions: ApiLeadInteraction[];
+  };
 }
 
-export interface GetCommentairesByLeadResponse {
-  success: boolean;
-  data: Commentaire[];
+export interface CommercialLeadInteractions {
+  leadId: string;
+  callCounts: LeadInteractionCounts;
+  interactions: LeadInteraction[];
 }
 
-export async function getCommercialCommentairesByLead(
+export async function getCommercialLeadInteractions(
   leadId: string,
-): Promise<GetCommentairesByLeadResponse> {
-  const response = await apiClient.get<GetCommentairesByLeadResponse>(
-    commercialApiConfig.commentsByLeadPath(leadId),
+): Promise<CommercialLeadInteractions> {
+  const response = await apiClient.get<ApiLeadInteractionsResponse>(
+    commercialApiConfig.interactionsByLeadPath(leadId),
   );
-  return response.data;
+  const payload = response.data.data;
+
+  return {
+    leadId: payload.leadId,
+    callCounts: payload.callCounts ?? { nrp: 0, messagerie: 0 },
+    interactions: mapApiLeadInteractions(payload.interactions ?? []),
+  };
 }
 
 export async function addCommercialCommentaire(

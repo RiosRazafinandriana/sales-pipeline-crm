@@ -70,8 +70,8 @@ import {
   recordCallOutcome,
   releaseLeadTreatment,
   setLeadPriority,
-  type Commentaire,
 } from "./commercialDashboard.api";
+import { mergeLeadInteractions } from "./commercialInteractionModel";
 import {
   canApplyCommercialKanbanTransition,
   type CommercialTransitionPayload,
@@ -86,7 +86,10 @@ import type {
   LeadInteraction,
   LeadStatus,
 } from "./commercialDashboard.types";
-import { useAddCommentaire, useCommentaires } from "./useCommentaires";
+import {
+  useAddCommentaire,
+  useLeadInteractions,
+} from "./useLeadInteractions";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
 import {
@@ -215,21 +218,17 @@ function getUserDisplayName(email?: string): string {
     .join(" ");
 }
 
-function mapComment(comment: Commentaire): LeadComment {
-  const account = comment.commercial_accounts;
-  const accountName = account
-    ? `${account.first_name ?? ""} ${account.last_name ?? ""}`.trim()
-    : "";
+function mapComment(interaction: LeadInteraction): LeadComment {
   return {
-    id: comment.id,
-    authorId: comment.commercial_id ?? comment.auteur_type,
+    id: interaction.id,
+    authorId: interaction.authorId ?? interaction.authorType,
     authorName:
-      accountName ||
-      (comment.auteur_type === "lead" || comment.auteur_type === "client"
+      interaction.authorName ||
+      (interaction.authorType === "lead" || interaction.authorType === "client"
         ? "Client"
         : "Équipe commerciale"),
-    content: comment.contenu ?? "",
-    createdAt: comment.created_at,
+    content: interaction.content ?? "",
+    createdAt: interaction.createdAt,
   };
 }
 
@@ -306,7 +305,7 @@ export default function CommercialDashboardPage() {
   const pipelineColumnRefs = useRef<
     Partial<Record<string, HTMLDivElement | null>>
   >({});
-  const commentsQuery = useCommentaires(detailsLeadId ?? "");
+  const interactionsQuery = useLeadInteractions(detailsLeadId ?? "");
   const realtimeStatus = useKanbanRealtime(
     projectId,
     (event: KanbanRealtimeEvent) => {
@@ -363,13 +362,28 @@ export default function CommercialDashboardPage() {
     () => new Map(actions.map((action) => [action.leadId, action])),
     [actions],
   );
-  const detailsLead = detailsLeadId ? leadById.get(detailsLeadId) : undefined;
+  const detailsLeadBase = detailsLeadId
+    ? leadById.get(detailsLeadId)
+    : undefined;
+  const detailsLead = useMemo(
+    () =>
+      detailsLeadBase && interactionsQuery.data
+        ? mergeLeadInteractions(
+            detailsLeadBase,
+            interactionsQuery.data.interactions,
+          )
+        : detailsLeadBase,
+    [detailsLeadBase, interactionsQuery.data],
+  );
   const detailsAction = detailsLeadId
     ? actionByLeadId.get(detailsLeadId)
     : undefined;
   const apiComments = useMemo(
-    () => (commentsQuery.data?.data ?? []).map(mapComment),
-    [commentsQuery.data],
+    () =>
+      (interactionsQuery.data?.interactions ?? [])
+        .filter((interaction) => interaction.type === "commentaire")
+        .map(mapComment),
+    [interactionsQuery.data],
   );
   const detailsComments = useMemo(() => {
     if (!detailsLeadId) return [];
@@ -1180,11 +1194,6 @@ export default function CommercialDashboardPage() {
     addCommentMutation.mutate(
       { leadId: lead.id, contenu: content },
       {
-        onSuccess: () => {
-          updateLocalLead(lead.id, {
-            comments: [...lead.comments, localComment],
-          });
-        },
         onError: () => {
           setToast("Le commentaire n’a pas pu être ajouté.");
         },
@@ -1597,16 +1606,26 @@ export default function CommercialDashboardPage() {
         <LeadDetailsDialog
           lead={detailsLead}
           action={detailsAction ?? null}
-          systemBadges={buildSystemBadges(detailsLead)}
+          systemBadges={buildSystemBadges(
+            detailsLead,
+            interactionsQuery.data?.callCounts,
+          )}
           customBadges={badgeStore.definitions}
           assignedBadgeIds={badgeStore.assignments[detailsLead.id] ?? []}
           comments={detailsComments}
           commentsLoading={
-            commentsQuery.isLoading && !detailsLead.id.startsWith("qa-")
+            interactionsQuery.isLoading && !detailsLead.id.startsWith("qa-")
           }
           commentsError={
-            commentsQuery.isError && !detailsLead.id.startsWith("qa-")
+            interactionsQuery.isError && !detailsLead.id.startsWith("qa-")
           }
+          interactionsLoading={
+            interactionsQuery.isLoading && !detailsLead.id.startsWith("qa-")
+          }
+          interactionsError={
+            interactionsQuery.isError && !detailsLead.id.startsWith("qa-")
+          }
+          onRetryInteractions={() => void interactionsQuery.refetch()}
           isCommentPending={addCommentMutation.isPending}
           downloadingQuoteId={downloadingQuoteId}
           currentUserId={currentUserId}

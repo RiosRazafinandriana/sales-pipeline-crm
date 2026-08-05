@@ -1,5 +1,13 @@
-import type { CommercialLead, LeadBadge } from "./commercialDashboard.types";
-import { getLeadCallOutcome } from "./commercialInteractionModel";
+import type {
+  CommercialLead,
+  LeadBadge,
+  LeadInteractionCounts,
+} from "./commercialDashboard.types";
+import {
+  getLatestReminder,
+  getLeadCallOutcome,
+  normalizeCallOutcome,
+} from "./commercialInteractionModel";
 
 const COLORS = {
   red: "#f05d68",
@@ -17,18 +25,6 @@ function customString(lead: CommercialLead, ...keys: string[]): string {
     if (typeof value === "string" && value.trim()) return value.trim();
   }
   return "";
-}
-
-function customNumber(lead: CommercialLead, ...keys: string[]): number | null {
-  for (const key of keys) {
-    const value = lead.customFields[key];
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value === "string" && value.trim()) {
-      const parsed = Number(value);
-      if (Number.isFinite(parsed)) return parsed;
-    }
-  }
-  return null;
 }
 
 function appointmentBadge(lead: CommercialLead): LeadBadge | null {
@@ -84,48 +80,96 @@ function appointmentBadge(lead: CommercialLead): LeadBadge | null {
   return null;
 }
 
+function countCallOutcomes(lead: CommercialLead): LeadInteractionCounts {
+  return lead.interactions.reduce<LeadInteractionCounts>(
+    (counts, interaction) => {
+      if (interaction.type !== "appel") return counts;
+      const outcome = normalizeCallOutcome(interaction.communicationStatus);
+      if (outcome === "nrp") counts.nrp += 1;
+      if (outcome === "messagerie") counts.messagerie += 1;
+      return counts;
+    },
+    { nrp: 0, messagerie: 0 },
+  );
+}
+
+function reminderBadge(lead: CommercialLead): LeadBadge | null {
+  if (lead.leadStatus !== "a_recontacter") return null;
+  const reminderAt = getLatestReminder(lead)?.plannedAt ?? lead.reminderAt;
+  if (!reminderAt) return null;
+
+  const reminderDate = new Date(reminderAt);
+  if (Number.isNaN(reminderDate.getTime())) return null;
+
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const reminderDay = new Date(
+    reminderDate.getFullYear(),
+    reminderDate.getMonth(),
+    reminderDate.getDate(),
+  );
+  const dayDifference = Math.round(
+    (reminderDay.getTime() - today.getTime()) / 86_400_000,
+  );
+  const outcome = getLeadCallOutcome(lead);
+  const formattedDate = new Intl.DateTimeFormat("fr-FR", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(reminderDate);
+
+  return {
+    id: "system-reminder-due",
+    label:
+      dayDifference < 0
+        ? "Rappel en retard"
+        : dayDifference === 0
+          ? "Rappel aujourd’hui"
+          : outcome === "a_repondu"
+            ? "Rappel demandé"
+            : `Rappel ${new Intl.DateTimeFormat("fr-FR", {
+                day: "numeric",
+                month: "short",
+              }).format(reminderDate)}`,
+    color:
+      dayDifference < 0
+        ? COLORS.red
+        : dayDifference === 0
+          ? COLORS.amber
+          : COLORS.cyan,
+    source: "system",
+    description: `Rappel programmé le ${formattedDate}.`,
+  };
+}
+
 export function buildSystemBadges(
   lead: CommercialLead,
+  callCounts?: LeadInteractionCounts,
 ): LeadBadge[] {
   const badges: LeadBadge[] = [];
   const communicationStatus = getLeadCallOutcome(lead);
   const appointment = appointmentBadge(lead);
+  const reminder = reminderBadge(lead);
+  const counts = callCounts ?? countCallOutcomes(lead);
 
-  if (lead.leadStatus === "a_recontacter" && communicationStatus === "nrp") {
-    const attempts =
-      customNumber(lead, "nrp_attempts", "tentatives_nrp") ?? null;
-
+  if (counts.nrp > 0) {
     badges.push({
       id: "system-nrp",
-      label: attempts ? `NRP ${attempts}×` : "NRP",
+      label: `NRP ${counts.nrp}×`,
       color: COLORS.red,
       source: "system",
-      description: attempts
-        ? `${attempts} tentative${attempts > 1 ? "s" : ""} sans réponse.`
-        : "Tentative sans réponse.",
+      description: `${counts.nrp} tentative${counts.nrp > 1 ? "s" : ""} sans réponse dans l’historique.`,
     });
   }
 
-  if (communicationStatus === "messagerie") {
+  if (counts.messagerie > 0) {
     badges.push({
       id: "system-voicemail",
-      label: "Messagerie",
+      label: `Messagerie ${counts.messagerie}×`,
       color: COLORS.purple,
       source: "system",
-      description: "La dernière tentative a abouti sur la messagerie.",
-    });
-  }
-
-  if (
-    lead.leadStatus === "a_recontacter" &&
-    communicationStatus === "a_repondu"
-  ) {
-    badges.push({
-      id: "system-answered-reminder",
-      label: "Rappel demandé",
-      color: COLORS.amber,
-      source: "system",
-      description: "Le prospect a répondu et souhaite être rappelé.",
+      description: `${counts.messagerie} appel${counts.messagerie > 1 ? "s ont" : " a"} abouti sur la messagerie.`,
     });
   }
 
@@ -142,17 +186,8 @@ export function buildSystemBadges(
     });
   }
 
+  if (reminder) badges.push(reminder);
   if (appointment) badges.push(appointment);
-
-  if (lead.leadStatus === "a_repondu") {
-    badges.push({
-      id: "system-response",
-      label: "Réponse reçue",
-      color: COLORS.green,
-      source: "system",
-      description: "Une réponse client doit être traitée.",
-    });
-  }
 
   return badges;
 }

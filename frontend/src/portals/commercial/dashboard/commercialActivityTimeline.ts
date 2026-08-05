@@ -18,10 +18,22 @@ function formatPlannedDate(value?: string): string | undefined {
   }).format(date);
 }
 
+function getInteractionContext(
+  interaction: CommercialLead["interactions"][number],
+): string[] {
+  return [
+    ...(interaction.authorName ? [`Par ${interaction.authorName}`] : []),
+    ...(interaction.channel
+      ? [`Canal : ${interaction.channel.replaceAll("_", " ")}`]
+      : []),
+  ];
+}
+
 function interactionToActivity(
   interaction: CommercialLead["interactions"][number],
 ): LeadActivity | null {
   const plannedDate = formatPlannedDate(interaction.plannedAt);
+  const context = getInteractionContext(interaction);
 
   switch (interaction.type) {
     case "appel": {
@@ -39,6 +51,7 @@ function interactionToActivity(
           ...(typeof interaction.durationSeconds === "number"
             ? [`Durée : ${interaction.durationSeconds} s`]
             : []),
+          ...context,
         ],
       };
     }
@@ -51,7 +64,10 @@ function interactionToActivity(
           interaction.content?.trim() ||
           "Une nouvelle prise de contact a été programmée.",
         createdAt: interaction.createdAt,
-        metadata: plannedDate ? [`Prévu le ${plannedDate}`] : undefined,
+        metadata: [
+          ...(plannedDate ? [`Prévu le ${plannedDate}`] : []),
+          ...context,
+        ],
       };
     case "message":
       return {
@@ -60,6 +76,7 @@ function interactionToActivity(
         title: "Message envoyé",
         description: interaction.content?.trim() || "Message enregistré.",
         createdAt: interaction.createdAt,
+        metadata: context.length > 0 ? context : undefined,
       };
     case "changement_statut":
       return {
@@ -70,6 +87,7 @@ function interactionToActivity(
           interaction.content?.trim().replaceAll("_", " ") ||
           "Transition Kanban enregistrée.",
         createdAt: interaction.createdAt,
+        metadata: context.length > 0 ? context : undefined,
       };
     case "rdv":
     case "rdv_closing":
@@ -88,7 +106,10 @@ function interactionToActivity(
         description:
           interaction.content?.trim() || "Rendez-vous commercial enregistré.",
         createdAt: interaction.createdAt,
-        metadata: plannedDate ? [`Prévu le ${plannedDate}`] : undefined,
+        metadata: [
+          ...(plannedDate ? [`Prévu le ${plannedDate}`] : []),
+          ...context,
+        ],
       };
     default:
       return null;

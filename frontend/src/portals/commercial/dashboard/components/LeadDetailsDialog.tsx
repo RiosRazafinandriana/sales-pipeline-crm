@@ -44,7 +44,6 @@ import {
 import type {
   CommercialAction,
   CommercialLead,
-  LeadActivity,
   LeadActivityType,
   LeadBadge,
   LeadComment,
@@ -84,6 +83,8 @@ type LeadDetailsDialogProps = {
   comments: LeadComment[];
   commentsLoading: boolean;
   commentsError: boolean;
+  interactionsLoading: boolean;
+  interactionsError: boolean;
   isCommentPending: boolean;
   downloadingQuoteId: string | null;
   currentUserId: string;
@@ -97,6 +98,7 @@ type LeadDetailsDialogProps = {
   onAddComment: (content: string) => void;
   onToggleBadge: (badgeId: string) => void;
   onCreateBadge: (label: string, color: string) => void;
+  onRetryInteractions: () => void;
   onDownloadQuote: () => void;
   publicQuoteLinkLoading: boolean;
   onOpenFullLead: () => void;
@@ -122,7 +124,13 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
-function getCallTranscript(lead: CommercialLead, activity: LeadActivity): string {
+function getCallTranscript(
+  lead: CommercialLead,
+  activityId: string,
+): string | null {
+  const latestCall = getLatestCall(lead);
+  if (!latestCall || activityId !== `interaction-${latestCall.id}`) return null;
+
   const customTranscript =
     lead.customFields.transcription_appel ??
     lead.customFields.call_transcription ??
@@ -132,14 +140,7 @@ function getCallTranscript(lead: CommercialLead, activity: LeadActivity): string
   if (typeof customTranscript === "string" && customTranscript.trim()) {
     return customTranscript.trim();
   }
-
-  return [
-    `Synthèse : ${activity.description}`,
-    activity.metadata?.length
-      ? `Contexte : ${activity.metadata.join(" · ")}`
-      : "Contexte : appel commercial enregistré dans l’historique.",
-    "Transcription détaillée à connecter au fournisseur d’appels.",
-  ].join("\n");
+  return null;
 }
 
 export function LeadDetailsDialog({
@@ -151,6 +152,8 @@ export function LeadDetailsDialog({
   comments,
   commentsLoading,
   commentsError,
+  interactionsLoading,
+  interactionsError,
   isCommentPending,
   downloadingQuoteId,
   currentUserId,
@@ -164,6 +167,7 @@ export function LeadDetailsDialog({
   onAddComment,
   onToggleBadge,
   onCreateBadge,
+  onRetryInteractions,
   onDownloadQuote,
   publicQuoteLinkLoading,
   onOpenFullLead,
@@ -580,75 +584,106 @@ export function LeadDetailsDialog({
                     Appels, résultats, messages, devis, rappels et rendez-vous.
                   </p>
                 </div>
-                <span>{activities.length}</span>
+                <span>
+                  {interactionsLoading ? (
+                    <LoaderCircle size={13} className={styles.spin} />
+                  ) : (
+                    activities.length
+                  )}
+                </span>
               </div>
 
-              <div className={styles.activityGroups}>
-                {activityGroups.map((group, index) => (
-                  <details key={group.id} open={index < 2}>
-                    <summary>
-                      <span>{group.label}</span>
-                      <span>{group.activities.length}</span>
-                      <ChevronDown size={15} />
-                    </summary>
-                    <div className={styles.activityTimeline}>
-                      {group.activities.map((activity) => {
-                        const Icon = ACTIVITY_ICONS[activity.type];
-                        return (
-                          <article key={activity.id}>
-                            <span
-                              className={styles.activityIcon}
-                              data-type={activity.type}
-                            >
-                              <Icon size={14} />
-                            </span>
-                            <div>
-                              <header>
-                                <strong>{activity.title}</strong>
-                                <time>{formatDate(activity.createdAt)}</time>
-                              </header>
-                              <p>{activity.description}</p>
-                              {activity.metadata &&
-                                activity.metadata.length > 0 && (
-                                  <div>
-                                    {activity.metadata.map((value) => (
-                                      <span key={value}>{value}</span>
-                                    ))}
-                                  </div>
-                                )}
-                              {activity.type === "call" && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className={styles.transcriptButton}
-                                    onClick={() =>
-                                      setOpenedTranscriptId((current) =>
-                                        current === activity.id
-                                          ? null
-                                          : activity.id,
-                                      )
-                                    }
-                                  >
-                                    <FileText size={13} />
-                                    {openedTranscriptId === activity.id
-                                      ? "Masquer la transcription"
-                                      : "Voir transcription appel"}
-                                  </button>
-                                  {openedTranscriptId === activity.id && (
-                                    <pre className={styles.transcriptPreview}>
-                                      {getCallTranscript(lead, activity)}
-                                    </pre>
+              {interactionsLoading ? (
+                <div className={styles.historyState}>
+                  <LoaderCircle size={18} className={styles.spin} />
+                  <div>
+                    <strong>Chargement de l’historique complet</strong>
+                    <span>Les données du lead arrivent…</span>
+                  </div>
+                </div>
+              ) : interactionsError ? (
+                <div className={styles.historyState} data-error="true">
+                  <CircleAlert size={18} />
+                  <div>
+                    <strong>Historique indisponible</strong>
+                    <span>La carte reste accessible. Vous pouvez réessayer.</span>
+                  </div>
+                  <button type="button" onClick={onRetryInteractions}>
+                    Réessayer
+                  </button>
+                </div>
+              ) : (
+                <div className={styles.activityGroups}>
+                  {activityGroups.map((group, index) => (
+                    <details key={group.id} open={index < 2}>
+                      <summary>
+                        <span>{group.label}</span>
+                        <span>{group.activities.length}</span>
+                        <ChevronDown size={15} />
+                      </summary>
+                      <div className={styles.activityTimeline}>
+                        {group.activities.map((activity) => {
+                          const Icon = ACTIVITY_ICONS[activity.type];
+                          const transcript =
+                            activity.type === "call"
+                              ? getCallTranscript(lead, activity.id)
+                              : null;
+                          return (
+                            <article key={activity.id}>
+                              <span
+                                className={styles.activityIcon}
+                                data-type={activity.type}
+                              >
+                                <Icon size={14} />
+                              </span>
+                              <div>
+                                <header>
+                                  <strong>{activity.title}</strong>
+                                  <time>{formatDate(activity.createdAt)}</time>
+                                </header>
+                                <p>{activity.description}</p>
+                                {activity.metadata &&
+                                  activity.metadata.length > 0 && (
+                                    <div>
+                                      {activity.metadata.map((value) => (
+                                        <span key={value}>{value}</span>
+                                      ))}
+                                    </div>
                                   )}
-                                </>
-                              )}
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  </details>
-                ))}
-              </div>
+                                {transcript && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className={styles.transcriptButton}
+                                      onClick={() =>
+                                        setOpenedTranscriptId((current) =>
+                                          current === activity.id
+                                            ? null
+                                            : activity.id,
+                                        )
+                                      }
+                                    >
+                                      <FileText size={13} />
+                                      {openedTranscriptId === activity.id
+                                        ? "Masquer la transcription"
+                                        : "Voir transcription appel"}
+                                    </button>
+                                    {openedTranscriptId === activity.id && (
+                                      <pre className={styles.transcriptPreview}>
+                                        {transcript}
+                                      </pre>
+                                    )}
+                                  </>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              )}
             </section>
 
             <footer className={styles.detailsFooter}>
