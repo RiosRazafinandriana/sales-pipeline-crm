@@ -58,7 +58,7 @@ export type CommercialLeadActionContext = {
   openCall: (lead: CommercialLead, action: CommercialAction) => void;
   openDialog: (lead: CommercialLead, action: CommercialAction) => void;
   openMessage: (lead: CommercialLead) => void;
-  openQuoteCreation: (lead: CommercialLead) => void;
+  openQuoteCreation: (lead: CommercialLead) => void | Promise<void>;
   openQuoteEdition: (lead: CommercialLead) => void;
   downloadQuote: (lead: CommercialLead) => void | Promise<void>;
   updateStatus: (
@@ -248,6 +248,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["classer comme perdu", "perdu"],
     surfaces: ["details", "menu"],
     backendKey: "lead.status.lost",
+    primaryKind: "mark-lost",
     requiresLock: true,
   },
   [CommercialLeadAction.AddComment]: {
@@ -419,9 +420,17 @@ export function getAvailableCommercialLeadActions(
 ): CommercialLeadActionDefinition[] {
   const actions: CommercialLeadAction[] = [];
 
-  if (lead.phone) actions.push(CommercialLeadAction.Call);
+  if (
+    lead.phone &&
+    ["en_qualification", "a_recontacter"].includes(lead.leadStatus)
+  ) {
+    actions.push(CommercialLeadAction.Call);
+  }
   if (lead.email) actions.push(CommercialLeadAction.SendMessage);
-  if (action?.primaryKind !== "prepare-appointment") {
+  if (
+    ["en_qualification", "a_recontacter"].includes(lead.leadStatus) &&
+    action?.primaryKind !== "prepare-appointment"
+  ) {
     actions.push(CommercialLeadAction.PlanAppointment);
   }
 
@@ -430,13 +439,21 @@ export function getAvailableCommercialLeadActions(
       CommercialLeadAction.EditQuote,
       CommercialLeadAction.DownloadQuote,
     );
-  } else if (lead.leadStatus !== "acquis" && lead.leadStatus !== "perdu") {
+  } else if (
+    ["en_qualification", "a_recontacter", "devis_a_envoyer"].includes(
+      lead.leadStatus,
+    )
+  ) {
     actions.push(CommercialLeadAction.CreateQuote);
   }
 
   actions.push(CommercialLeadAction.ViewHistory);
 
-  if (lead.leadStatus !== "perdu" && lead.leadStatus !== "acquis") {
+  if (
+    ["en_qualification", "a_recontacter", "a_repondu"].includes(
+      lead.leadStatus,
+    )
+  ) {
     actions.push(CommercialLeadAction.MarkLost);
   }
 
@@ -459,6 +476,8 @@ export function resolveCommercialLeadActionByPrimaryKind(
       return CommercialLeadAction.QuoteTracking;
     case "process-response":
       return CommercialLeadAction.ProcessResponse;
+    case "mark-lost":
+      return CommercialLeadAction.MarkLost;
     case "validate-follow-up":
       return CommercialLeadAction.ValidateFollowUp;
     case "prepare-reminder":
@@ -543,7 +562,7 @@ export async function executeCommercialLeadAction(
       );
       return;
     case CommercialLeadAction.CreateQuote:
-      context.openQuoteCreation(lead);
+      await context.openQuoteCreation(lead);
       return;
     case CommercialLeadAction.CompleteQuote:
       context.openQuoteEdition(lead);
@@ -593,8 +612,14 @@ export async function executeCommercialLeadAction(
       context.openDetails(lead);
       return;
     case CommercialLeadAction.MarkLost:
-      await context.updateStatus(lead, "perdu", lead.id.startsWith("qa-"));
-      context.showToast(`${lead.company} a été classé comme perdu.`);
+      context.openDialog(
+        lead,
+        cloneCommercialActionWithKind(
+          action,
+          "mark-lost",
+          "Classer comme perdu",
+        ),
+      );
       return;
     case CommercialLeadAction.PreviewQuote:
       context.showToast("Aperçu du devis préparé côté frontend.");

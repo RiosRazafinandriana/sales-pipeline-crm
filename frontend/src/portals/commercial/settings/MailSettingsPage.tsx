@@ -5,6 +5,7 @@ import {
   Link2,
   LoaderCircle,
   Mail,
+  RefreshCw,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -56,6 +57,9 @@ export default function MailSettingsPage() {
   };
 
   const actionError = authorization.error ?? disconnect.error;
+  const mailAccount = accountQuery.data;
+  const reconnectRequired =
+    mailAccount?.status === "reconnect_required";
 
   return (
     <section className={styles.page}>
@@ -65,7 +69,7 @@ export default function MailSettingsPage() {
           <h1>Compte e-mail</h1>
           <p>Gérez l’adresse utilisée pour les envois commerciaux.</p>
         </div>
-        {accountQuery.data?.connected && (
+        {mailAccount?.connected && (
           <Link className={styles.composeLink} to="/commercial/mail/new">
             <Mail size={16} aria-hidden="true" />
             Nouveau message
@@ -98,6 +102,26 @@ export default function MailSettingsPage() {
               "L’action n’a pas pu être effectuée.",
             )}
           </span>
+        </div>
+      )}
+
+      {reconnectRequired && (
+        <div className={styles.reconnectBanner} role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <div>
+            <strong>Votre autorisation Gmail a expiré.</strong>
+            <span>
+              Reconnectez Google pour reprendre les envois sans perdre vos
+              brouillons ni vos devis.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {mailAccount?.connected && mailAccount.verificationError && (
+        <div className={styles.warningBanner} role="status">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{mailAccount.verificationError}</span>
         </div>
       )}
 
@@ -137,7 +161,7 @@ export default function MailSettingsPage() {
             </div>
           )}
 
-          {accountQuery.data && (
+          {mailAccount && (
             <article className={styles.providerRow}>
               <span className={styles.providerIcon}>
                 <Mail size={21} aria-hidden="true" />
@@ -145,12 +169,16 @@ export default function MailSettingsPage() {
 
               <div className={styles.providerIdentity}>
                 <span className={styles.providerName}>Google Gmail</span>
-                {accountQuery.data.connected ? (
+                {mailAccount.status !== "disconnected" ? (
                   <>
-                    <strong>{accountQuery.data.email}</strong>
+                    <strong>{mailAccount.email}</strong>
                     <small>
-                      Connecté le{" "}
-                      {formatConnectionDate(accountQuery.data.connectedAt)}
+                      {reconnectRequired
+                        ? "Google demande une nouvelle autorisation"
+                        : `Vérifié le ${formatConnectionDate(
+                            mailAccount.lastVerifiedAt ??
+                              mailAccount.connectedAt,
+                          )}`}
                     </small>
                   </>
                 ) : (
@@ -163,16 +191,22 @@ export default function MailSettingsPage() {
 
               <span
                 className={`${styles.status} ${
-                  accountQuery.data.connected
+                  mailAccount.connected
                     ? styles.statusConnected
-                    : styles.statusDisconnected
+                    : reconnectRequired
+                      ? styles.statusReconnect
+                      : styles.statusDisconnected
                 }`}
               >
-                {accountQuery.data.connected ? "Connecté" : "Non connecté"}
+                {mailAccount.connected
+                  ? "Connecté"
+                  : reconnectRequired
+                    ? "Reconnexion requise"
+                    : "Non connecté"}
               </span>
 
               <div className={styles.providerActions}>
-                {accountQuery.data.connected ? (
+                {mailAccount.connected ? (
                   confirmDisconnect ? (
                     <>
                       <button
@@ -210,6 +244,25 @@ export default function MailSettingsPage() {
                       Déconnecter
                     </button>
                   )
+                ) : reconnectRequired ? (
+                  <button
+                    className={styles.connectButton}
+                    type="button"
+                    disabled={authorization.isPending}
+                    onClick={connectGoogle}
+                  >
+                    {authorization.isPending ? (
+                      <LoaderCircle
+                        className={styles.spinner}
+                        size={16}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <RefreshCw size={16} aria-hidden="true" />
+                    )}
+                    Reconnecter Google
+                    <ExternalLink size={14} aria-hidden="true" />
+                  </button>
                 ) : (
                   <button
                     className={styles.connectButton}

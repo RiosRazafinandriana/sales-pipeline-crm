@@ -1,38 +1,55 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { applyCommercialKanbanTransition } from "./commercialDashboard.api";
+import {
+  getCommercialKanbanTransition,
+  type CommercialTransitionPayload,
+} from "./commercialKanbanTransitions";
+import type { LeadStatus } from "./commercialDashboard.types";
 
 interface UpdateLeadParams {
   leadId: string;
-  status: string;
+  currentStatus: LeadStatus;
+  status: LeadStatus;
   commercialId: string;
+  quoteId?: string;
+  payload?: CommercialTransitionPayload;
 }
 
 export function useUpdateLeadStatus() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ leadId, status, commercialId }: UpdateLeadParams) => {
-      if (status === "en_qualification") {
-        return applyCommercialKanbanTransition({
-          column: "nouveau",
-          transition: "nouveau - en_qualification",
-          leadId,
-          commercialId,
-        });
+    mutationFn: ({
+      leadId,
+      currentStatus,
+      status,
+      commercialId,
+      quoteId,
+      payload,
+    }: UpdateLeadParams) => {
+      const transition = getCommercialKanbanTransition(currentStatus, status);
+      if (!transition) {
+        throw new Error(
+          `La transition ${currentStatus} → ${status} n’est pas disponible.`,
+        );
       }
 
-      if (status === "a_recontacter") {
-        return applyCommercialKanbanTransition({
-          column: "en_qualification",
-          transition: "en_qualification - a_recontacter",
-          leadId,
-          commercialId,
-        });
+      const resolvedQuoteId = payload?.quoteId ?? quoteId;
+      if (transition.requiresQuote && !resolvedQuoteId) {
+        throw new Error("Cette transition nécessite un devis actif.");
       }
 
-      return Promise.resolve({
-        success: true,
-        message: "Mise à jour traitée côté frontend.",
+      return applyCommercialKanbanTransition({
+        column: transition.column,
+        transition: transition.transition,
+        leadId,
+        commercialId,
+        quoteId: resolvedQuoteId,
+        noteAppel: payload?.noteAppel,
+        noteRappel: payload?.noteRappel,
+        dureeAppel: payload?.dureeAppel,
+        recontactDate: payload?.recontactDate,
+        statutCommunication: payload?.statutCommunication,
       });
     },
 

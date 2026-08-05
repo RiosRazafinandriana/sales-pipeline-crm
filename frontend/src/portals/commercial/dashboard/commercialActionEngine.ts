@@ -248,6 +248,7 @@ export function buildCommercialAction(
           getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),
           getCommercialLeadActionLabel(CommercialLeadAction.CreateQuote),
           getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
           getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
         ],
         priorityRank: 50,
@@ -296,7 +297,9 @@ export function buildCommercialAction(
           getCommercialLeadActionLabel(
             CommercialLeadAction.RescheduleReminder,
           ),
+          getCommercialLeadActionLabel(CommercialLeadAction.CreateQuote),
           getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+          getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
           getCommercialLeadActionLabel(CommercialLeadAction.ViewHistory),
         ],
         priorityRank: 80,
@@ -394,8 +397,7 @@ export function buildCommercialAction(
         primaryKind: "process-response",
         secondaryActions: [
           getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
-          getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
-          getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),
+          getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
           getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
         ],
         priorityRank: 90,

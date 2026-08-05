@@ -236,11 +236,21 @@ export default function ComposeMailPage() {
           <span className={styles.emptyIcon}>
             <Mail size={25} aria-hidden="true" />
           </span>
-          <h2>Connectez votre compte Gmail</h2>
-          <p>Un compte connecté est requis avant le premier envoi.</p>
+          <h2>
+            {accountQuery.data.status === "reconnect_required"
+              ? "Reconnexion Gmail requise"
+              : "Connectez votre compte Gmail"}
+          </h2>
+          <p>
+            {accountQuery.data.status === "reconnect_required"
+              ? "Google demande une nouvelle autorisation avant le prochain envoi."
+              : "Un compte connecté est requis avant le premier envoi."}
+          </p>
           <Link to="/commercial/settings/mail">
             <Settings size={16} aria-hidden="true" />
-            Ouvrir les paramètres
+            {accountQuery.data.status === "reconnect_required"
+              ? "Reconnecter Google"
+              : "Ouvrir les paramètres"}
           </Link>
         </div>
       )}

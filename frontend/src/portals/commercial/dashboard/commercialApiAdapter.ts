@@ -5,6 +5,7 @@ import type {
   LeadStatus,
 } from "./commercialDashboard.types";
 import { commercialApiConfig } from "./commercialApiConfig";
+import type { TransitionCommunicationStatus } from "./commercialKanbanTransitions";
 
 export interface ApiKanbanLead {
   id: string;
@@ -197,17 +198,19 @@ export async function applyCommercialKanbanTransition(input: {
   transition: string;
   leadId: string;
   commercialId: string;
+  quoteId?: string;
   noteAppel?: string;
   noteRappel?: string;
   dureeAppel?: number;
   recontactDate?: string;
-  statutCommunication?: "nrp" | "messagerie" | "a_repondu";
+  statutCommunication?: TransitionCommunicationStatus;
 }): Promise<UpdateLeadStatusResponse> {
   const response = await apiClient.patch<UpdateLeadStatusResponse>(
     commercialApiConfig.kanbanTransitionPath(input.column, input.transition),
     {
       idLead: input.leadId,
       idCommercial: input.commercialId,
+      ...(input.quoteId ? { idQuote: input.quoteId } : {}),
       ...(input.noteAppel ? { noteAppel: input.noteAppel } : {}),
       ...(input.noteRappel ? { noteRappel: input.noteRappel } : {}),
       ...(input.dureeAppel !== undefined

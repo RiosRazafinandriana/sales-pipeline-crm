@@ -126,6 +126,7 @@ export type QuickActionKind =
   | "quote-tracking"
   | "validate-follow-up"
   | "process-response"
+  | "mark-lost"
   | "fix-phone"
   | "prepare-reminder"
   | "prepare-appointment"

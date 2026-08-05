@@ -8,7 +8,7 @@ export interface UseCommercialKanbanLeadsResult {
   data: CommercialLead[];
   isLoading: boolean;
   isError: boolean;
-  refetch: () => Promise<void>;
+  refetch: () => Promise<CommercialLead[]>;
 }
 
 /**
@@ -57,6 +57,13 @@ export function useCommercialKanbanLeads(
           queryKey: queryKeys.leads.dashboard(projectId ?? "", { status }),
         }),
       ),
+    );
+
+    return ALL_PIPELINE_STATUS_KEYS.flatMap(
+      (status) =>
+        queryClient.getQueryData<CommercialLead[]>(
+          queryKeys.leads.dashboard(projectId ?? "", { status }),
+        ) ?? [],
     );
   };
   return { data, isLoading, isError, refetch };

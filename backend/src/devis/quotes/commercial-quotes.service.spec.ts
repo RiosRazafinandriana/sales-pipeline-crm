@@ -5,6 +5,16 @@ import { CommercialQuotesService } from './commercial-quotes.service';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
 
 describe('CommercialQuotesService', () => {
+  const previousQuoteTokenKey = process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY;
+  beforeAll(() => {
+    process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY =
+      'test-quote-token-encryption-key-000000';
+  });
+
+  afterAll(() => {
+    process.env.PUBLIC_QUOTE_TOKEN_ENCRYPTION_KEY = previousQuoteTokenKey;
+  });
+
   const user = { id: 'user-id', email: 'commercial@example.com' };
   const lead = {
     id: 'lead-id',
@@ -58,10 +68,17 @@ describe('CommercialQuotesService', () => {
             created_at: input.createdAt,
           }),
         ),
+      updatePublicAccess: jest.fn().mockResolvedValue(undefined),
       cleanupDocument: jest.fn().mockResolvedValue(undefined),
     };
     const templateService = {
       requireForProject: jest.fn().mockResolvedValue(template),
+      getDocumentAssets: jest.fn().mockResolvedValue({
+        logo: undefined,
+        cover: undefined,
+        logoType: 'png',
+        coverType: 'png',
+      }),
     };
     const documentService = {
       generate: jest.fn().mockResolvedValue(Buffer.from('%PDF-test')),

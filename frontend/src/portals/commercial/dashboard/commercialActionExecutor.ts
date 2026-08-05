@@ -13,7 +13,7 @@ export type CommercialActionExecutionContext = {
   openCall: (lead: CommercialLead, action: CommercialAction) => void;
   openDialog: (lead: CommercialLead, action: CommercialAction) => void;
   openMessage: (lead: CommercialLead) => void;
-  openQuoteCreation: (lead: CommercialLead) => void;
+  openQuoteCreation: (lead: CommercialLead) => void | Promise<void>;
   openQuoteEdition: (lead: CommercialLead) => void;
   downloadQuote: (lead: CommercialLead) => void | Promise<void>;
   updateStatus: (
@@ -94,7 +94,7 @@ export async function executeCommercialLeadAction(
       );
       return;
     case CommercialLeadActionId.CreateQuote:
-      context.openQuoteCreation(lead);
+      await context.openQuoteCreation(lead);
       return;
     case CommercialLeadActionId.CompleteQuote:
       context.openQuoteEdition(lead);
@@ -152,8 +152,14 @@ export async function executeCommercialLeadAction(
       context.openDetails(lead);
       return;
     case CommercialLeadActionId.MarkLost:
-      await context.updateStatus(lead, "perdu", lead.id.startsWith("qa-"));
-      context.showToast(`${lead.company} a été classé comme perdu.`);
+      context.openDialog(
+        lead,
+        cloneCommercialActionWithKind(
+          action,
+          "mark-lost",
+          "Classer comme perdu",
+        ),
+      );
       return;
     case CommercialLeadActionId.PreviewQuote:
       context.showToast("Aperçu du devis préparé côté frontend.");

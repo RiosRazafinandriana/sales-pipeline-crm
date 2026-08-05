@@ -85,6 +85,7 @@ export function ActionCard({
   return (
     <article
       ref={cardRef}
+      data-lead-card-id={lead.id}
       className={styles.actionCard}
       data-tone={action.tone}
       data-treatment={lead.treatment ? "active" : undefined}

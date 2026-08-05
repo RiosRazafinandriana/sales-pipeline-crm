@@ -66,7 +66,9 @@
 }
 
 .successBanner,
-.errorBanner {
+.errorBanner,
+.reconnectBanner,
+.warningBanner {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -87,6 +89,22 @@
   color: var(--status-danger);
   border-color: var(--danger-border);
   background: var(--danger-soft);
+}
+
+.reconnectBanner,
+.warningBanner {
+  color: var(--status-warning);
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
+}
+
+.reconnectBanner div {
+  display: grid;
+  gap: 3px;
+}
+
+.reconnectBanner span {
+  color: var(--text-secondary);
 }
 
 .settingsGrid {
@@ -194,6 +212,12 @@
   color: var(--text-muted);
   border-color: var(--border-default);
   background: var(--bg-muted);
+}
+
+.statusReconnect {
+  color: var(--status-warning);
+  border-color: var(--warning-border);
+  background: var(--warning-soft);
 }
 
 .providerActions {

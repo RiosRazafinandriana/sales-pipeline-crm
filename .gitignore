@@ -10,6 +10,7 @@ node_modules/
 
 deploy-test.ps1
 GIT BRANCH PLAN.md
+AGENTS.md
 
 # Documents de travail générés localement, hors du dépôt
 document/

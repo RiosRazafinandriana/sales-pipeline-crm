@@ -9,12 +9,25 @@ type ApiEnvelope<T> = {
 export type MailAccount =
   | {
       connected: false;
+      status: "disconnected";
     }
   | {
-      connected: true;
+      connected: false;
+      status: "reconnect_required";
       provider: "GMAIL";
       email: string;
       connectedAt: string;
+      lastVerifiedAt: string | null;
+      verificationError: string | null;
+    }
+  | {
+      connected: true;
+      status: "connected";
+      provider: "GMAIL";
+      email: string;
+      connectedAt: string;
+      lastVerifiedAt: string | null;
+      verificationError: string | null;
     };
 
 export type SendMailPayload = {
