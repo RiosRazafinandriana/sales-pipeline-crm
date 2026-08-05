@@ -192,11 +192,18 @@
   font-weight: 750;
 }
 
-.flowMail {
+/* Glyphe de signature porté par l'étiquette en mouvement, une forme par scène. */
+.flowGlyph {
   fill: none;
   stroke: var(--accent-color);
   stroke-width: 1.4;
+  stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.flowGlyph circle {
+  fill: var(--accent-color);
+  stroke: none;
 }
 
 .flowWindowLabel {
@@ -292,8 +299,11 @@
   stroke-width: 2.2;
 }
 
-/* Destinataires : même gabarit et même trait fin que le cylindre remplacé. */
-.recipientsIcon {
+/*
+ * Nœud de sortie : un seul gabarit pour les quatre scènes, sans quoi la hauteur
+ * du nœud sauterait d'une automatisation à l'autre et la scène se décalerait.
+ */
+.outcomeIcon {
   position: relative;
   display: grid;
   place-items: center;
@@ -302,13 +312,31 @@
   color: var(--accent-color);
 }
 
-.recipientsIcon svg {
+.outcomeIcon svg {
   width: 100px;
   height: 84px;
   fill: color-mix(in srgb, var(--accent-color) 7%, transparent);
   stroke: currentColor;
   stroke-width: 2.4;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Les trois températures reprennent les tons du graphe, jamais une couleur en dur. */
+.outcomeIcon [data-tone="danger"] .outcomeDot {
+  fill: var(--status-danger);
+}
+
+.outcomeIcon [data-tone="warning"] .outcomeDot {
+  fill: var(--status-warning);
+}
+
+.outcomeIcon [data-tone="info"] .outcomeDot {
+  fill: var(--status-info);
+}
+
+.outcomeDot {
+  stroke: none;
 }
 
 .databaseSignal {
@@ -423,6 +451,249 @@
   font-size: 10px;
   font-weight: 700;
 }
+
+/*
+ * Signature centrale : le geste propre à l'automatisation.
+ *
+ * Gabarit imposé de 156 × 124, celui du bloc d'engrenages remplacé : les rails
+ * du SVG de fond réservent exactement cet espace entre GEARS_START et
+ * GEARS_END. Un dessin plus large déborderait sur les voies.
+ *
+ * Les animations durent un cycle complet de lumière et ne s'expriment qu'au
+ * moment où celle-ci traverse le centre, entre 45 % et 50 %. Elles sont donc en
+ * phase avec elle par construction, sans une ligne de JavaScript, comme la
+ * frise du jour l'est déjà.
+ */
+.signature {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 156px;
+  height: 124px;
+  color: var(--accent-color);
+}
+
+.signature svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* --- Scène « scoring » : un cadran noté sur cent --- */
+
+.signatureTrack {
+  stroke: color-mix(in srgb, var(--accent-color) 30%, var(--border-subtle));
+  stroke-width: 7;
+}
+
+/*
+ * L'état de repos est la jauge REMPLIE, et non vide. La lumière ne passe au
+ * centre que sur un dixième du cycle : un remplissage qui repartirait de zéro
+ * laisserait un arc creux la plupart du temps, illisible comme jauge.
+ */
+.signatureFill {
+  stroke: var(--accent-color);
+  stroke-width: 7;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 14;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent-color) 50%, transparent));
+}
+
+.signature[data-animated] .signatureFill {
+  animation: gaugeFill var(--flow-cycle) ease-out infinite;
+}
+
+.signatureTick {
+  stroke: color-mix(in srgb, var(--accent-color) 40%, transparent);
+  stroke-width: 2;
+}
+
+/*
+ * `transform-box: view-box` cale l'origine sur le repère du viewBox : sans
+ * elle, la rotation pivoterait autour de la boîte de l'élément, pas autour de
+ * l'axe de l'aiguille.
+ */
+.signatureNeedle {
+  transform: rotate(41deg);
+  transform-box: view-box;
+  transform-origin: 78px 84px;
+}
+
+.signatureNeedle line {
+  stroke: var(--accent-color);
+  stroke-width: 3.4;
+}
+
+.signature[data-animated] .signatureNeedle {
+  animation: needleSweep var(--flow-cycle) cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.signatureHub {
+  fill: var(--bg-card);
+  stroke: var(--accent-color);
+  stroke-width: 2.4;
+}
+
+.signatureValue {
+  fill: var(--text-muted);
+  stroke: none;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-anchor: middle;
+}
+
+@keyframes gaugeFill {
+  0%,
+  32% {
+    stroke-dashoffset: 14;
+  }
+
+  38% {
+    stroke-dashoffset: 100;
+  }
+
+  52%,
+  100% {
+    stroke-dashoffset: 14;
+  }
+}
+
+@keyframes needleSweep {
+  0%,
+  32% {
+    transform: rotate(41deg);
+  }
+
+  38% {
+    transform: rotate(-54deg);
+  }
+
+  52%,
+  100% {
+    transform: rotate(41deg);
+  }
+}
+
+/* --- Scène « mailing » : une enveloppe qui part --- */
+
+.signatureEnvelope rect {
+  fill: color-mix(in srgb, var(--accent-color) 9%, transparent);
+}
+
+/* Le rabat pivote sur sa charnière, le bord supérieur de l'enveloppe. */
+.signatureFlap {
+  transform-box: view-box;
+  transform-origin: 78px 50px;
+}
+
+.signature[data-animated] .signatureFlap {
+  animation: flapOpen var(--flow-cycle) ease-in-out infinite;
+}
+
+.signatureTrail {
+  stroke: var(--accent-color);
+  stroke-width: 2.4;
+  opacity: 0;
+}
+
+.signature[data-animated] .signatureTrail {
+  animation: trailAway var(--flow-cycle) ease-out infinite;
+  /* Décalage en cascade : les trois traits filent l'un après l'autre. */
+  animation-delay: calc(var(--trail-index) * 0.12s);
+}
+
+@keyframes flapOpen {
+  0%,
+  36% {
+    transform: scaleY(1);
+  }
+
+  46%,
+  58% {
+    transform: scaleY(-0.85);
+  }
+
+  70%,
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes trailAway {
+  0%,
+  42% {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  62%,
+  100% {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+/* --- Scène « handoff » : une carte qui se dépose --- */
+
+.signatureColumn {
+  fill: color-mix(in srgb, var(--accent-color) 10%, transparent);
+  stroke: color-mix(in srgb, var(--accent-color) 62%, transparent);
+  stroke-width: 2.4;
+}
+
+.signatureSlot {
+  fill: color-mix(in srgb, var(--accent-color) 30%, transparent);
+  stroke: none;
+}
+
+.signatureCard rect {
+  fill: color-mix(in srgb, var(--bg-card) 82%, var(--accent-color));
+  stroke: var(--accent-color);
+  stroke-width: 2;
+}
+
+.signatureCard line {
+  stroke: color-mix(in srgb, var(--accent-color) 55%, transparent);
+  stroke-width: 2;
+}
+
+.signature[data-animated] .signatureCard {
+  animation: cardDrop var(--flow-cycle) cubic-bezier(0.34, 1.3, 0.64, 1) infinite;
+}
+
+@keyframes cardDrop {
+  0%,
+  38% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+
+  50%,
+  70% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  82%,
+  100% {
+    opacity: 0;
+    transform: translateY(-26px);
+  }
+}
+
+/* --- Repli « generic » : les engrenages d'origine --- */
 
 .gearCluster {
   position: relative;
@@ -630,7 +901,7 @@
 }
 
 .pipeline[data-variant="preview"] .databaseIcon,
-.pipeline[data-variant="preview"] .recipientsIcon {
+.pipeline[data-variant="preview"] .outcomeIcon {
   width: 42px;
   height: 52px;
 }
@@ -641,10 +912,24 @@
   stroke-width: 2.6;
 }
 
-.pipeline[data-variant="preview"] .recipientsIcon svg {
+.pipeline[data-variant="preview"] .outcomeIcon svg {
   width: 46px;
   height: 44px;
   stroke-width: 3.4;
+}
+
+/*
+ * Aperçu de la carte de liste : la signature est réduite au tiers et perd son
+ * texte, qui serait illisible à cette taille. La forme, elle, reste
+ * reconnaissable et suffit à distinguer les automatisations dans la grille.
+ */
+.pipeline[data-variant="preview"] .signature {
+  width: 62px;
+  height: 50px;
+}
+
+.pipeline[data-variant="preview"] .signatureValue {
+  display: none;
 }
 
 .pipeline[data-variant="preview"] .databaseSignal {
@@ -958,8 +1243,31 @@
 
   .gearLarge,
   .gearSmall,
-  .processingDot {
+  .processingDot,
+  .signatureFill,
+  .signatureNeedle,
+  .signatureFlap,
+  .signatureTrail,
+  .signatureCard {
     animation-name: none;
+  }
+
+  /*
+   * Couper l'animation ne suffit pas : l'état de repos de ces éléments est leur
+   * état AVANT le passage de la lumière, donc une jauge vide et des traînées
+   * invisibles. On fige la scène sur l'instant qui porte le sens.
+   */
+  .signatureFill {
+    stroke-dashoffset: 14;
+  }
+
+  .signatureNeedle {
+    transform: rotate(41deg);
+  }
+
+  .signatureTrail {
+    opacity: 1;
+    transform: none;
   }
 
   .processingDot {

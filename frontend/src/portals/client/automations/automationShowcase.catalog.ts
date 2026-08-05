@@ -33,7 +33,7 @@ import type {
   AutomationAccent,
   AutomationGraph,
   AutomationGraphNode,
-  AutomationOutputKind,
+  AutomationScene,
 } from "./automationShowcase.types";
 
 /** Fabrique les nœuds anonymes d'une couche cachée. */
@@ -51,7 +51,8 @@ export type AutomationPresentation = {
   /** Déclencheur, en clair. */
   trigger: string;
   accent: AutomationAccent;
-  outputKind: AutomationOutputKind;
+  /** Geste de l'automatisation : décide du centre, des glyphes et de la sortie. */
+  scene: AutomationScene;
   /** Nom de ce que compte l'automatisation, au pluriel : « leads », « envois ». */
   unit: string;
   /** Libellé du volume entrant. La journée lui est accolée à l'affichage. */
@@ -74,7 +75,7 @@ const qualificationLeads: AutomationPresentation = {
     "À chaque nouveau lead, l'automatisation croise les informations du formulaire, l'historique de l'entreprise et les signaux d'engagement pour produire un score, vérifie qu'il ne s'agit pas d'un doublon, puis achemine le lead vers le circuit de traitement adapté.",
   trigger: "Nouveau lead entrant",
   accent: "green",
-  outputKind: "database",
+  scene: "scoring",
   unit: "leads",
   sourceMetric: { id: "runs", label: "Leads traités" },
   rateMetric: { id: "success", label: "Taux de réussite" },
@@ -124,7 +125,7 @@ const envoiBrochure: AutomationPresentation = {
     "Dès la création du lead, l'automatisation sélectionne le modèle de message, personnalise le contenu à partir des données du prospect, vérifie la délivrabilité, puis envoie la brochure avec suivi d'ouverture.",
   trigger: "Nouveau lead créé",
   accent: "gold",
-  outputKind: "recipients",
+  scene: "mailing",
   unit: "envois",
   sourceMetric: { id: "runs", label: "Leads traités" },
   rateMetric: { id: "delivery", label: "Délivrabilité" },
@@ -175,7 +176,7 @@ const suiviTrello: AutomationPresentation = {
     "À chaque nouveau lead enregistré, l'automatisation attend que la fiche soit complète, crée la carte de suivi correspondante dans le tableau commercial avec son étiquette de température, puis réinscrit la référence de la carte en base pour lier les deux.",
   trigger: "Nouveau lead enregistré",
   accent: "blue",
-  outputKind: "database",
+  scene: "handoff",
   unit: "leads",
   sourceMetric: { id: "runs", label: "Leads traités" },
   rateMetric: { id: "success", label: "Taux de réussite" },
@@ -220,7 +221,7 @@ const DEFAULT_PRESENTATION: AutomationPresentation = {
     "Ce scénario s'exécute automatiquement et journalise chacun de ses passages. Son détail n'a pas encore été documenté.",
   trigger: "Déclenchement automatique",
   accent: "cyan",
-  outputKind: "database",
+  scene: "generic",
   unit: "exécutions",
   sourceMetric: { id: "runs", label: "Exécutions" },
   rateMetric: { id: "success", label: "Taux de réussite" },

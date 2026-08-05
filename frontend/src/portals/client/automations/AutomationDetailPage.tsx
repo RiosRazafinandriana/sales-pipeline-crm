@@ -180,7 +180,7 @@ export default function AutomationDetailPage() {
               graph={data.graph}
               accent={data.accent}
               insights={data.pipelineInsights}
-              outputKind={data.outputKind}
+              scene={data.scene}
             />
 
             {/*

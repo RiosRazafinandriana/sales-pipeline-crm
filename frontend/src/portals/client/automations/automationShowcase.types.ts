@@ -52,11 +52,23 @@ export type AutomationGraph = {
 };
 
 /**
- * Nature de la sortie de l'automatisation, qui décide de la métaphore visuelle.
- * `database` : les leads qualifiés sont réenregistrés en base.
- * `recipients` : quelque chose part vers des personnes.
+ * Geste propre à l'automatisation, qui décide de toute sa mise en scène : le
+ * pictogramme animé au centre, le glyphe porté par les étiquettes en mouvement
+ * et le nœud de sortie.
+ *
+ * Un engrenage disait « traitement » sans rien dire de plus, et toutes les
+ * automatisations se ressemblant d'un projet à l'autre, chaque client voyait le
+ * même dessin. Une scène nomme ce que le scénario fait vraiment.
+ *
+ * `scoring` : un lead entre, il en ressort noté et rangé par température.
+ * `mailing` : un message part vers une personne.
+ * `handoff` : une carte de suivi est créée pour l'équipe commerciale.
+ * `generic` : scénario non documenté, repli neutre.
+ *
+ * Clé nommée et non composant React : le catalogue reste déclaratif, comme
+ * pour `accent` et `tone`.
  */
-export type AutomationOutputKind = "database" | "recipients";
+export type AutomationScene = "scoring" | "mailing" | "handoff" | "generic";
 
 /**
  * Tranche de deux heures, telle que le serveur l'a déjà calculée.
@@ -144,8 +156,8 @@ export type AutomationShowcase = {
   /** Nom exact du scénario Make. Clé de jointure avec le catalogue éditorial. */
   scenarioName: string;
   accent: AutomationAccent;
-  /** Décide de la métaphore de sortie : base de données ou destinataires. */
-  outputKind: AutomationOutputKind;
+  /** Décide de toute la mise en scène : centre, glyphes et nœud de sortie. */
+  scene: AutomationScene;
   metrics: AutomationMetric[];
   pipelineInsights: AutomationPipelineInsights;
   graph: AutomationGraph;

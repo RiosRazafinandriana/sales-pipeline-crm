@@ -91,7 +91,7 @@ export function assembleShowcase(day: AutomationDayResponse): AutomationShowcase
     trigger: presentation.trigger,
     scenarioName: day.name,
     accent: presentation.accent,
-    outputKind: presentation.outputKind,
+    scene: presentation.scene,
     graph: presentation.graph,
     metrics: [
       {
