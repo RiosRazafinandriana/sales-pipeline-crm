@@ -1,15 +1,26 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { plainToInstance } from 'class-transformer';
-import { InteractionActorType, InteractionsType } from 'src/domain';
-import { InteractionsRepository, InteractionRow } from './interactions.repository';
+import { appelState, InteractionActorType, InteractionsType } from 'src/domain';
+import { ProjectsService } from 'src/projects/projects.service';
+import {
+  InteractionsRepository,
+  InteractionRow,
+} from './interactions.repository';
 import { buildInteractionRow } from './interaction-row.factory';
-import { CreateAppelDto, CreateInteractionDto } from './dto';
+import {
+  CreateAppelDto,
+  CreateInteractionDto,
+  LeadInteractionsResponseDto,
+} from './dto';
 import { CommentResponseDto } from './dto/get-commentaires-by-lead';
 
 @Injectable()
 export class InteractionsService {
-  constructor(private readonly repository: InteractionsRepository) {}
+  constructor(
+    private readonly repository: InteractionsRepository,
+    private readonly projectsService: ProjectsService,
+  ) {}
 
   // Insertion pure : aucune interaction ne fait évoluer le statut du lead, seul
   // le module kanban écrit `lead_status`.
@@ -62,5 +73,43 @@ export class InteractionsService {
     return plainToInstance(CommentResponseDto, commentaires, {
       excludeExtraneousValues: true,
     });
+  }
+
+  async getLeadInteractions(
+    leadId: string,
+    user: AuthenticatedUser,
+  ): Promise<LeadInteractionsResponseDto> {
+    const lead = await this.repository.findLeadProjectById(leadId);
+
+    if (!lead) {
+      throw new NotFoundException(`Le lead "${leadId}" n'existe pas.`);
+    }
+
+    await this.projectsService.requireAccessibleProject(
+      user.id,
+      lead.project_id,
+    );
+
+    const interactions = await this.repository.findAllByLeadId(leadId);
+    const callCounts = interactions.reduce(
+      (counts, interaction) => {
+        if (interaction.type !== InteractionsType.APPEL.toString()) {
+          return counts;
+        }
+
+        if (interaction.statut_communication === appelState.NRP.toString()) {
+          counts.nrp += 1;
+        } else if (
+          interaction.statut_communication === appelState.MESSAGERIE.toString()
+        ) {
+          counts.messagerie += 1;
+        }
+
+        return counts;
+      },
+      { nrp: 0, messagerie: 0 },
+    );
+
+    return new LeadInteractionsResponseDto(leadId, callCounts, interactions);
   }
 }

@@ -14,6 +14,7 @@ import { CurrentUser } from 'src/auth/current-user.decorator';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { InteractionBodyValidationPipe } from './pipes/interaction-body-validation.pipe';
 import type { CreateInteractionDto } from './dto';
+import type { LeadInteractionsResponseDto } from './dto';
 import { plainToInstance } from 'class-transformer';
 import { CommentResponseDto } from './dto/get-commentaires-by-lead';
 
@@ -31,6 +32,19 @@ export class InteractionsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const data = await this.interactionsService.create(dto, user);
+
+    return { success: true, data };
+  }
+
+  @Get('leads/:leadId')
+  async getLeadInteractions(
+    @Param('leadId', ParseUUIDPipe) leadId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<{ success: boolean; data: LeadInteractionsResponseDto }> {
+    const data = await this.interactionsService.getLeadInteractions(
+      leadId,
+      user,
+    );
 
     return { success: true, data };
   }
