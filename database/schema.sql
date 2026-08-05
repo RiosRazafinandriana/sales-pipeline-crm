@@ -27,13 +27,22 @@ CREATE TABLE IF NOT EXISTS "client_accounts" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- "account_id" est le client propriétaire du commercial. Nullable : la route
+-- admin de création n'en fournit pas, et une ligne à NULL reste invisible de
+-- tous les tenants puisque toute lecture filtre dessus.
 CREATE TABLE IF NOT EXISTS "commercial_accounts" (
     "id" UUID REFERENCES "users" ("id") ON DELETE CASCADE PRIMARY KEY,
     "first_name" TEXT NOT NULL,
     "last_name" TEXT NOT NULL,
+    "account_id" UUID REFERENCES "client_accounts"("id") ON DELETE CASCADE,
     "is_active" BOOLEAN DEFAULT true,
     "created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Mise à niveau idempotente pour les bases créées avant le rattachement des
+-- commerciaux à leur client (migration 20260805_commercial_accounts_account_id).
+ALTER TABLE IF EXISTS "commercial_accounts"
+    ADD COLUMN IF NOT EXISTS "account_id" UUID REFERENCES "client_accounts"("id") ON DELETE CASCADE;
 
 CREATE TABLE IF NOT EXISTS "projects" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -257,6 +266,8 @@ ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
 -- INDEX
 -- =============================================================================
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
+-- Liste des commerciaux d'un client, actifs d'abord (portail client).
+CREATE INDEX IF NOT EXISTS "idx_commercial_accounts_account" ON "commercial_accounts"("account_id", "is_active");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
 CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
 	ON "devis"("qualified_lead_id")

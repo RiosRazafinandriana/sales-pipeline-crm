@@ -17,6 +17,7 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { InteractionsModule } from './interactions/interactions.module';
 import { MailModule } from './mail-account/mail.module';
 import { ProjectServicesModule } from './project-services/project-services.module';
+import { ClientCommercialsModule } from './client-commercials/client-commercials.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { ProjectServicesModule } from './project-services/project-services.modul
     InteractionsModule,
     MailModule,
     ProjectServicesModule,
+    ClientCommercialsModule,
   ],
   controllers: [AppController],
   providers: [

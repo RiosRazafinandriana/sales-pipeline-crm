@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import { BCRYPT_ROUNDS } from './auth.constants';
 import { AuthRepository, UserRecord } from './auth.repository';
 import { LoginDto } from './dto/login.dto';
 import { RegisterClientDto } from './dto/register-client.dto';
@@ -23,8 +24,6 @@ export interface CreatedAccount {
   email: string;
   role: string;
 }
-
-const BCRYPT_ROUNDS = 10;
 
 @Injectable()
 export class AuthService {
