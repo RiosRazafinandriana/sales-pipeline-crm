@@ -4,10 +4,12 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
+  PreconditionFailedException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { google } from 'googleapis';
+import { Agent as HttpsAgent } from 'node:https';
 import * as nodemailer from 'nodemailer';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { Canal, InteractionsType, StatutMessage } from 'src/domain';
@@ -15,10 +17,15 @@ import { InteractionsService } from 'src/interactions/interactions.service';
 import { SendMailDto } from './dto/send-mail.dto';
 import type { MailAttachment } from './mail-attachment.util';
 import { MailRepository } from './mail.repository';
+import type { MailAccountRow } from './mail.repository';
 import { decrypt, encrypt } from './utils/crypto.util';
 
 const GOOGLE_PROVIDER = 'GMAIL' as const;
 const OAUTH_STATE_PURPOSE = 'google-mail-oauth';
+const CONNECTION_HEALTH_TTL_MS = 5 * 60 * 1000;
+const RECONNECT_REQUIRED_MESSAGE =
+  'La connexion Gmail a expiré. Reconnectez votre compte Google dans les paramètres e-mail.';
+const GOOGLE_HTTPS_AGENT = new HttpsAgent({ family: 4, keepAlive: true });
 
 @Injectable()
 export class MailService {
@@ -97,14 +104,44 @@ export class MailService {
     );
 
     if (!account) {
-      return { connected: false as const };
+      return {
+        connected: false as const,
+        status: 'disconnected' as const,
+      };
+    }
+
+    if (account.connection_status === 'reconnect_required') {
+      return this.toReconnectRequiredAccount(account);
+    }
+
+    if (!this.isHealthCheckFresh(account.last_verified_at)) {
+      try {
+        await this.createVerifiedOAuthClient(account);
+        account.last_verified_at = new Date().toISOString();
+        account.last_error = null;
+      } catch (error) {
+        if (error instanceof PreconditionFailedException) {
+          return this.toReconnectRequiredAccount(account);
+        }
+
+        this.logger.warn(
+          `Vérification Gmail temporairement impossible pour ${account.email}: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
+        account.last_error =
+          'La vérification Google est temporairement indisponible.';
+      }
     }
 
     return {
       connected: true as const,
+      status: 'connected' as const,
       provider: account.provider,
       email: account.email,
       connectedAt: account.updated_at,
+      lastVerifiedAt: account.last_verified_at,
+      verificationError: account.last_error,
     };
   }
 
@@ -124,9 +161,7 @@ export class MailService {
       );
     }
 
-    const refreshToken = decrypt(account.encrypted_refresh_token);
-    const client = this.createOAuthClient();
-    client.setCredentials({ refresh_token: refreshToken });
+    const client = await this.createVerifiedOAuthClient(account);
 
     const messageBuilder = nodemailer.createTransport({
       streamTransport: true,
@@ -151,12 +186,23 @@ export class MailService {
     }
 
     const gmail = google.gmail({ version: 'v1', auth: client });
-    const { data: sentMessage } = await gmail.users.messages.send({
-      userId: 'me',
-      requestBody: {
-        raw: compiledMessage.message.toString('base64url'),
-      },
-    });
+    let sentMessage: { id?: string | null } | null = null;
+    try {
+      const response = await gmail.users.messages.send({
+        userId: 'me',
+        requestBody: {
+          raw: compiledMessage.message.toString('base64url'),
+        },
+      });
+      sentMessage = response.data;
+    } catch (error) {
+      await this.throwGoogleRequestError(account, error);
+    }
+    if (!sentMessage) {
+      throw new InternalServerErrorException(
+        "Google n'a retourné aucune confirmation d'envoi.",
+      );
+    }
     const messageId = sentMessage.id ?? compiledMessage.messageId;
 
     let interactionRecorded = false;
@@ -220,7 +266,100 @@ export class MailService {
       );
     }
 
-    return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+    return new google.auth.OAuth2({
+      clientId,
+      clientSecret,
+      redirectUri,
+      transporterOptions: {
+        agent: GOOGLE_HTTPS_AGENT,
+      },
+    });
+  }
+
+  private async createVerifiedOAuthClient(account: MailAccountRow) {
+    if (account.connection_status === 'reconnect_required') {
+      throw new PreconditionFailedException(RECONNECT_REQUIRED_MESSAGE);
+    }
+
+    const refreshToken = decrypt(account.encrypted_refresh_token);
+    const client = this.createOAuthClient();
+    client.setCredentials({ refresh_token: refreshToken });
+
+    try {
+      await client.getAccessToken();
+    } catch (error) {
+      await this.throwGoogleRequestError(account, error);
+    }
+
+    await this.mailRepository.updateConnectionHealth(
+      account.user_id,
+      account.provider,
+      'connected',
+      null,
+    );
+    return client;
+  }
+
+  private async throwGoogleRequestError(
+    account: MailAccountRow,
+    error: unknown,
+  ): Promise<never> {
+    if (this.isInvalidGrant(error)) {
+      await this.mailRepository.updateConnectionHealth(
+        account.user_id,
+        account.provider,
+        'reconnect_required',
+        'invalid_grant',
+      );
+      throw new PreconditionFailedException(RECONNECT_REQUIRED_MESSAGE);
+    }
+
+    this.logger.error(
+      `Google Gmail est temporairement indisponible pour ${account.email}`,
+      error instanceof Error ? error.stack : String(error),
+    );
+    throw new ServiceUnavailableException(
+      "Google Gmail est temporairement indisponible. Réessayez l'envoi dans quelques instants.",
+    );
+  }
+
+  private isInvalidGrant(error: unknown): boolean {
+    if (error instanceof Error && error.message === 'invalid_grant') {
+      return true;
+    }
+
+    if (!error || typeof error !== 'object') {
+      return false;
+    }
+
+    const response = (error as { response?: { data?: unknown } }).response;
+    const data = response?.data;
+    if (!data || typeof data !== 'object') {
+      return false;
+    }
+
+    return (data as { error?: unknown }).error === 'invalid_grant';
+  }
+
+  private isHealthCheckFresh(lastVerifiedAt: string | null): boolean {
+    if (!lastVerifiedAt) return false;
+    const verifiedAt = new Date(lastVerifiedAt).getTime();
+    return (
+      Number.isFinite(verifiedAt) &&
+      Date.now() - verifiedAt < CONNECTION_HEALTH_TTL_MS
+    );
+  }
+
+  private toReconnectRequiredAccount(account: MailAccountRow) {
+    return {
+      connected: false as const,
+      status: 'reconnect_required' as const,
+      provider: account.provider,
+      email: account.email,
+      connectedAt: account.updated_at,
+      lastVerifiedAt: account.last_verified_at,
+      verificationError: account.last_error,
+    };
   }
 
   private getOAuthStateSecret(): string {

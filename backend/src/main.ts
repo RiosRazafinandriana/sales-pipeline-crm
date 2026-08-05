@@ -1,6 +1,10 @@
+import { setDefaultResultOrder } from 'node:dns';
+import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
+
+// The local network cannot reach Google OAuth over IPv6; prefer IPv4 for outbound calls.
+setDefaultResultOrder('ipv4first');
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {

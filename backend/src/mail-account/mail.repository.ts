@@ -12,6 +12,9 @@ export interface MailAccountRow {
   provider: 'GMAIL' | 'OUTLOOK';
   email: string;
   encrypted_refresh_token: string;
+  connection_status: 'connected' | 'reconnect_required';
+  last_verified_at: string | null;
+  last_error: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -36,12 +39,15 @@ export class MailRepository {
           provider: data.provider,
           email: data.email,
           encrypted_refresh_token: data.encryptedRefreshToken,
+          connection_status: 'connected',
+          last_verified_at: new Date().toISOString(),
+          last_error: null,
           updated_at: new Date().toISOString(),
         },
         { onConflict: 'user_id,provider' },
       )
       .select(
-        'id,user_id,provider,email,encrypted_refresh_token,created_at,updated_at',
+        'id,user_id,provider,email,encrypted_refresh_token,connection_status,last_verified_at,last_error,created_at,updated_at',
       )
       .single();
 
@@ -61,7 +67,7 @@ export class MailRepository {
     const { data: account, error } = await this.supabase
       .from('mail_accounts')
       .select(
-        'id,user_id,provider,email,encrypted_refresh_token,created_at,updated_at',
+        'id,user_id,provider,email,encrypted_refresh_token,connection_status,last_verified_at,last_error,created_at,updated_at',
       )
       .eq('user_id', userId)
       .eq('provider', provider)
@@ -74,6 +80,30 @@ export class MailRepository {
     }
 
     return account as MailAccountRow | null;
+  }
+
+  async updateConnectionHealth(
+    userId: string,
+    provider: 'GMAIL' | 'OUTLOOK',
+    status: 'connected' | 'reconnect_required',
+    error: string | null,
+  ): Promise<void> {
+    const { error: databaseError } = await this.supabase
+      .from('mail_accounts')
+      .update({
+        connection_status: status,
+        last_verified_at: new Date().toISOString(),
+        last_error: error,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', userId)
+      .eq('provider', provider);
+
+    if (databaseError) {
+      throw new InternalServerErrorException(
+        `Erreur lors de la mise à jour du compte e-mail: ${databaseError.message}`,
+      );
+    }
   }
 
   async deleteAccount(

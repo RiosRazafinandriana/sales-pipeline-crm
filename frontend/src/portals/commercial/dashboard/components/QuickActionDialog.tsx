@@ -18,6 +18,11 @@ import type { FormEvent } from "react";
 import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl";
 import type { CallOutcome } from "../commercialDashboard.api";
 import {
+  canApplyCommercialKanbanTransition,
+  type CommercialTransitionPayload,
+  type TransitionCommunicationStatus,
+} from "../commercialKanbanTransitions";
+import {
   getCommercialDialogBehavior,
   getCommercialDialogCopy,
 } from "../commercialActionUi";
@@ -37,17 +42,7 @@ export interface QuickActionResult {
   phone?: string;
   toast: string;
   mockOnly?: boolean;
-  kanbanTransition?: {
-    column: "en_qualification";
-    transition:
-      | "en_qualification - devis_a_envoyer"
-      | "en_qualification - a_recontacter";
-    noteAppel?: string;
-    noteRappel?: string;
-    dureeAppel?: number;
-    recontactDate?: string;
-    statutCommunication?: "nrp" | "messagerie" | "a_repondu";
-  };
+  transitionPayload?: CommercialTransitionPayload;
   openQuoteAfter?: boolean;
   call?: {
     outcome: CallOutcome;
@@ -77,6 +72,10 @@ const NEXT_STEPS: Array<{ value: LeadStatus; label: string }> = [
   { value: "acquis", label: "Le client accepte" },
   { value: "perdu", label: "Classer comme perdu" },
 ];
+
+const QUOTE_RESPONSE_STEPS = NEXT_STEPS.filter((step) =>
+  ["acquis", "devis_a_envoyer", "perdu"].includes(step.value),
+);
 
 function toLocalInputValue(date: Date): string {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -108,10 +107,16 @@ export function QuickActionDialog({
     CallOutcome | "messagerie"
   >("a_repondu");
   const [nextStatus, setNextStatus] = useState<LeadStatus>(
-    action.primaryKind === "process-response" ? "acquis" : "en_qualification",
+    action.primaryKind === "process-response"
+      ? "acquis"
+      : lead.leadStatus === "a_recontacter"
+        ? "a_recontacter"
+        : "en_qualification",
   );
   const [reminderAt, setReminderAt] = useState(defaultReminder);
   const [notes, setNotes] = useState("");
+  const [lossCommunication, setLossCommunication] =
+    useState<TransitionCommunicationStatus>("a_repondu");
   const [phone, setPhone] = useState(lead.phone);
   const [recipient, setRecipient] = useState(lead.email);
   const [subject, setSubject] = useState(
@@ -136,6 +141,13 @@ export function QuickActionDialog({
   );
   const copy = getCommercialDialogCopy(action);
   const dialogBehavior = getCommercialDialogBehavior(action);
+  const callNextSteps = NEXT_STEPS.filter((step) => {
+    if (step.value === lead.leadStatus) return true;
+    return canApplyCommercialKanbanTransition(lead.leadStatus, step.value);
+  });
+  const quoteResponse = lead.interactions.find(
+    (interaction) => interaction.type === "reponse_devis",
+  );
 
   const reminderIso = useMemo(() => {
     const value = new Date(reminderAt);
@@ -183,49 +195,71 @@ export function QuickActionDialog({
                 ? "Numéro non attribué"
                 : "Compte rendu d’appel");
 
+        const movesToLost =
+          callOutcome === "non_attribué" ||
+          (callOutcome === "a_repondu" && nextStatus === "perdu");
         const createsQuote =
           callOutcome === "a_repondu" &&
-          nextStatus === "devis_a_envoyer";
+          nextStatus === "devis_a_envoyer" &&
+          canApplyCommercialKanbanTransition(
+            lead.leadStatus,
+            "devis_a_envoyer",
+          );
         const schedulesRecontact =
           (needsReminder || asksReminderAfterReply) &&
-          lead.leadStatus === "en_qualification";
+          canApplyCommercialKanbanTransition(
+            lead.leadStatus,
+            "a_recontacter",
+          );
         const schedulesReminder = needsReminder || asksReminderAfterReply;
+        const targetStatus: LeadStatus | undefined = movesToLost
+          ? canApplyCommercialKanbanTransition(lead.leadStatus, "perdu")
+            ? "perdu"
+            : undefined
+          : createsQuote
+            ? "devis_a_envoyer"
+            : schedulesRecontact
+              ? "a_recontacter"
+              : callOutcome === "a_repondu" &&
+                  nextStatus !== lead.leadStatus &&
+                  canApplyCommercialKanbanTransition(
+                    lead.leadStatus,
+                    nextStatus,
+                  )
+                ? nextStatus
+                : undefined;
+        const transitionPayload: CommercialTransitionPayload | undefined =
+          targetStatus
+            ? {
+                noteAppel: content,
+                dureeAppel: 0,
+                ...(targetStatus === "a_recontacter"
+                  ? {
+                      noteRappel: content,
+                      recontactDate: reminderIso,
+                    }
+                  : {}),
+                ...(targetStatus === "perdu" ||
+                targetStatus === "a_recontacter"
+                  ? {
+                      statutCommunication:
+                        callOutcome === "non_attribué"
+                          ? "non_attribué"
+                          : callOutcome,
+                    }
+                  : {}),
+              }
+            : undefined;
 
         await onComplete({
-          ...(createsQuote
-            ? {
-                status: "devis_a_envoyer" as const,
-                kanbanTransition: {
-                  column: "en_qualification" as const,
-                  transition:
-                    "en_qualification - devis_a_envoyer" as const,
-                  noteAppel: content,
-                  dureeAppel: 0,
-                },
-                openQuoteAfter: true,
-              }
-            : {}),
-          ...(schedulesRecontact
-            ? {
-                status: "a_recontacter" as const,
-                kanbanTransition: {
-                  column: "en_qualification" as const,
-                  transition:
-                    "en_qualification - a_recontacter" as const,
-                  noteAppel: content,
-                  noteRappel: content,
-                  dureeAppel: 0,
-                  recontactDate: reminderIso,
-                  statutCommunication:
-                    callOutcome === "a_repondu"
-                      ? "a_repondu"
-                      : (callOutcome as "nrp" | "messagerie"),
-                },
-              }
-            : {}),
+          status: targetStatus,
+          transitionPayload,
+          openQuoteAfter: targetStatus === "devis_a_envoyer",
           reminderAt: schedulesReminder ? reminderIso : undefined,
           toast:
-            createsQuote
+            targetStatus === "perdu"
+              ? "Le résultat d’appel a été enregistré et le lead classé comme perdu."
+              : createsQuote
               ? "Appel enregistré. Vous pouvez maintenant créer le devis."
               : asksReminderAfterReply
                 ? "Rappel planifié après réponse client."
@@ -250,6 +284,7 @@ export function QuickActionDialog({
       case "send-quote":
         await onComplete({
           status: "devis_envoyé",
+          transitionPayload: { quoteId: lead.quote?.id },
           toast: `Le devis ${lead.quote?.number ?? ""} a été envoyé.`.trim(),
           email: {
             to: recipient,
@@ -261,9 +296,7 @@ export function QuickActionDialog({
 
       case "validate-follow-up":
         await onComplete({
-          status: "devis_envoyé",
-          toast: "La relance a été validée et envoyée.",
-          mockOnly: true,
+          toast: "La relance a été validée et envoyée. La carte reste à relancer.",
           email: {
             to: recipient,
             subject,
@@ -275,10 +308,32 @@ export function QuickActionDialog({
       case "process-response":
         await onComplete({
           status: nextStatus,
-          reminderAt:
-            nextStatus === "a_recontacter" ? reminderIso : undefined,
-          toast: "La réponse client a été traitée.",
-          mockOnly: true,
+          transitionPayload: { quoteId: lead.quote?.id },
+          openQuoteAfter: nextStatus === "devis_a_envoyer",
+          toast:
+            nextStatus === "acquis"
+              ? "Le devis est accepté et le lead est maintenant acquis."
+              : nextStatus === "devis_a_envoyer"
+                ? "La réponse est traitée. Un nouveau devis peut être préparé."
+                : "Le devis est refusé et le lead classé comme perdu.",
+        });
+        return;
+
+      case "mark-lost":
+        await onComplete({
+          status: "perdu",
+          transitionPayload: {
+            quoteId: lead.quote?.id,
+            ...(lead.leadStatus === "en_qualification" ||
+            lead.leadStatus === "a_recontacter"
+              ? {
+                  noteAppel: notes.trim() || "Lead classé comme perdu",
+                  dureeAppel: 0,
+                  statutCommunication: lossCommunication,
+                }
+              : {}),
+          },
+          toast: `${lead.company} a été classé comme perdu.`,
         });
         return;
 
@@ -292,10 +347,9 @@ export function QuickActionDialog({
 
       case "prepare-appointment":
         await onComplete({
-          status: "a_recontacter",
           appointmentAt: reminderIso,
           appointmentType,
-          toast: "Le rendez-vous a été ajouté à Mes actions.",
+          toast: "Le rendez-vous a été ajouté sans créer de rappel téléphonique.",
           mockOnly: true,
         });
         return;
@@ -312,16 +366,14 @@ export function QuickActionDialog({
               ? "Le rappel a été planifié et le lead a été déplacé."
               : "Le rappel a été programmé.",
           mockOnly: lead.leadStatus !== "en_qualification",
-          kanbanTransition:
+          transitionPayload:
             lead.leadStatus === "en_qualification"
               ? {
-                  column: "en_qualification",
-                  transition: "en_qualification - a_recontacter",
                   noteAppel: notes.trim() || "Rappel planifié",
                   noteRappel: notes.trim() || "Rappel planifié",
                   dureeAppel: 0,
                   recontactDate: reminderIso,
-                  statutCommunication: "a_repondu",
+                  statutCommunication: "a_repondu" as const,
                 }
               : undefined,
         });
@@ -436,13 +488,7 @@ export function QuickActionDialog({
                 <fieldset className={styles.choiceFieldset}>
                   <legend>Quelle est la prochaine étape ?</legend>
                   <div className={styles.nextStepGrid}>
-                    {NEXT_STEPS.filter(
-                      (step) =>
-                        (step.value !== "acquis" ||
-                          lead.leadStatus === "a_repondu") &&
-                        (step.value !== "devis_a_envoyer" ||
-                          lead.leadStatus === "en_qualification"),
-                    ).map((step) => (
+                    {callNextSteps.map((step) => (
                       <label
                         key={step.value}
                         data-selected={nextStatus === step.value}
@@ -611,17 +657,17 @@ export function QuickActionDialog({
             <>
               <div className={styles.clientMessage}>
                 <span>
-                  <Mail size={15} /> Réponse reçue aujourd’hui
+                  <Mail size={15} /> Réponse enregistrée sur le devis
                 </span>
                 <p>
-                  Bonjour, merci pour votre proposition. Nous souhaitons avancer
-                  et échanger sur les dernières modalités avant validation.
+                  {quoteResponse?.content?.trim() ||
+                    "La réponse du client est enregistrée. Choisissez maintenant la suite commerciale."}
                 </p>
               </div>
               <fieldset className={styles.choiceFieldset}>
                 <legend>Prochaine étape</legend>
                 <div className={styles.nextStepGrid}>
-                  {NEXT_STEPS.map((step) => (
+                  {QUOTE_RESPONSE_STEPS.map((step) => (
                     <label
                       key={step.value}
                       data-selected={nextStatus === step.value}
@@ -638,17 +684,59 @@ export function QuickActionDialog({
                   ))}
                 </div>
               </fieldset>
-              {nextStatus === "a_recontacter" && (
-                <label className={styles.inputLabel}>
-                  Date du rappel
-                  <input
-                    type="datetime-local"
-                    value={reminderAt}
-                    onChange={(event) => setReminderAt(event.target.value)}
-                    required
-                  />
-                </label>
+            </>
+          )}
+
+          {action.primaryKind === "mark-lost" && (
+            <>
+              {lead.leadStatus === "a_repondu" ? (
+                <div className={styles.clientMessage}>
+                  <span>
+                    <FileText size={15} /> Refus du devis
+                  </span>
+                  <p>
+                    Le devis {lead.quote?.number ?? "actif"} sera marqué comme
+                    refusé et la carte sera déplacée vers Perdu.
+                  </p>
+                </div>
+              ) : (
+                <fieldset className={styles.choiceFieldset}>
+                  <legend>Contexte de la perte</legend>
+                  <div className={styles.nextStepGrid}>
+                    {[
+                      ["a_repondu", "Décision après échange"],
+                      ["non_attribué", "Numéro non attribué"],
+                    ].map(([value, label]) => (
+                      <label
+                        key={value}
+                        data-selected={lossCommunication === value}
+                      >
+                        <input
+                          type="radio"
+                          name="loss-communication"
+                          checked={lossCommunication === value}
+                          onChange={() =>
+                            setLossCommunication(
+                              value as TransitionCommunicationStatus,
+                            )
+                          }
+                        />
+                        <span>{label}</span>
+                        {lossCommunication === value && <Check size={14} />}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               )}
+              <label className={styles.inputLabel}>
+                Motif ou note interne
+                <textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Précisez pourquoi cette opportunité est clôturée…"
+                  rows={4}
+                />
+              </label>
             </>
           )}
 

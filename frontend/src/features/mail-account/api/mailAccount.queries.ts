@@ -34,7 +34,13 @@ export function useDisconnectMailAccount() {
 }
 
 export function useSendMail() {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: sendMail,
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.mailAccount.current,
+      }),
   });
 }

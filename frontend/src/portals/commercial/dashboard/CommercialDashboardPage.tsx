@@ -19,6 +19,7 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -26,13 +27,18 @@ import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
-import { sendMail } from "@/features/mail-account/api/mailAccount.api";
+import {
+  getMailApiErrorMessage,
+  sendMail,
+} from "@/features/mail-account/api/mailAccount.api";
+import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries";
 import {
   downloadQuoteDocument,
   getCommercialQuotePublicLink,
   getQuoteDocumentFile,
 } from "@/features/quotes/api/quote.api";
 import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
+import { queryKeys } from "@/shared/api/queryKeys";
 import { QuoteCreationDialog } from "@/features/quotes/ui/QuoteCreationDialog";
 import { ActionCard } from "./components/ActionCard";
 import { LeadDetailsDialog } from "./components/LeadDetailsDialog";
@@ -48,6 +54,7 @@ import {
 import { buildCommercialActions } from "./commercialActionEngine";
 import { createPipelineFallbackAction } from "./commercialActionPresentation";
 import {
+  CommercialLeadAction,
   cloneCommercialActionWithKind,
   getCommercialLeadActionDefinition,
   getAvailableCommercialLeadActions,
@@ -58,11 +65,14 @@ import {
 import { executeCommercialLeadAction } from "./commercialActionExecutor";
 import { buildSystemBadges } from "./commercialBadgeEngine";
 import {
-  applyCommercialKanbanTransition,
   recordCallOutcome,
   setLeadPriority,
   type Commentaire,
 } from "./commercialDashboard.api";
+import {
+  canApplyCommercialKanbanTransition,
+  type CommercialTransitionPayload,
+} from "./commercialKanbanTransitions";
 import type {
   ActionBucket,
   ActionCategory,
@@ -86,6 +96,7 @@ type BucketFilter = "all" | ActionBucket;
 type ActionDialogState = {
   lead: CommercialLead;
   action: CommercialAction;
+  sourceRect?: DOMRect;
 };
 
 type BadgeStore = {
@@ -98,6 +109,9 @@ type TransitionCue = {
   leadId: string;
   leadName: string;
   fromRect: DOMRect;
+  fromStatus: LeadStatus;
+  targetStatus: LeadStatus;
+  targetLabel: string;
 };
 
 type TransitionOverlayProps = {
@@ -157,7 +171,7 @@ function TransitionOverlay({
           <span className={styles.transitionGhostCopy}>
             <small>{targetRect ? "Déplacement en cours" : "Action confirmée"}</small>
             <strong>{cue.leadName}</strong>
-            <em>En qualification</em>
+            <em>{cue.targetLabel}</em>
           </span>
         </div>
         {targetRect && <span className={styles.transitionTrail} />}
@@ -241,6 +255,7 @@ function matchesSearch(lead: CommercialLead, search: string): boolean {
 
 export default function CommercialDashboardPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
   const { currentProject } = useProject();
   const { user } = useAuth();
@@ -249,6 +264,7 @@ export default function CommercialDashboardPage() {
   const currentUserName = getUserDisplayName(user?.email);
   const statusMutation = useUpdateLeadStatus();
   const addCommentMutation = useAddCommentaire();
+  const mailAccountQuery = useMailAccount();
   const {
     data: fetchedLeads,
     isLoading,
@@ -468,7 +484,7 @@ export default function CommercialDashboardPage() {
   useEffect(() => {
     if (!transitionCue) return;
 
-    const target = pipelineColumnRefs.current["en_qualification"];
+    const target = pipelineColumnRefs.current[transitionCue.targetStatus];
     if (!target) return;
 
     target.scrollIntoView({
@@ -508,12 +524,20 @@ export default function CommercialDashboardPage() {
     changeView("actions");
   };
 
-  const openDialog = (lead: CommercialLead, action: CommercialAction) => {
+  const openDialog = (
+    lead: CommercialLead,
+    action: CommercialAction,
+    sourceRect?: DOMRect,
+  ) => {
     setActionError(null);
-    setDialog({ lead, action });
+    setDialog({ lead, action, sourceRect });
   };
 
-  const openCall = (lead: CommercialLead, action: CommercialAction) => {
+  const openCall = (
+    lead: CommercialLead,
+    action: CommercialAction,
+    sourceRect?: DOMRect,
+  ) => {
     if (!lead.phone) {
       openDialog(
         lead,
@@ -528,6 +552,7 @@ export default function CommercialDashboardPage() {
         "call",
         "Enregistrer le résultat",
       ),
+      sourceRect,
     });
   };
 
@@ -559,6 +584,132 @@ export default function CommercialDashboardPage() {
         ? `${lead.company} est de nouveau disponible pour l’équipe.`
         : `Traitement de ${lead.company} démarré par vous.`,
     );
+  };
+
+  const getLeadCardRect = (leadId: string): DOMRect | undefined =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>("[data-lead-card-id]"),
+    )
+      .find((card) => card.dataset.leadCardId === leadId)
+      ?.getBoundingClientRect();
+
+  const updateStatus = async (
+    lead: CommercialLead,
+    status: LeadStatus,
+    simulate: boolean,
+    sourceRect?: DOMRect,
+    payload?: CommercialTransitionPayload,
+  ) => {
+    if (lead.leadStatus === status) return;
+
+    const transitionRect =
+      sourceRect ??
+      getLeadCardRect(lead.id) ??
+      new DOMRect(window.innerWidth / 2 - 140, window.innerHeight / 2 - 45, 280, 90);
+    const targetLabel =
+      PIPELINE_STAGES.find((stage) => stage.status === status)?.label ?? status;
+
+    setPendingLeadId(lead.id);
+    setActionError(null);
+
+    try {
+      if (!simulate) {
+        await statusMutation.mutateAsync({
+          leadId: lead.id,
+          currentStatus: lead.leadStatus,
+          status,
+          commercialId: currentUserId,
+          quoteId: lead.quote?.id,
+          payload,
+        });
+      }
+
+      setTransitionTargetRect(null);
+      setConfirmedLeadId(lead.id);
+      setTransitionCue({
+        id: `${lead.id}-${Date.now()}`,
+        leadId: lead.id,
+        leadName: lead.company,
+        fromRect: transitionRect,
+        fromStatus: lead.leadStatus,
+        targetStatus: status,
+        targetLabel,
+      });
+
+      await new Promise((resolve) => window.setTimeout(resolve, 360));
+      setPromotedLeadIds((current) => [
+        lead.id,
+        ...current.filter((leadId) => leadId !== lead.id),
+      ]);
+      updateLocalLead(lead.id, { leadStatus: status });
+      changeView("pipeline");
+
+      if (!simulate) {
+        void refetch().then((refreshedLeads) => {
+          const persistedLead = refreshedLeads.find(
+            (item) => item.id === lead.id,
+          );
+          if (persistedLead?.leadStatus !== status) return;
+
+          setOverrides((current) => {
+            const leadOverride = current[lead.id];
+            if (!leadOverride || leadOverride.leadStatus !== status) {
+              return current;
+            }
+
+            const remainingOverride = { ...leadOverride };
+            delete remainingOverride.leadStatus;
+            const next = { ...current };
+            if (Object.keys(remainingOverride).length > 0) {
+              next[lead.id] = remainingOverride;
+            } else {
+              delete next[lead.id];
+            }
+            return next;
+          });
+        });
+      }
+    } catch (error) {
+      setPendingLeadId(null);
+      setConfirmedLeadId(null);
+      setTransitionCue(null);
+      setTransitionTargetRect(null);
+      throw error;
+    }
+  };
+
+  const prepareQuoteCreation = async (
+    lead: CommercialLead,
+    sourceRect?: DOMRect,
+  ) => {
+    if (lead.leadStatus === "devis_a_envoyer") {
+      setQuoteLead(lead);
+      return;
+    }
+
+    if (
+      !canApplyCommercialKanbanTransition(
+        lead.leadStatus,
+        "devis_a_envoyer",
+      )
+    ) {
+      throw new Error(
+        `Un devis ne peut pas être créé depuis la colonne ${lead.leadStatus}.`,
+      );
+    }
+
+    const simulate =
+      lead.id.startsWith("qa-") ||
+      import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
+    await updateStatus(
+      lead,
+      "devis_a_envoyer",
+      simulate,
+      sourceRect,
+      { quoteId: lead.quote?.id },
+    );
+    await new Promise((resolve) => window.setTimeout(resolve, 1280));
+    setQuoteLead({ ...lead, leadStatus: "devis_a_envoyer" });
   };
 
   const handlePrimary = async (
@@ -593,19 +744,34 @@ export default function CommercialDashboardPage() {
 
     if (registryActionId) {
       const isTakeLeadAction = action.primaryKind === "take-lead";
-      if (isTakeLeadAction) {
-        setPendingLeadId(lead.id);
-        setActionError(null);
-      }
+      const requiresMailAccount =
+        registryActionId === CommercialLeadAction.SendQuote ||
+        registryActionId === CommercialLeadAction.ValidateFollowUp;
 
       try {
+        if (requiresMailAccount) {
+          const { data: mailAccount } = await mailAccountQuery.refetch();
+          if (!mailAccount?.connected) {
+            const message =
+              mailAccount?.status === "reconnect_required"
+                ? "La connexion Gmail a expiré. Reconnectez Google dans les paramètres e-mail."
+                : "Connectez un compte Gmail dans les paramètres avant l’envoi.";
+            setActionError(message);
+            setToast(message);
+            return;
+          }
+        }
+
         await executeCommercialLeadAction(registryActionId, {
           lead,
           action,
-          openCall,
-          openDialog,
+          openCall: (nextLead, nextAction) =>
+            openCall(nextLead, nextAction, sourceRect),
+          openDialog: (nextLead, nextAction) =>
+            openDialog(nextLead, nextAction, sourceRect),
           openMessage: openLeadMessage,
-          openQuoteCreation: setQuoteLead,
+          openQuoteCreation: (nextLead) =>
+            prepareQuoteCreation(nextLead, sourceRect),
           openQuoteEdition,
           downloadQuote: downloadLeadQuote,
           updateStatus: (nextLead, nextStatus, simulate) =>
@@ -627,64 +793,30 @@ export default function CommercialDashboardPage() {
           });
         }
         setActionError(message);
-        setToast("Échec de la prise en charge. La carte reste dans Nouveau.");
-      } finally {
-        if (isTakeLeadAction) {
-          setPendingLeadId(null);
-          setConfirmedLeadId(null);
-        }
+        setToast(
+          isTakeLeadAction
+            ? "Échec de la prise en charge. La carte reste dans Nouveau."
+            : message,
+        );
       }
       return;
     }
 
-    openDialog(lead, action);
-  };
-
-  const updateStatus = async (
-    lead: CommercialLead,
-    status: LeadStatus,
-    simulate: boolean,
-    sourceRect?: DOMRect,
-  ) => {
-    if (!simulate) {
-      await statusMutation.mutateAsync({
-        leadId: lead.id,
-        status,
-        commercialId: currentUserId,
-      });
-    }
-
-    if (sourceRect && !simulate) {
-      setTransitionTargetRect(null);
-      setConfirmedLeadId(lead.id);
-      setTransitionCue({
-        id: `${lead.id}-${Date.now()}`,
-        leadId: lead.id,
-        leadName: lead.company,
-        fromRect: sourceRect,
-      });
-      await new Promise((resolve) => window.setTimeout(resolve, 360));
-      setPromotedLeadIds((current) => [
-        lead.id,
-        ...current.filter((leadId) => leadId !== lead.id),
-      ]);
-      updateLocalLead(lead.id, { leadStatus: status });
-      changeView("pipeline");
-      void refetch();
-      return;
-    }
-
-    updateLocalLead(lead.id, { leadStatus: status });
-    if (!simulate) void refetch();
+    openDialog(lead, action, sourceRect);
   };
 
   const completeQuickAction = async (result: QuickActionResult) => {
     if (!dialog) return;
-    const { lead } = dialog;
+    const { lead, sourceRect } = dialog;
     const qaSimulation =
       lead.id.startsWith("qa-") ||
       import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
     const simulateState = result.mockOnly || qaSimulation;
+    const targetStatus =
+      result.status && result.status !== lead.leadStatus
+        ? result.status
+        : undefined;
+    let emailSent = false;
 
     setIsExecuting(true);
     setActionError(null);
@@ -702,43 +834,33 @@ export default function CommercialDashboardPage() {
           qualifiedLeadId: lead.id,
           attachments,
         });
+        emailSent = true;
       }
 
-      if (result.kanbanTransition && !qaSimulation && !result.mockOnly) {
-        await applyCommercialKanbanTransition({
-          column: result.kanbanTransition.column,
-          transition: result.kanbanTransition.transition,
-          leadId: lead.id,
-          commercialId: currentUserId,
-          noteAppel: result.kanbanTransition.noteAppel,
-          noteRappel: result.kanbanTransition.noteRappel,
-          dureeAppel: result.kanbanTransition.dureeAppel,
-          recontactDate: result.kanbanTransition.recontactDate,
-          statutCommunication:
-            result.kanbanTransition.statutCommunication,
-        });
-      } else if (
-        result.call &&
-        !qaSimulation &&
-        !result.mockOnly
-      ) {
+      if (targetStatus) {
+        await updateStatus(
+          lead,
+          targetStatus,
+          simulateState,
+          sourceRect,
+          result.transitionPayload,
+        );
+      } else if (result.call && !qaSimulation && !result.mockOnly) {
         await recordCallOutcome({
           leadId: lead.id,
           outcome: result.call.outcome,
           content: result.call.content,
           recontactDate: result.call.recontactDate,
         });
-      } else if (result.status) {
-        await updateStatus(lead, result.status, simulateState);
       }
 
       const optimisticInteractions: LeadInteraction[] = [];
       const interactionCreatedAt = new Date().toISOString();
       const persistedCallOutcome =
         result.call?.outcome ??
-        result.kanbanTransition?.statutCommunication;
+        result.transitionPayload?.statutCommunication;
       const persistedCallContent =
-        result.call?.content ?? result.kanbanTransition?.noteAppel;
+        result.call?.content ?? result.transitionPayload?.noteAppel;
 
       if (persistedCallOutcome) {
         optimisticInteractions.push({
@@ -746,7 +868,7 @@ export default function CommercialDashboardPage() {
           type: "appel",
           authorType: "commercial",
           content: persistedCallContent,
-          durationSeconds: result.kanbanTransition?.dureeAppel ?? 0,
+          durationSeconds: result.transitionPayload?.dureeAppel ?? 0,
           communicationStatus: persistedCallOutcome,
           createdAt: interactionCreatedAt,
         });
@@ -757,19 +879,14 @@ export default function CommercialDashboardPage() {
           id: `optimistic-reminder-${interactionCreatedAt}`,
           type: "rappel",
           authorType: "commercial",
-          content: result.kanbanTransition?.noteRappel,
+          content: result.transitionPayload?.noteRappel,
           plannedAt: result.reminderAt,
           createdAt: interactionCreatedAt,
         });
       }
 
       updateLocalLead(lead.id, {
-        ...(result.status ? { leadStatus: result.status } : {}),
-        ...(result.call &&
-        (result.call.outcome === "nrp" ||
-          result.call.outcome === "messagerie")
-          ? { leadStatus: "a_recontacter" }
-          : {}),
+        ...(targetStatus ? { leadStatus: targetStatus } : {}),
         ...(result.appointmentAt
           ? { appointmentAt: result.appointmentAt }
           : {}),
@@ -811,32 +928,26 @@ export default function CommercialDashboardPage() {
       setDialog(null);
       setToast(result.toast);
       if (result.openQuoteAfter) {
-        setPromotedLeadIds((current) => [
-          lead.id,
-          ...current.filter((leadId) => leadId !== lead.id),
-        ]);
-        changeView("pipeline");
+        await new Promise((resolve) => window.setTimeout(resolve, 1280));
         setQuoteLead({ ...lead, leadStatus: "devis_a_envoyer" });
-      } else if (result.kanbanTransition && result.status) {
-        setPromotedLeadIds((current) => [
-          lead.id,
-          ...current.filter((leadId) => leadId !== lead.id),
-        ]);
-        changeView("pipeline");
       }
-      if (!qaSimulation) {
+      if (!qaSimulation && !targetStatus) {
         await refetch();
-        setOverrides((current) => {
-          const next = { ...current };
-          delete next[lead.id];
-          return next;
-        });
       }
     } catch (error) {
+      const message = getMailApiErrorMessage(
+        error,
+        "L’action n’a pas pu être finalisée.",
+      );
+      if (result.email) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.mailAccount.current,
+        });
+      }
       setActionError(
-        error instanceof Error
-          ? error.message
-          : "L’action n’a pas pu être finalisée.",
+        emailSent && targetStatus
+          ? `Le devis a bien été envoyé, mais son déplacement a échoué : ${message}`
+          : message,
       );
     } finally {
       setIsExecuting(false);
@@ -894,17 +1005,23 @@ export default function CommercialDashboardPage() {
       return;
     }
 
+    const sourceRect = getLeadCardRect(lead.id);
+
     try {
       await executeCommercialLeadAction(actionDefinition.id, {
         lead,
         action,
-        openCall,
-        openDialog,
+        openCall: (nextLead, nextAction) =>
+          openCall(nextLead, nextAction, sourceRect),
+        openDialog: (nextLead, nextAction) =>
+          openDialog(nextLead, nextAction, sourceRect),
         openMessage: openLeadMessage,
-        openQuoteCreation: setQuoteLead,
+        openQuoteCreation: (nextLead) =>
+          prepareQuoteCreation(nextLead, sourceRect),
         openQuoteEdition,
         downloadQuote: downloadLeadQuote,
-        updateStatus,
+        updateStatus: (nextLead, nextStatus, simulate) =>
+          updateStatus(nextLead, nextStatus, simulate, sourceRect),
         openDetails: (value) => setDetailsLeadId(value.id),
         showToast: setToast,
       });
@@ -1361,7 +1478,7 @@ export default function CommercialDashboardPage() {
                 className={styles.pipelineColumn}
                 data-tone={stage.tone}
                 data-transition-target={
-                  transitionCue && stage.status === "en_qualification"
+                  transitionCue && stage.status === transitionCue.targetStatus
                     ? "true"
                     : undefined
                 }
@@ -1529,6 +1646,8 @@ export default function CommercialDashboardPage() {
           targetRect={transitionTargetRect}
           onDone={() => {
             setArrivalLeadId(transitionCue.leadId);
+            setPendingLeadId(null);
+            setConfirmedLeadId(null);
             setTransitionCue(null);
             setTransitionTargetRect(null);
           }}
