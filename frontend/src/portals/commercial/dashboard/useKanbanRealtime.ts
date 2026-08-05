@@ -76,7 +76,7 @@ export function useKanbanRealtime(
       });
       if (event.entity === "interaction") {
         void queryClient.invalidateQueries({
-          queryKey: ["commentaires", event.leadId],
+          queryKey: queryKeys.interactions.byLead(event.leadId),
         });
       }
       if (flushTimer === undefined) {

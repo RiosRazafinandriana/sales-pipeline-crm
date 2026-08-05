@@ -32,6 +32,11 @@ export const queryKeys = {
       ["projects", projectId, "leads", leadId] as const,
   },
 
+  interactions: {
+    byLead: (leadId: string) =>
+      ["commercial", "lead-interactions", leadId] as const,
+  },
+
   quotes: {
     all: (projectId: string) => ["projects", projectId, "quotes"] as const,
     template: (projectId: string) =>

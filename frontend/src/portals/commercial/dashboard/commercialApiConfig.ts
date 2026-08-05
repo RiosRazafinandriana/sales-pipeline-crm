@@ -15,8 +15,8 @@ export const commercialApiConfig = {
   treatmentHeartbeatPath: (leadId: string) =>
     `${COMMERCIAL_API_PREFIX}/kanban/leads/${leadId}/treatment/heartbeat`,
   interactionsPath: `${COMMERCIAL_API_PREFIX}/interactions`,
-  commentsByLeadPath: (leadId: string) =>
-    `${COMMERCIAL_API_PREFIX}/interactions/commentaires/${leadId}`,
+  interactionsByLeadPath: (leadId: string) =>
+    `${COMMERCIAL_API_PREFIX}/interactions/leads/${leadId}`,
 };
 
 export type CommercialApiConfig = typeof commercialApiConfig;
