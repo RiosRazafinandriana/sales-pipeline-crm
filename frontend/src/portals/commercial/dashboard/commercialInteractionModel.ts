@@ -63,6 +63,9 @@ export function mergeLeadInteractions(
   const latestAppointment = interactions.find(
     (interaction) =>
       interaction.plannedAt &&
+      !["annulé", "effectué", "absent"].includes(
+        interaction.communicationStatus ?? "",
+      ) &&
       ["rdv", "rdv_closing", "rdv_découverte", "rdv_decouverte"].includes(
         interaction.type,
       ),

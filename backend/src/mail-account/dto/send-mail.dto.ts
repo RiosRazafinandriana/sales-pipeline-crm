@@ -23,6 +23,11 @@ export class SendMailDto {
   body!: string;
 
   @IsOptional()
+  @IsString()
+  @MaxLength(80_000)
+  htmlBody?: string;
+
+  @IsOptional()
   @IsUUID()
   qualifiedLeadId?: string;
 }

@@ -15,6 +15,15 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { useProject } from "@/app/providers/useProject";
+import { useMailTemplate } from "@/features/mail-templates/api/mailTemplate.queries";
+import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries";
+import type { CreateAppointmentInput } from "@/features/appointments/model/appointment.types";
+import {
+  getUsedMailTemplateVariables,
+  renderMailTemplate,
+} from "@/features/mail-templates/lib/mailTemplateRenderer";
+import type { MailTemplateKind } from "@/features/mail-templates/model/mailTemplate.types";
 import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl";
 import type { CallOutcome } from "../commercialDashboard.api";
 import {
@@ -39,6 +48,7 @@ export interface QuickActionResult {
   appointmentAt?: string;
   reminderAt?: string;
   appointmentType?: AppointmentType;
+  appointment?: CreateAppointmentInput;
   phone?: string;
   toast: string;
   mockOnly?: boolean;
@@ -53,6 +63,7 @@ export interface QuickActionResult {
     to: string;
     subject: string;
     body: string;
+    htmlBody?: string;
   };
 }
 
@@ -97,9 +108,19 @@ export function QuickActionDialog({
   onClose,
   onComplete,
 }: QuickActionDialogProps) {
-  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(
-    lead.quote?.publicUrl,
+  const copy = getCommercialDialogCopy(action);
+  const dialogBehavior = getCommercialDialogBehavior(action);
+  const isEmailDialog = dialogBehavior.isEmailDialog;
+  const isHistoryDialog = dialogBehavior.isHistoryDialog;
+  const templateKind: MailTemplateKind =
+    action.primaryKind === "validate-follow-up" ? "followup" : "quote";
+  const { currentProject } = useProject();
+  const templateQuery = useMailTemplate(
+    isEmailDialog ? currentProject?.id : undefined,
+    templateKind,
   );
+  const mailAccountQuery = useMailAccount();
+  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
   const consultationLine = publicQuoteShareUrl
     ? `\n\nVous pouvez consulter et signer le devis en ligne :\n${publicQuoteShareUrl}`
     : "";
@@ -137,6 +158,13 @@ export function QuickActionDialog({
       ? `Bonjour ${lead.company},\n\nAvez-vous eu le temps de consulter notre proposition ? Je reste disponible pour répondre à vos questions.${consultationLine}\n\nBien cordialement,`
       : `Bonjour ${lead.company},\n\nVous trouverez ci-joint notre proposition commerciale. Je reste à votre disposition pour en échanger.${consultationLine}\n\nBien cordialement,`,
   );
+  const [useTemplate, setUseTemplate] = useState(true);
+  const [templateValues, setTemplateValues] = useState<Record<string, string>>(
+    {},
+  );
+  const [templateValidationError, setTemplateValidationError] = useState<
+    string | null
+  >(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [appointmentType, setAppointmentType] = useState<AppointmentType>(
     lead.customFields.appointment_type === "rdv_decouverte" ||
@@ -147,14 +175,37 @@ export function QuickActionDialog({
         ? "rdv_closing"
         : "rdv",
   );
-  const copy = getCommercialDialogCopy(action);
-  const dialogBehavior = getCommercialDialogBehavior(action);
+  const [appointmentDuration, setAppointmentDuration] = useState(60);
+  const [appointmentLocation, setAppointmentLocation] = useState("");
+  const [syncToGoogle, setSyncToGoogle] = useState(false);
+  const [createGoogleMeet, setCreateGoogleMeet] = useState(false);
   const callNextSteps = NEXT_STEPS.filter((step) => {
     if (step.value === lead.leadStatus) return true;
     return canApplyCommercialKanbanTransition(lead.leadStatus, step.value);
   });
   const quoteResponse = lead.interactions.find(
     (interaction) => interaction.type === "reponse_devis",
+  );
+  const mailTemplate = templateQuery.data;
+  const templateActive = useTemplate && Boolean(mailTemplate);
+  const templateVariables = useMemo(
+    () => (mailTemplate ? getUsedMailTemplateVariables(mailTemplate) : []),
+    [mailTemplate],
+  );
+  const renderedTemplate = useMemo(
+    () =>
+      mailTemplate
+        ? renderMailTemplate(mailTemplate, templateValues)
+        : undefined,
+    [mailTemplate, templateValues],
+  );
+  const effectiveSubject = templateActive
+    ? (renderedTemplate?.subject ?? "")
+    : subject;
+  const googleCalendarConnected = Boolean(
+    mailAccountQuery.data &&
+    "calendarConnected" in mailAccountQuery.data &&
+    mailAccountQuery.data.calendarConnected,
   );
 
   const reminderIso = useMemo(() => {
@@ -215,10 +266,7 @@ export function QuickActionDialog({
           );
         const schedulesRecontact =
           (needsReminder || asksReminderAfterReply) &&
-          canApplyCommercialKanbanTransition(
-            lead.leadStatus,
-            "a_recontacter",
-          );
+          canApplyCommercialKanbanTransition(lead.leadStatus, "a_recontacter");
         const schedulesReminder = needsReminder || asksReminderAfterReply;
         const targetStatus: LeadStatus | undefined = movesToLost
           ? canApplyCommercialKanbanTransition(lead.leadStatus, "perdu")
@@ -247,8 +295,7 @@ export function QuickActionDialog({
                       recontactDate: reminderIso,
                     }
                   : {}),
-                ...(targetStatus === "perdu" ||
-                targetStatus === "a_recontacter"
+                ...(targetStatus === "perdu" || targetStatus === "a_recontacter"
                   ? {
                       statutCommunication:
                         callOutcome === "non_attribué"
@@ -268,18 +315,18 @@ export function QuickActionDialog({
             targetStatus === "perdu"
               ? "Le résultat d’appel a été enregistré et le lead classé comme perdu."
               : createsQuote
-              ? "Appel enregistré. Vous pouvez maintenant créer le devis."
-              : asksReminderAfterReply
-                ? "Rappel planifié après réponse client."
-                : callOutcome === "a_repondu"
-                  ? "Appel enregistré et prochaine étape appliquée."
-                  : callOutcome === "messagerie"
-                    ? "Messagerie enregistrée et rappel programmé."
-                    : callOutcome === "nrp"
-                      ? "NRP enregistré et rappel programmé."
-                      : callOutcome === "non_attribué"
-                        ? "Le numéro est signalé comme non attribué."
-                        : "Appel enregistré.",
+                ? "Appel enregistré. Vous pouvez maintenant créer le devis."
+                : asksReminderAfterReply
+                  ? "Rappel planifié après réponse client."
+                  : callOutcome === "a_repondu"
+                    ? "Appel enregistré et prochaine étape appliquée."
+                    : callOutcome === "messagerie"
+                      ? "Messagerie enregistrée et rappel programmé."
+                      : callOutcome === "nrp"
+                        ? "NRP enregistré et rappel programmé."
+                        : callOutcome === "non_attribué"
+                          ? "Le numéro est signalé comme non attribué."
+                          : "Appel enregistré.",
           call: {
             outcome: callOutcome,
             content,
@@ -290,25 +337,50 @@ export function QuickActionDialog({
       }
 
       case "send-quote":
+        if (templateActive && renderedTemplate) {
+          if (
+            renderedTemplate.missingVariables.length > 0 ||
+            renderedTemplate.unresolvedKeys.length > 0
+          ) {
+            setTemplateValidationError(
+              "Renseignez toutes les variables obligatoires avant l’envoi.",
+            );
+            return;
+          }
+        }
         await onComplete({
           status: "devis_envoyé",
           transitionPayload: { quoteId: lead.quote?.id },
           toast: `Le devis ${lead.quote?.number ?? ""} a été envoyé.`.trim(),
           email: {
             to: recipient,
-            subject,
-            body: message,
+            subject: effectiveSubject,
+            body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
+            htmlBody: templateActive ? renderedTemplate?.htmlBody : undefined,
           },
         });
         return;
 
       case "validate-follow-up":
+        if (templateActive && renderedTemplate) {
+          if (
+            renderedTemplate.missingVariables.length > 0 ||
+            renderedTemplate.unresolvedKeys.length > 0
+          ) {
+            setTemplateValidationError(
+              "Renseignez toutes les variables obligatoires avant l’envoi.",
+            );
+            return;
+          }
+        }
         await onComplete({
-          toast: "La relance a été validée et envoyée. La carte reste à relancer.",
+          toast:
+            "La relance a été validée et envoyée. La carte reste à relancer.",
           email: {
             to: recipient,
-            subject,
-            body: message,
+            subject: effectiveSubject,
+            body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
+            htmlBody: templateActive ? renderedTemplate?.htmlBody : undefined,
           },
         });
         return;
@@ -354,12 +426,39 @@ export function QuickActionDialog({
         return;
 
       case "prepare-appointment":
-        await onComplete({
-          appointmentAt: reminderIso,
-          appointmentType,
-          toast: "Le rendez-vous a été ajouté sans créer de rappel téléphonique.",
-          mockOnly: true,
-        });
+        if (!reminderIso || !currentProject?.id) return;
+        {
+          const endAt = new Date(
+            new Date(reminderIso).getTime() + appointmentDuration * 60_000,
+          ).toISOString();
+          const typeLabel =
+            appointmentType === "rdv_decouverte"
+              ? "RDV découverte"
+              : appointmentType === "rdv_closing"
+                ? "RDV closing"
+                : "RDV commercial";
+          await onComplete({
+            appointmentAt: reminderIso,
+            appointmentType,
+            appointment: {
+              projectId: currentProject.id,
+              qualifiedLeadId: lead.id,
+              appointmentType,
+              title: `${typeLabel} · ${lead.company}`,
+              description: notes.trim() || undefined,
+              startAt: reminderIso,
+              endAt,
+              timezone:
+                Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+              location: appointmentLocation.trim() || undefined,
+              syncToGoogle,
+              createGoogleMeet: syncToGoogle && createGoogleMeet,
+            },
+            toast: syncToGoogle
+              ? "Le rendez-vous est enregistré. La synchronisation Google a été demandée."
+              : "Le rendez-vous est enregistré dans Monetiq Flow.",
+          });
+        }
         return;
 
       case "prepare-reminder":
@@ -391,9 +490,6 @@ export function QuickActionDialog({
         onClose();
     }
   };
-
-  const isEmailDialog = dialogBehavior.isEmailDialog;
-  const isHistoryDialog = dialogBehavior.isHistoryDialog;
 
   return (
     <div className={styles.dialogLayer}>
@@ -480,9 +576,7 @@ export function QuickActionDialog({
                         value={String(value)}
                         checked={callOutcome === value}
                         onChange={() =>
-                          setCallOutcome(
-                            value as CallOutcome | "messagerie",
-                          )
+                          setCallOutcome(value as CallOutcome | "messagerie")
                         }
                       />
                       <Icon size={17} />
@@ -515,15 +609,20 @@ export function QuickActionDialog({
                 </fieldset>
               )}
 
-              {(callOutcome === "nrp" ||
-                callOutcome === "messagerie") && (
+              {(callOutcome === "nrp" || callOutcome === "messagerie") && (
                 <div className={styles.reminderPanel}>
                   <label>Quand souhaitez-vous rappeler ?</label>
                   <div className={styles.presetRow}>
-                    <button type="button" onClick={() => applyReminderPreset(2)}>
+                    <button
+                      type="button"
+                      onClick={() => applyReminderPreset(2)}
+                    >
                       Dans 2 h
                     </button>
-                    <button type="button" onClick={() => applyReminderPreset(4)}>
+                    <button
+                      type="button"
+                      onClick={() => applyReminderPreset(4)}
+                    >
                       Dans 4 h
                     </button>
                     <button
@@ -607,6 +706,39 @@ export function QuickActionDialog({
 
           {isEmailDialog && (
             <>
+              <div
+                className={styles.mailTemplateMode}
+                data-active={templateActive}
+              >
+                <span className={styles.mailTemplateModeIcon}>
+                  <Sparkles size={17} />
+                </span>
+                <div>
+                  <strong>Modèle d’e-mail</strong>
+                  <small>
+                    {templateQuery.isLoading
+                      ? "Recherche du modèle du projet…"
+                      : mailTemplate
+                        ? `${mailTemplate.name} · ${templateVariables.length} variable${templateVariables.length > 1 ? "s" : ""}`
+                        : "Aucun modèle configuré, rédaction manuelle disponible"}
+                  </small>
+                </div>
+                {mailTemplate && (
+                  <label className={styles.mailTemplateToggle}>
+                    <input
+                      type="checkbox"
+                      checked={useTemplate}
+                      onChange={(event) => {
+                        setUseTemplate(event.target.checked);
+                        setTemplateValidationError(null);
+                      }}
+                    />
+                    <span aria-hidden="true" />
+                    Utiliser
+                  </label>
+                )}
+              </div>
+
               <div className={styles.emailFields}>
                 <label className={styles.inputLabel}>
                   Destinataire
@@ -620,21 +752,106 @@ export function QuickActionDialog({
                 <label className={styles.inputLabel}>
                   Objet
                   <input
-                    value={subject}
-                    onChange={(event) => setSubject(event.target.value)}
+                    value={effectiveSubject}
+                    onChange={(event) => {
+                      setSubject(event.target.value);
+                      setTemplateValidationError(null);
+                    }}
+                    readOnly={templateActive}
                     required
                   />
                 </label>
-                <label className={styles.inputLabel}>
-                  Message
-                  <textarea
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    rows={7}
-                    required
-                  />
-                </label>
+                {!templateActive && (
+                  <label className={styles.inputLabel}>
+                    Message
+                    <textarea
+                      value={message}
+                      onChange={(event) => setMessage(event.target.value)}
+                      rows={7}
+                      required
+                    />
+                  </label>
+                )}
               </div>
+
+              {templateActive && (
+                <section className={styles.mailVariablesPanel}>
+                  <header>
+                    <div>
+                      <strong>Personnaliser le message</strong>
+                      <small>
+                        Ces valeurs remplacent les variables uniquement pour cet
+                        envoi.
+                      </small>
+                    </div>
+                    <span>{templateVariables.length} champ(s)</span>
+                  </header>
+
+                  {templateVariables.length === 0 ? (
+                    <div className={styles.mailVariablesEmpty}>
+                      <Check size={15} />
+                      Ce modèle ne contient aucune variable à renseigner.
+                    </div>
+                  ) : (
+                    <div className={styles.mailVariablesGrid}>
+                      {templateVariables.map((variable) => {
+                        const value =
+                          templateValues[variable.key] ??
+                          variable.defaultValue ??
+                          "";
+                        const updateValue = (nextValue: string) => {
+                          setTemplateValues((current) => ({
+                            ...current,
+                            [variable.key]: nextValue,
+                          }));
+                          setTemplateValidationError(null);
+                        };
+
+                        return (
+                          <label
+                            key={variable.key}
+                            className={styles.mailVariableField}
+                          >
+                            <span>
+                              <strong>{variable.label}</strong>
+                              <code>{`{{${variable.key}}}`}</code>
+                              {variable.required && <em>Obligatoire</em>}
+                            </span>
+                            {variable.type === "textarea" ? (
+                              <textarea
+                                value={value}
+                                onChange={(event) =>
+                                  updateValue(event.target.value)
+                                }
+                                rows={3}
+                                required={variable.required}
+                                placeholder={`Renseigner ${variable.label.toLowerCase()}`}
+                              />
+                            ) : (
+                              <input
+                                type={variable.type}
+                                value={value}
+                                onChange={(event) =>
+                                  updateValue(event.target.value)
+                                }
+                                required={variable.required}
+                                placeholder={`Renseigner ${variable.label.toLowerCase()}`}
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {templateValidationError && (
+                <div className={styles.dialogError} role="alert">
+                  <CircleAlert size={16} />
+                  {templateValidationError}
+                </div>
+              )}
 
               {lead.quote && (
                 <div className={styles.attachmentRow}>
@@ -654,8 +871,16 @@ export function QuickActionDialog({
               {previewOpen && (
                 <div className={styles.emailPreview}>
                   <span>Aperçu du message</span>
-                  <strong>{subject}</strong>
-                  <p>{message}</p>
+                  <strong>{effectiveSubject}</strong>
+                  {templateActive ? (
+                    <iframe
+                      title="Aperçu de l’e-mail"
+                      srcDoc={renderedTemplate?.htmlBody ?? ""}
+                      sandbox=""
+                    />
+                  ) : (
+                    <p>{message}</p>
+                  )}
                 </div>
               )}
             </>
@@ -818,6 +1043,33 @@ export function QuickActionDialog({
                   required
                 />
               </label>
+              <div className={styles.appointmentDetailsGrid}>
+                <label className={styles.inputLabel}>
+                  Durée
+                  <select
+                    value={appointmentDuration}
+                    onChange={(event) =>
+                      setAppointmentDuration(Number(event.target.value))
+                    }
+                  >
+                    <option value={30}>30 minutes</option>
+                    <option value={45}>45 minutes</option>
+                    <option value={60}>1 heure</option>
+                    <option value={90}>1 h 30</option>
+                    <option value={120}>2 heures</option>
+                  </select>
+                </label>
+                <label className={styles.inputLabel}>
+                  Lieu ou canal
+                  <input
+                    value={appointmentLocation}
+                    onChange={(event) =>
+                      setAppointmentLocation(event.target.value)
+                    }
+                    placeholder="Bureau, téléphone, visioconférence…"
+                  />
+                </label>
+              </div>
               <label className={styles.inputLabel}>
                 Objectif et points à préparer
                 <textarea
@@ -827,6 +1079,44 @@ export function QuickActionDialog({
                   placeholder="Décideurs présents, objections à lever, proposition à présenter…"
                 />
               </label>
+              <div className={styles.calendarSyncPanel}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={syncToGoogle}
+                    disabled={!googleCalendarConnected}
+                    onChange={(event) => {
+                      setSyncToGoogle(event.target.checked);
+                      if (!event.target.checked) setCreateGoogleMeet(false);
+                    }}
+                  />
+                  <span>
+                    <strong>Synchroniser avec Google Calendar</strong>
+                    <small>
+                      {googleCalendarConnected
+                        ? "Invitation et rappels Google pour ce rendez-vous."
+                        : "Reconnectez Google dans les paramètres pour autoriser Calendar."}
+                    </small>
+                  </span>
+                </label>
+                {syncToGoogle && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={createGoogleMeet}
+                      onChange={(event) =>
+                        setCreateGoogleMeet(event.target.checked)
+                      }
+                    />
+                    <span>
+                      <strong>Créer un lien Google Meet</strong>
+                      <small>
+                        Le lien sera ajouté au rendez-vous et à l’invitation.
+                      </small>
+                    </span>
+                  </label>
+                )}
+              </div>
             </>
           )}
 
@@ -947,7 +1237,7 @@ export function QuickActionDialog({
               <button
                 type="submit"
                 className={styles.dialogPrimaryButton}
-                disabled={isPending || missingShareLink}
+                disabled={isPending || (useTemplate && templateQuery.isLoading)}
               >
                 {isEmailDialog ? <Send size={15} /> : <Check size={15} />}
                 {isPending ? "Traitement…" : copy.submitLabel}

@@ -16,8 +16,10 @@ import { KanbanModule } from './kanban/kanban.module';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { InteractionsModule } from './interactions/interactions.module';
 import { MailModule } from './mail-account/mail.module';
+import { MailTemplatesModule } from './mail-templates/mail-templates.module';
 import { ProjectServicesModule } from './project-services/project-services.module';
 import { ClientCommercialsModule } from './client-commercials/client-commercials.module';
+import { AppointmentsModule } from './appointments/appointments.module';
 
 @Module({
   imports: [
@@ -33,8 +35,10 @@ import { ClientCommercialsModule } from './client-commercials/client-commercials
     KanbanModule,
     InteractionsModule,
     MailModule,
+    MailTemplatesModule,
     ProjectServicesModule,
     ClientCommercialsModule,
+    AppointmentsModule,
   ],
   controllers: [AppController],
   providers: [

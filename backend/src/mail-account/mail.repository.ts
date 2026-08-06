@@ -15,6 +15,7 @@ export interface MailAccountRow {
   connection_status: 'connected' | 'reconnect_required';
   last_verified_at: string | null;
   last_error: string | null;
+  granted_scopes?: string[] | null;
   created_at: string;
   updated_at: string;
 }
@@ -30,6 +31,7 @@ export class MailRepository {
     provider: 'GMAIL' | 'OUTLOOK';
     email: string;
     encryptedRefreshToken: string;
+    grantedScopes?: string[];
   }): Promise<MailAccountRow> {
     const { data: account, error } = await this.supabase
       .from('mail_accounts')
@@ -39,6 +41,7 @@ export class MailRepository {
           provider: data.provider,
           email: data.email,
           encrypted_refresh_token: data.encryptedRefreshToken,
+          granted_scopes: data.grantedScopes ?? [],
           connection_status: 'connected',
           last_verified_at: new Date().toISOString(),
           last_error: null,
@@ -47,7 +50,7 @@ export class MailRepository {
         { onConflict: 'user_id,provider' },
       )
       .select(
-        'id,user_id,provider,email,encrypted_refresh_token,connection_status,last_verified_at,last_error,created_at,updated_at',
+        'id,user_id,provider,email,encrypted_refresh_token,connection_status,last_verified_at,last_error,granted_scopes,created_at,updated_at',
       )
       .single();
 
@@ -67,7 +70,7 @@ export class MailRepository {
     const { data: account, error } = await this.supabase
       .from('mail_accounts')
       .select(
-        'id,user_id,provider,email,encrypted_refresh_token,connection_status,last_verified_at,last_error,created_at,updated_at',
+        'id,user_id,provider,email,encrypted_refresh_token,connection_status,last_verified_at,last_error,granted_scopes,created_at,updated_at',
       )
       .eq('user_id', userId)
       .eq('provider', provider)

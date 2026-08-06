@@ -66,6 +66,27 @@ export enum InteractionActorType {
   SYSTEME = 'système',
 }
 
+export enum AppointmentType {
+  DECOUVERTE = 'rdv_decouverte',
+  COMMERCIAL = 'rdv',
+  CLOSING = 'rdv_closing',
+}
+
+export enum AppointmentStatus {
+  PLANIFIE = 'planned',
+  CONFIRME = 'confirmed',
+  EFFECTUE = 'completed',
+  ANNULE = 'cancelled',
+  ABSENT = 'no_show',
+}
+
+export enum CalendarSyncStatus {
+  NON_SYNCHRONISE = 'not_synced',
+  EN_ATTENTE = 'pending',
+  SYNCHRONISE = 'synced',
+  ERREUR = 'error',
+}
+
 // Canaux d'une interaction sortante, colonne `interactions.canal`.
 export enum Canal {
   GMAIL = 'gmail',
@@ -88,4 +109,10 @@ export enum StatutDevis {
   SIGNE = 'signé',
   REFUSE = 'refusé',
   PAYE = 'payé',
+}
+
+export enum TypeRelance {
+  J1 = 'J+1',
+  J3 = 'J+3',
+  J7 = 'J+7'
 }

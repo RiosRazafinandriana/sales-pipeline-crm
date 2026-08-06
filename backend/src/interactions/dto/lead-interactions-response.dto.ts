@@ -8,6 +8,7 @@ export interface InteractionHistoryItemDto {
   id: string;
   qualified_lead_id: string;
   commercial_id: string | null;
+  appointment_id: string | null;
   devis_id: string | null;
   type: string;
   canal: string | null;

@@ -9,6 +9,7 @@ import { DevisAEnvoyerColumnService } from './devis-a-envoyer/devis-a-envoyer.se
 import { ARecontacterColumnService } from './a_recontacter/a-recontacter.service';
 import { DevisEnvoyeColumnService } from './devis-envoye/devis-envoye.service';
 import { AReponduColumnService } from './a-repondu/a-repondu.service';
+import { ARelancerColumnService } from './a-relancer/a-relancer.service';
 
 @Injectable()
 export class ColumnResolver {
@@ -20,14 +21,16 @@ export class ColumnResolver {
     private readonly devisaenvoyerService: DevisAEnvoyerColumnService,
     private readonly arecontacterService: ARecontacterColumnService,
     private readonly devisenvoyeService: DevisEnvoyeColumnService,
-    private readonly areponduService: AReponduColumnService
+    private readonly areponduService: AReponduColumnService,
+    private readonly arelancerService: ARelancerColumnService,
   ) {
     this.servicesMap.set(Column.NOUVEAU, nouveauService);
     this.servicesMap.set(Column.EN_QUALIFICATION, enqualificationService);
     this.servicesMap.set(Column.DEVIS_A_ENVOYER, devisaenvoyerService);
     this.servicesMap.set(Column.A_RECONTACTER, arecontacterService);
     this.servicesMap.set(Column.DEVIS_ENVOYE, devisenvoyeService);
-    this.servicesMap.set(Column.A_REPONDU, areponduService)
+    this.servicesMap.set(Column.A_REPONDU, areponduService);
+    this.servicesMap.set(Column.A_RELANCER, arelancerService);
   }
 
   getService(column: Column): IColumnService {

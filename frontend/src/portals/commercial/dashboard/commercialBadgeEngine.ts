@@ -28,13 +28,37 @@ function customString(lead: CommercialLead, ...keys: string[]): string {
 }
 
 function appointmentBadge(lead: CommercialLead): LeadBadge | null {
-  const appointmentType = customString(
-    lead,
-    "appointment_type",
-    "type_rdv",
-    "prochaine_action",
-    "next_action",
+  const appointmentInteraction = lead.interactions.find((interaction) =>
+    ["rdv", "rdv_closing", "rdv_découverte", "rdv_decouverte"].includes(
+      interaction.type,
+    ),
+  );
+  if (
+    appointmentInteraction &&
+    ["annulé", "effectué", "absent"].includes(
+      appointmentInteraction.communicationStatus ?? "",
+    )
+  ) {
+    return null;
+  }
+  const appointmentType = (
+    appointmentInteraction?.type ||
+    customString(
+      lead,
+      "appointment_type",
+      "type_rdv",
+      "prochaine_action",
+      "next_action",
+    )
   ).toLocaleLowerCase("fr");
+  const dateLabel = appointmentInteraction?.plannedAt
+    ? new Intl.DateTimeFormat("fr-FR", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(appointmentInteraction.plannedAt))
+    : undefined;
 
   if (
     appointmentType.includes("rdv_closing") ||
@@ -42,7 +66,7 @@ function appointmentBadge(lead: CommercialLead): LeadBadge | null {
   ) {
     return {
       id: "system-rdv-closing",
-      label: "RDV closing",
+      label: dateLabel ? `Closing · ${dateLabel}` : "RDV closing",
       color: COLORS.green,
       source: "system",
       description: "Rendez-vous de décision ou de signature planifié.",
@@ -56,7 +80,7 @@ function appointmentBadge(lead: CommercialLead): LeadBadge | null {
   ) {
     return {
       id: "system-rdv-discovery",
-      label: "RDV découverte",
+      label: dateLabel ? `Découverte · ${dateLabel}` : "RDV découverte",
       color: COLORS.blue,
       source: "system",
       description: "Premier rendez-vous de compréhension du besoin.",
@@ -70,7 +94,7 @@ function appointmentBadge(lead: CommercialLead): LeadBadge | null {
   ) {
     return {
       id: "system-rdv-upcoming",
-      label: "RDV à venir",
+      label: dateLabel ? `RDV · ${dateLabel}` : "RDV à venir",
       color: COLORS.cyan,
       source: "system",
       description: "Rendez-vous commercial planifié.",

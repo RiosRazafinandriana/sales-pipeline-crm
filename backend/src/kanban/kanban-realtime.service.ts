@@ -10,7 +10,7 @@ import { interval, map, merge, Observable, Subject, filter } from 'rxjs';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
 
 export type KanbanRealtimeEvent = {
-  entity: 'lead' | 'interaction' | 'quote';
+  entity: 'lead' | 'interaction' | 'quote' | 'appointment';
   operation: 'insert' | 'update' | 'delete';
   projectId: string;
   leadId: string;

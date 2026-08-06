@@ -10,18 +10,6 @@ import { GetDashboardQueryDto } from "./dto/get-dashboard-query.dto";
 export class ClientQualifiedLeadsController {
     constructor(private readonly qualifiedLeadsService: ClientQualifiedLeadsService){}
 
-    @Get()
-    async getQualifiedLeads() {
-        const data = await this.qualifiedLeadsService.getQualifiedLeads()
-        return { success: true, data }
-    }
-
-    @Get('new/count')
-    async countNewQualifiedLeads() {
-        const count = await this.qualifiedLeadsService.countNewQualifiedLeads()
-        return { success: true, data: { count } }
-    }
-
     @Get('dashboard')
     async getQualifiedLeadsForDashboard(@Query() query: GetDashboardQueryDto) {
         const page = query.page || 1;

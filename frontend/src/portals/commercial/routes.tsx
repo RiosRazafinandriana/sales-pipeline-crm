@@ -10,7 +10,9 @@ import LeadDetailsPage from "./leads/LeadDetailsPage";
 import LeadsPage from "./leads/LeadsPage";
 import ComposeMailPage from "./mail/ComposeMailPage";
 import MailSettingsPage from "./settings/MailSettingsPage";
+import MailTemplateSettingsRoute from "./settings/MailTemplateSettingsRoute";
 import QuoteTemplateSettingsPage from "./settings/QuoteTemplateSettingsPage";
+import AgendaPage from "./agenda/AgendaPage";
 
 export const commercialRoutes = {
   path: "/commercial",
@@ -26,6 +28,7 @@ export const commercialRoutes = {
     { path: "leads/:leadId", element: <LeadDetailsPage /> },
     { path: "devis", element: <DevisPage /> },
     { path: "devis/:devisId", element: <DevisDetailsPage /> },
+    { path: "agenda", element: <AgendaPage /> },
     { path: "automations", element: <AutomationsPage /> },
     { path: "mail/new", element: <ComposeMailPage /> },
     {
@@ -34,5 +37,9 @@ export const commercialRoutes = {
     },
     { path: "settings/quotes", element: <QuoteTemplateSettingsPage /> },
     { path: "settings/mail", element: <MailSettingsPage /> },
+    {
+      path: "settings/mail-templates",
+      element: <MailTemplateSettingsRoute />,
+    },
   ],
 };

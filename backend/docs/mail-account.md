@@ -1,4 +1,4 @@
-# Compte Gmail commercial
+# Compte Google commercial
 
 ## Variables d'environnement
 
@@ -23,6 +23,10 @@ FRONTEND_URL=http://localhost:5173
 La table `mail_accounts` de `database/schema.sql` stocke un seul compte par
 utilisateur et fournisseur. Le refresh token Google y est chiffré avec
 AES-256-GCM; il n'est jamais renvoyé au frontend.
+
+Le consentement demande `gmail.send` et `calendar.events`. Les comptes connectés
+avant l'ajout de Calendar doivent être reconnectés une fois. Les rendez-vous
+restent enregistrés dans Monetiq Flow même si Google est indisponible.
 
 ## Routes
 

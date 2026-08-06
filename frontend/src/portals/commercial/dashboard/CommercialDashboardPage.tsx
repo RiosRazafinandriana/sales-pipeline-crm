@@ -26,6 +26,8 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { RingoverDialer } from "@/features/calling/RingoverDialer";
+import { createAppointment } from "@/features/appointments/api/appointment.api";
+import type { Appointment } from "@/features/appointments/model/appointment.types";
 import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
 import {
   getMailApiErrorMessage,
@@ -86,10 +88,7 @@ import type {
   LeadInteraction,
   LeadStatus,
 } from "./commercialDashboard.types";
-import {
-  useAddCommentaire,
-  useLeadInteractions,
-} from "./useLeadInteractions";
+import { useAddCommentaire, useLeadInteractions } from "./useLeadInteractions";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
 import {
@@ -165,10 +164,7 @@ function TransitionOverlay({
         data-ready={targetRect ? "true" : "false"}
         key={`${cue.id}-${targetRect ? "flight" : "lift"}`}
         onAnimationEnd={(event) => {
-          if (
-            targetRect &&
-            event.target === event.currentTarget
-          ) {
+          if (targetRect && event.target === event.currentTarget) {
             onDone();
           }
         }}
@@ -178,7 +174,9 @@ function TransitionOverlay({
             {targetRect ? <ArrowRight size={17} /> : <CheckCircle2 size={17} />}
           </span>
           <span className={styles.transitionGhostCopy}>
-            <small>{targetRect ? "Déplacement en cours" : "Action confirmée"}</small>
+            <small>
+              {targetRect ? "Déplacement en cours" : "Action confirmée"}
+            </small>
             <strong>{cue.leadName}</strong>
             <em>{cue.targetLabel}</em>
           </span>
@@ -197,9 +195,7 @@ function loadBadgeStore(): BadgeStore {
     if (!value) return { definitions: [], assignments: {} };
     const parsed = JSON.parse(value) as Partial<BadgeStore>;
     return {
-      definitions: Array.isArray(parsed.definitions)
-        ? parsed.definitions
-        : [],
+      definitions: Array.isArray(parsed.definitions) ? parsed.definitions : [],
       assignments: parsed.assignments ?? {},
     };
   } catch {
@@ -457,14 +453,7 @@ export default function CommercialDashboardPage() {
           (!priorityOnly || lead.isPriority)
         );
       }),
-    [
-      actionFilter,
-      actions,
-      bucketFilter,
-      leadById,
-      priorityOnly,
-      search,
-    ],
+    [actionFilter, actions, bucketFilter, leadById, priorityOnly, search],
   );
 
   const filteredPipelineLeads = useMemo(
@@ -481,12 +470,10 @@ export default function CommercialDashboardPage() {
       overdue: actions.filter((action) => action.bucket === "overdue").length,
       calls: actions.filter((action) => action.category === "call").length,
       quotes: actions.filter((action) => action.category === "quote").length,
-      followUps: actions.filter(
-        (action) => action.category === "follow-up",
-      ).length,
-      responses: actions.filter(
-        (action) => action.category === "response",
-      ).length,
+      followUps: actions.filter((action) => action.category === "follow-up")
+        .length,
+      responses: actions.filter((action) => action.category === "response")
+        .length,
     }),
     [actions],
   );
@@ -498,10 +485,7 @@ export default function CommercialDashboardPage() {
   }, [toast]);
 
   useEffect(() => {
-    window.localStorage.setItem(
-      BADGE_STORAGE_KEY,
-      JSON.stringify(badgeStore),
-    );
+    window.localStorage.setItem(BADGE_STORAGE_KEY, JSON.stringify(badgeStore));
   }, [badgeStore]);
 
   useEffect(() => {
@@ -509,9 +493,7 @@ export default function CommercialDashboardPage() {
 
     const renewLocks = async () => {
       const results = await Promise.allSettled(
-        ownedTreatmentLeadIds.map((leadId) =>
-          heartbeatLeadTreatment(leadId),
-        ),
+        ownedTreatmentLeadIds.map((leadId) => heartbeatLeadTreatment(leadId)),
       );
       if (results.some((result) => result.status === "rejected")) {
         void refetch();
@@ -647,9 +629,7 @@ export default function CommercialDashboardPage() {
   };
 
   const getLeadCardRect = (leadId: string): DOMRect | undefined =>
-    Array.from(
-      document.querySelectorAll<HTMLElement>("[data-lead-card-id]"),
-    )
+    Array.from(document.querySelectorAll<HTMLElement>("[data-lead-card-id]"))
       .find((card) => card.dataset.leadCardId === leadId)
       ?.getBoundingClientRect();
 
@@ -665,7 +645,12 @@ export default function CommercialDashboardPage() {
     const transitionRect =
       sourceRect ??
       getLeadCardRect(lead.id) ??
-      new DOMRect(window.innerWidth / 2 - 140, window.innerHeight / 2 - 45, 280, 90);
+      new DOMRect(
+        window.innerWidth / 2 - 140,
+        window.innerHeight / 2 - 45,
+        280,
+        90,
+      );
     const targetLabel =
       PIPELINE_STAGES.find((stage) => stage.status === status)?.label ?? status;
 
@@ -748,10 +733,7 @@ export default function CommercialDashboardPage() {
     }
 
     if (
-      !canApplyCommercialKanbanTransition(
-        lead.leadStatus,
-        "devis_a_envoyer",
-      )
+      !canApplyCommercialKanbanTransition(lead.leadStatus, "devis_a_envoyer")
     ) {
       throw new Error(
         `Un devis ne peut pas être créé depuis la colonne ${lead.leadStatus}.`,
@@ -761,13 +743,9 @@ export default function CommercialDashboardPage() {
     const simulate =
       lead.id.startsWith("qa-") ||
       import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
-    await updateStatus(
-      lead,
-      "devis_a_envoyer",
-      simulate,
-      sourceRect,
-      { quoteId: lead.quote?.id },
-    );
+    await updateStatus(lead, "devis_a_envoyer", simulate, sourceRect, {
+      quoteId: lead.quote?.id,
+    });
     await new Promise((resolve) => window.setTimeout(resolve, 1280));
     setQuoteLead({ ...lead, leadStatus: "devis_a_envoyer" });
   };
@@ -869,11 +847,22 @@ export default function CommercialDashboardPage() {
         ? result.status
         : undefined;
     let emailSent = false;
+    let persistedAppointment: Appointment | undefined;
 
     setIsExecuting(true);
     setActionError(null);
 
     try {
+      if (result.appointment && !qaSimulation) {
+        persistedAppointment = await createAppointment(result.appointment);
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.appointments.all(result.appointment.projectId),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.interactions.byLead(lead.id),
+        });
+      }
+
       if (result.email && !qaSimulation) {
         const attachments: File[] = [];
         if (lead.quote?.documentUrl) {
@@ -883,6 +872,7 @@ export default function CommercialDashboardPage() {
           to: result.email.to,
           subject: result.email.subject,
           body: result.email.body,
+          htmlBody: result.email.htmlBody,
           qualifiedLeadId: lead.id,
           attachments,
         });
@@ -909,8 +899,7 @@ export default function CommercialDashboardPage() {
       const optimisticInteractions: LeadInteraction[] = [];
       const interactionCreatedAt = new Date().toISOString();
       const persistedCallOutcome =
-        result.call?.outcome ??
-        result.transitionPayload?.statutCommunication;
+        result.call?.outcome ?? result.transitionPayload?.statutCommunication;
       const persistedCallContent =
         result.call?.content ?? result.transitionPayload?.noteAppel;
 
@@ -937,6 +926,19 @@ export default function CommercialDashboardPage() {
         });
       }
 
+      if (result.appointmentAt && result.appointmentType) {
+        optimisticInteractions.push({
+          id: `optimistic-appointment-${interactionCreatedAt}`,
+          appointmentId: persistedAppointment?.id,
+          type: result.appointmentType,
+          authorType: "commercial",
+          content: result.appointment?.description,
+          plannedAt: result.appointmentAt,
+          communicationStatus: "planifié",
+          createdAt: interactionCreatedAt,
+        });
+      }
+
       updateLocalLead(lead.id, {
         ...(targetStatus ? { leadStatus: targetStatus } : {}),
         ...(result.appointmentAt
@@ -945,10 +947,7 @@ export default function CommercialDashboardPage() {
         ...(result.reminderAt ? { reminderAt: result.reminderAt } : {}),
         ...(optimisticInteractions.length > 0
           ? {
-              interactions: [
-                ...optimisticInteractions,
-                ...lead.interactions,
-              ],
+              interactions: [...optimisticInteractions, ...lead.interactions],
             }
           : {}),
         ...(result.phone ? { phone: result.phone } : {}),
@@ -978,13 +977,34 @@ export default function CommercialDashboardPage() {
           : {}),
       });
       setDialog(null);
-      setToast(result.toast);
+      setToast(
+        persistedAppointment?.syncStatus === "error"
+          ? `Rendez-vous enregistré dans Monetiq Flow. Google Calendar n’a pas pu être synchronisé.`
+          : result.toast,
+      );
       if (result.openQuoteAfter) {
         await new Promise((resolve) => window.setTimeout(resolve, 1280));
         setQuoteLead({ ...lead, leadStatus: "devis_a_envoyer" });
       }
       if (!qaSimulation && !targetStatus) {
         await refetch();
+        if (persistedAppointment) {
+          setOverrides((current) => {
+            const leadOverride = current[lead.id];
+            if (!leadOverride) return current;
+            const remainingOverride = { ...leadOverride };
+            delete remainingOverride.interactions;
+            delete remainingOverride.appointmentAt;
+            delete remainingOverride.customFields;
+            const next = { ...current };
+            if (Object.keys(remainingOverride).length > 0) {
+              next[lead.id] = remainingOverride;
+            } else {
+              delete next[lead.id];
+            }
+            return next;
+          });
+        }
       }
     } catch (error) {
       const message = getMailApiErrorMessage(
@@ -1146,11 +1166,7 @@ export default function CommercialDashboardPage() {
     });
   };
 
-  const createCustomBadge = (
-    leadId: string,
-    label: string,
-    color: string,
-  ) => {
+  const createCustomBadge = (leadId: string, label: string, color: string) => {
     const badge: LeadBadge = {
       id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       label,
@@ -1480,8 +1496,7 @@ export default function CommercialDashboardPage() {
                     bucketActions.map((action) => {
                       const lead = leadById.get(action.leadId);
                       if (!lead) return null;
-                      const assignedIds =
-                        badgeStore.assignments[lead.id] ?? [];
+                      const assignedIds = badgeStore.assignments[lead.id] ?? [];
                       const badges = [
                         ...buildSystemBadges(lead),
                         ...badgeStore.definitions.filter((badge) =>
@@ -1499,9 +1514,7 @@ export default function CommercialDashboardPage() {
                           isPrimaryConfirmed={confirmedLeadId === lead.id}
                           isArriving={arrivalLeadId === lead.id}
                           onPrimary={handlePrimary}
-                          onOpenDetails={(value) =>
-                            setDetailsLeadId(value.id)
-                          }
+                          onOpenDetails={(value) => setDetailsLeadId(value.id)}
                           onSecondary={handleSecondary}
                         />
                       );
@@ -1564,8 +1577,7 @@ export default function CommercialDashboardPage() {
                       const action =
                         actionByLeadId.get(lead.id) ??
                         createPipelineFallbackAction(lead);
-                      const assignedIds =
-                        badgeStore.assignments[lead.id] ?? [];
+                      const assignedIds = badgeStore.assignments[lead.id] ?? [];
                       const badges = [
                         ...buildSystemBadges(lead),
                         ...badgeStore.definitions.filter((badge) =>
@@ -1583,17 +1595,13 @@ export default function CommercialDashboardPage() {
                           isPrimaryConfirmed={confirmedLeadId === lead.id}
                           isArriving={arrivalLeadId === lead.id}
                           onPrimary={handlePrimary}
-                          onOpenDetails={(value) =>
-                            setDetailsLeadId(value.id)
-                          }
+                          onOpenDetails={(value) => setDetailsLeadId(value.id)}
                           onSecondary={handleSecondary}
                         />
                       );
                     })
                   ) : (
-                    <div className={styles.pipelineEmpty}>
-                      Aucun lead
-                    </div>
+                    <div className={styles.pipelineEmpty}>Aucun lead</div>
                   )}
                 </div>
               </section>
@@ -1650,12 +1658,8 @@ export default function CommercialDashboardPage() {
           onDownloadQuote={() => {
             if (detailsLead.quote) downloadQuote(detailsLead.quote);
           }}
-          publicQuoteLinkLoading={
-            publicLinkLoadingId === detailsLead.quote?.id
-          }
-          onOpenFullLead={() =>
-            navigate(`/commercial/leads/${detailsLead.id}`)
-          }
+          publicQuoteLinkLoading={publicLinkLoadingId === detailsLead.quote?.id}
+          onOpenFullLead={() => navigate(`/commercial/leads/${detailsLead.id}`)}
         />
       )}
 
