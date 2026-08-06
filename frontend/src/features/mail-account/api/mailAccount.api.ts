@@ -34,6 +34,7 @@ export type SendMailPayload = {
   to: string;
   subject: string;
   body: string;
+  htmlBody?: string;
   qualifiedLeadId?: string;
   attachments?: File[];
 };
@@ -72,6 +73,9 @@ export async function sendMail(
   formData.append("to", payload.to);
   formData.append("subject", payload.subject);
   formData.append("body", payload.body);
+  if (payload.htmlBody) {
+    formData.append("htmlBody", payload.htmlBody);
+  }
 
   if (payload.qualifiedLeadId) {
     formData.append("qualifiedLeadId", payload.qualifiedLeadId);

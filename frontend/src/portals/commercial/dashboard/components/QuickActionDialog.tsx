@@ -15,6 +15,13 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import { useProject } from "@/app/providers/useProject";
+import { useMailTemplate } from "@/features/mail-templates/api/mailTemplate.queries";
+import {
+  getUsedMailTemplateVariables,
+  renderMailTemplate,
+} from "@/features/mail-templates/lib/mailTemplateRenderer";
+import type { MailTemplateKind } from "@/features/mail-templates/model/mailTemplate.types";
 import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl";
 import type { CallOutcome } from "../commercialDashboard.api";
 import {
@@ -53,6 +60,7 @@ export interface QuickActionResult {
     to: string;
     subject: string;
     body: string;
+    htmlBody?: string;
   };
 }
 
@@ -97,6 +105,17 @@ export function QuickActionDialog({
   onClose,
   onComplete,
 }: QuickActionDialogProps) {
+  const copy = getCommercialDialogCopy(action);
+  const dialogBehavior = getCommercialDialogBehavior(action);
+  const isEmailDialog = dialogBehavior.isEmailDialog;
+  const isHistoryDialog = dialogBehavior.isHistoryDialog;
+  const templateKind: MailTemplateKind =
+    action.primaryKind === "validate-follow-up" ? "followup" : "quote";
+  const { currentProject } = useProject();
+  const templateQuery = useMailTemplate(
+    isEmailDialog ? currentProject?.id : undefined,
+    templateKind,
+  );
   const publicQuoteShareUrl = resolvePublicQuoteShareUrl(
     lead.quote?.publicUrl,
   );
@@ -129,6 +148,13 @@ export function QuickActionDialog({
       ? `Bonjour ${lead.company},\n\nAvez-vous eu le temps de consulter notre proposition ? Je reste disponible pour répondre à vos questions.${consultationLine}\n\nBien cordialement,`
       : `Bonjour ${lead.company},\n\nVous trouverez ci-joint notre proposition commerciale. Je reste à votre disposition pour en échanger.${consultationLine}\n\nBien cordialement,`,
   );
+  const [useTemplate, setUseTemplate] = useState(true);
+  const [templateValues, setTemplateValues] = useState<Record<string, string>>(
+    {},
+  );
+  const [templateValidationError, setTemplateValidationError] = useState<
+    string | null
+  >(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [appointmentType, setAppointmentType] = useState<AppointmentType>(
     lead.customFields.appointment_type === "rdv_decouverte" ||
@@ -139,8 +165,6 @@ export function QuickActionDialog({
         ? "rdv_closing"
         : "rdv",
   );
-  const copy = getCommercialDialogCopy(action);
-  const dialogBehavior = getCommercialDialogBehavior(action);
   const callNextSteps = NEXT_STEPS.filter((step) => {
     if (step.value === lead.leadStatus) return true;
     return canApplyCommercialKanbanTransition(lead.leadStatus, step.value);
@@ -148,6 +172,22 @@ export function QuickActionDialog({
   const quoteResponse = lead.interactions.find(
     (interaction) => interaction.type === "reponse_devis",
   );
+  const mailTemplate = templateQuery.data;
+  const templateActive = useTemplate && Boolean(mailTemplate);
+  const templateVariables = useMemo(
+    () => (mailTemplate ? getUsedMailTemplateVariables(mailTemplate) : []),
+    [mailTemplate],
+  );
+  const renderedTemplate = useMemo(
+    () =>
+      mailTemplate
+        ? renderMailTemplate(mailTemplate, templateValues)
+        : undefined,
+    [mailTemplate, templateValues],
+  );
+  const effectiveSubject = templateActive
+    ? renderedTemplate?.subject ?? ""
+    : subject;
 
   const reminderIso = useMemo(() => {
     const value = new Date(reminderAt);
@@ -282,25 +322,57 @@ export function QuickActionDialog({
       }
 
       case "send-quote":
+        if (templateActive && renderedTemplate) {
+          if (
+            renderedTemplate.missingVariables.length > 0 ||
+            renderedTemplate.unresolvedKeys.length > 0
+          ) {
+            setTemplateValidationError(
+              "Renseignez toutes les variables obligatoires avant l’envoi.",
+            );
+            return;
+          }
+        }
         await onComplete({
           status: "devis_envoyé",
           transitionPayload: { quoteId: lead.quote?.id },
           toast: `Le devis ${lead.quote?.number ?? ""} a été envoyé.`.trim(),
           email: {
             to: recipient,
-            subject,
-            body: message,
+            subject: effectiveSubject,
+            body: templateActive
+              ? renderedTemplate?.textBody ?? ""
+              : message,
+            htmlBody: templateActive
+              ? renderedTemplate?.htmlBody
+              : undefined,
           },
         });
         return;
 
       case "validate-follow-up":
+        if (templateActive && renderedTemplate) {
+          if (
+            renderedTemplate.missingVariables.length > 0 ||
+            renderedTemplate.unresolvedKeys.length > 0
+          ) {
+            setTemplateValidationError(
+              "Renseignez toutes les variables obligatoires avant l’envoi.",
+            );
+            return;
+          }
+        }
         await onComplete({
           toast: "La relance a été validée et envoyée. La carte reste à relancer.",
           email: {
             to: recipient,
-            subject,
-            body: message,
+            subject: effectiveSubject,
+            body: templateActive
+              ? renderedTemplate?.textBody ?? ""
+              : message,
+            htmlBody: templateActive
+              ? renderedTemplate?.htmlBody
+              : undefined,
           },
         });
         return;
@@ -383,9 +455,6 @@ export function QuickActionDialog({
         onClose();
     }
   };
-
-  const isEmailDialog = dialogBehavior.isEmailDialog;
-  const isHistoryDialog = dialogBehavior.isHistoryDialog;
 
   return (
     <div className={styles.dialogLayer}>
@@ -599,6 +668,39 @@ export function QuickActionDialog({
 
           {isEmailDialog && (
             <>
+              <div
+                className={styles.mailTemplateMode}
+                data-active={templateActive}
+              >
+                <span className={styles.mailTemplateModeIcon}>
+                  <Sparkles size={17} />
+                </span>
+                <div>
+                  <strong>Modèle d’e-mail</strong>
+                  <small>
+                    {templateQuery.isLoading
+                      ? "Recherche du modèle du projet…"
+                      : mailTemplate
+                        ? `${mailTemplate.name} · ${templateVariables.length} variable${templateVariables.length > 1 ? "s" : ""}`
+                        : "Aucun modèle configuré, rédaction manuelle disponible"}
+                  </small>
+                </div>
+                {mailTemplate && (
+                  <label className={styles.mailTemplateToggle}>
+                    <input
+                      type="checkbox"
+                      checked={useTemplate}
+                      onChange={(event) => {
+                        setUseTemplate(event.target.checked);
+                        setTemplateValidationError(null);
+                      }}
+                    />
+                    <span aria-hidden="true" />
+                    Utiliser
+                  </label>
+                )}
+              </div>
+
               <div className={styles.emailFields}>
                 <label className={styles.inputLabel}>
                   Destinataire
@@ -612,21 +714,106 @@ export function QuickActionDialog({
                 <label className={styles.inputLabel}>
                   Objet
                   <input
-                    value={subject}
-                    onChange={(event) => setSubject(event.target.value)}
+                    value={effectiveSubject}
+                    onChange={(event) => {
+                      setSubject(event.target.value);
+                      setTemplateValidationError(null);
+                    }}
+                    readOnly={templateActive}
                     required
                   />
                 </label>
-                <label className={styles.inputLabel}>
-                  Message
-                  <textarea
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    rows={7}
-                    required
-                  />
-                </label>
+                {!templateActive && (
+                  <label className={styles.inputLabel}>
+                    Message
+                    <textarea
+                      value={message}
+                      onChange={(event) => setMessage(event.target.value)}
+                      rows={7}
+                      required
+                    />
+                  </label>
+                )}
               </div>
+
+              {templateActive && (
+                <section className={styles.mailVariablesPanel}>
+                  <header>
+                    <div>
+                      <strong>Personnaliser le message</strong>
+                      <small>
+                        Ces valeurs remplacent les variables uniquement pour cet
+                        envoi.
+                      </small>
+                    </div>
+                    <span>{templateVariables.length} champ(s)</span>
+                  </header>
+
+                  {templateVariables.length === 0 ? (
+                    <div className={styles.mailVariablesEmpty}>
+                      <Check size={15} />
+                      Ce modèle ne contient aucune variable à renseigner.
+                    </div>
+                  ) : (
+                    <div className={styles.mailVariablesGrid}>
+                      {templateVariables.map((variable) => {
+                        const value =
+                          templateValues[variable.key] ??
+                          variable.defaultValue ??
+                          "";
+                        const updateValue = (nextValue: string) => {
+                          setTemplateValues((current) => ({
+                            ...current,
+                            [variable.key]: nextValue,
+                          }));
+                          setTemplateValidationError(null);
+                        };
+
+                        return (
+                          <label
+                            key={variable.key}
+                            className={styles.mailVariableField}
+                          >
+                            <span>
+                              <strong>{variable.label}</strong>
+                              <code>{`{{${variable.key}}}`}</code>
+                              {variable.required && <em>Obligatoire</em>}
+                            </span>
+                            {variable.type === "textarea" ? (
+                              <textarea
+                                value={value}
+                                onChange={(event) =>
+                                  updateValue(event.target.value)
+                                }
+                                rows={3}
+                                required={variable.required}
+                                placeholder={`Renseigner ${variable.label.toLowerCase()}`}
+                              />
+                            ) : (
+                              <input
+                                type={variable.type}
+                                value={value}
+                                onChange={(event) =>
+                                  updateValue(event.target.value)
+                                }
+                                required={variable.required}
+                                placeholder={`Renseigner ${variable.label.toLowerCase()}`}
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {templateValidationError && (
+                <div className={styles.dialogError} role="alert">
+                  <CircleAlert size={16} />
+                  {templateValidationError}
+                </div>
+              )}
 
               {lead.quote && (
                 <div className={styles.attachmentRow}>
@@ -646,8 +833,16 @@ export function QuickActionDialog({
               {previewOpen && (
                 <div className={styles.emailPreview}>
                   <span>Aperçu du message</span>
-                  <strong>{subject}</strong>
-                  <p>{message}</p>
+                  <strong>{effectiveSubject}</strong>
+                  {templateActive ? (
+                    <iframe
+                      title="Aperçu de l’e-mail"
+                      srcDoc={renderedTemplate?.htmlBody ?? ""}
+                      sandbox=""
+                    />
+                  ) : (
+                    <p>{message}</p>
+                  )}
                 </div>
               )}
             </>
@@ -930,7 +1125,7 @@ export function QuickActionDialog({
               <button
                 type="submit"
                 className={styles.dialogPrimaryButton}
-                disabled={isPending}
+                disabled={isPending || (useTemplate && templateQuery.isLoading)}
               >
                 {isEmailDialog ? <Send size={15} /> : <Check size={15} />}
                 {isPending ? "Traitement…" : copy.submitLabel}

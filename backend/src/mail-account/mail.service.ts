@@ -150,6 +150,17 @@ export class MailService {
     dto: SendMailDto,
     attachments: MailAttachment[] = [],
   ) {
+    const unresolvedVariables = this.findUnresolvedTemplateVariables(
+      dto.subject,
+      dto.body,
+      dto.htmlBody,
+    );
+    if (unresolvedVariables.length > 0) {
+      throw new BadRequestException(
+        `Renseignez les variables avant l'envoi : ${unresolvedVariables.join(', ')}.`,
+      );
+    }
+
     const account = await this.mailRepository.findAccountByUserAndProvider(
       user.id,
       GOOGLE_PROVIDER,
@@ -175,6 +186,7 @@ export class MailService {
       to: dto.to,
       subject: dto.subject,
       text: dto.body,
+      html: dto.htmlBody ?? undefined,
       attachments,
       newline: 'unix',
     });
@@ -234,6 +246,22 @@ export class MailService {
       rejected: [],
       interactionRecorded,
     };
+  }
+
+  private findUnresolvedTemplateVariables(
+    ...contents: Array<string | undefined>
+  ): string[] {
+    const variables = new Set<string>();
+    const tokenPattern = /{{\s*([a-z][a-z0-9_]{1,49})\s*}}/g;
+
+    for (const content of contents) {
+      if (!content) continue;
+      for (const match of content.matchAll(tokenPattern)) {
+        variables.add(match[1]);
+      }
+    }
+
+    return [...variables];
   }
 
   async disconnect(userId: string): Promise<void> {

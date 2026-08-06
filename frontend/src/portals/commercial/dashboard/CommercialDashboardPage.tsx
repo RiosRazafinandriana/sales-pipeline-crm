@@ -883,6 +883,7 @@ export default function CommercialDashboardPage() {
           to: result.email.to,
           subject: result.email.subject,
           body: result.email.body,
+          htmlBody: result.email.htmlBody,
           qualifiedLeadId: lead.id,
           attachments,
         });

@@ -79,6 +79,11 @@ export const queryKeys = {
     current: ["mail-account", "current"] as const,
   },
 
+  mailTemplates: {
+    detail: (projectId: string, kind: "quote" | "followup") =>
+      ["projects", projectId, "mail-templates", kind] as const,
+  },
+
   stats: {
     dashboard: (projectId: string) =>
       ["projects", projectId, "dashboard", "stats"] as const,

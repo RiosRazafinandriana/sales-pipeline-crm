@@ -2,9 +2,10 @@
 -- Schéma de référence Monetiq Flow
 --
 -- Ce fichier a déjà divergé de la base réelle par le passé. Dernier alignement
--- vérifié par introspection de la base Supabase le 2026-08-05 : colonnes,
+-- vérifié par introspection de la base Supabase le 2026-08-05, puis complété
+-- avec les migrations applicatives jusqu'au 2026-08-06 : colonnes,
 -- types, nullabilité, clés étrangères, index, contraintes, fonctions,
--- triggers et buckets de stockage des 15 tables du schéma `public`.
+-- triggers et buckets de stockage des 16 tables du schéma `public`.
 -- Non vérifié à ce jour : les politiques RLS et les GRANT.
 -- Avant de vous appuyer dessus pour écrire une migration, revérifiez.
 -- =============================================================================
@@ -91,10 +92,36 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"validity_days" INTEGER NOT NULL DEFAULT 30 CHECK ("validity_days" BETWEEN 1 AND 365),
 	"accent_color" TEXT NOT NULL DEFAULT '#1F7A5C',
 	"default_line_items" JSONB NOT NULL DEFAULT '[]'::jsonb,
+	"logo_path" TEXT,
+	"cover_image_path" TEXT,
 	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Mise à niveau idempotente pour les modèles créés avant l'ajout des médias.
+ALTER TABLE IF EXISTS "quote_templates"
+	ADD COLUMN IF NOT EXISTS "logo_path" TEXT,
+	ADD COLUMN IF NOT EXISTS "cover_image_path" TEXT;
+
+CREATE TABLE IF NOT EXISTS "mail_templates" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+	"template_kind" TEXT NOT NULL CHECK ("template_kind" IN ('quote', 'followup')),
+	"name" TEXT NOT NULL,
+	"subject" TEXT NOT NULL,
+	"html_content" TEXT NOT NULL,
+	"text_content" TEXT,
+	"variable_definitions" JSONB NOT NULL DEFAULT '[]'::jsonb,
+	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+	CONSTRAINT mail_templates_project_kind_unique UNIQUE ("project_id", "template_kind")
+);
+
+-- Mise à niveau idempotente pour les modèles e-mail créés avant les variables.
+ALTER TABLE IF EXISTS "mail_templates"
+	ADD COLUMN IF NOT EXISTS "variable_definitions" JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
@@ -105,7 +132,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, en_qualification, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu_devis, a_relancer, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs : nouveau, en_qualification, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu, a_relancer, acquis, perdu
 	"scoring" INTEGER,
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
@@ -117,6 +144,16 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"treatment_started_at" TIMESTAMP WITH TIME ZONE,
 	"treatment_expires_at" TIMESTAMP WITH TIME ZONE
 );
+
+-- Mise à niveau idempotente pour les bases créées avant la collaboration
+-- temps réel et le verrouillage partagé du traitement des leads.
+ALTER TABLE IF EXISTS "qualified_leads"
+	ADD COLUMN IF NOT EXISTS "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	ADD COLUMN IF NOT EXISTS "version" BIGINT NOT NULL DEFAULT 1,
+	ADD COLUMN IF NOT EXISTS "treatment_commercial_id" UUID
+		REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
+	ADD COLUMN IF NOT EXISTS "treatment_started_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "treatment_expires_at" TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS "devis" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -171,7 +208,7 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"contenu" TEXT,
 	"date_planifiee" TIMESTAMPTZ, -- tout dates futurs, ex: date de rappel, date de rdv
 	"duree_appel" INT,
-	"statut_communication" TEXT, -- ex: a_repondu, a_recontacter, envoyé, nrp, non_attribué
+	"statut_communication" TEXT, -- ex: a_repondu, envoyé, nrp, messagerie, non_attribué
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 -- Mise à niveau idempotente pour les bases déjà créées avant les liens publics.
@@ -187,10 +224,6 @@ ALTER TABLE IF EXISTS "devis"
 	ADD COLUMN IF NOT EXISTS "signed_at" TIMESTAMPTZ,
 	ADD COLUMN IF NOT EXISTS "rejected_at" TIMESTAMPTZ,
 	ADD COLUMN IF NOT EXISTS "rejection_reason" TEXT;
-
-CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
-	ON "devis" ("public_token_hash")
-	WHERE "public_token_hash" IS NOT NULL;
 
 -- CREATE TABLE IF NOT EXISTS "reponses" (
 --	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -269,7 +302,7 @@ CREATE TABLE IF NOT EXISTS automation_logs (
 );
 
 -- 1. Création de la table pour les comptes e-mail
-CREATE TABLE public.mail_accounts (
+CREATE TABLE IF NOT EXISTS public.mail_accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     provider TEXT NOT NULL CHECK (provider IN ('GMAIL', 'OUTLOOK')),
@@ -286,7 +319,19 @@ CREATE TABLE public.mail_accounts (
     CONSTRAINT unique_user_provider UNIQUE (user_id, provider)
 );
 
-ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
+-- Mise à niveau idempotente pour les comptes créés avant le suivi de santé de
+-- la connexion OAuth.
+ALTER TABLE IF EXISTS public.mail_accounts
+    ADD COLUMN IF NOT EXISTS connection_status TEXT NOT NULL DEFAULT 'connected',
+    ADD COLUMN IF NOT EXISTS last_verified_at TIMESTAMP WITH TIME ZONE,
+    ADD COLUMN IF NOT EXISTS last_error TEXT;
+
+ALTER TABLE IF EXISTS public.mail_accounts
+    DROP CONSTRAINT IF EXISTS mail_accounts_connection_status_check;
+
+ALTER TABLE IF EXISTS public.mail_accounts
+    ADD CONSTRAINT mail_accounts_connection_status_check
+    CHECK (connection_status IN ('connected', 'reconnect_required'));
 
 CREATE TABLE IF NOT EXISTS public.project_services (
     id UUID NOT NULL DEFAULT gen_random_uuid(),
@@ -321,6 +366,9 @@ CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_proj
 -- Liste des commerciaux d'un client, actifs d'abord (portail client).
 CREATE INDEX IF NOT EXISTS "idx_commercial_accounts_account" ON "commercial_accounts"("account_id", "is_active");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
+	ON "devis" ("public_token_hash")
+	WHERE "public_token_hash" IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
 	ON "devis"("qualified_lead_id")
 	WHERE "devis_status" = 'brouillon' AND "document_path" IS NOT NULL;
@@ -354,6 +402,8 @@ CREATE INDEX IF NOT EXISTS idx_qualified_leads_email_trgm ON qualified_leads USI
 
 CREATE INDEX IF NOT EXISTS idx_interaction_lead_created ON interactions(qualified_lead_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
+CREATE INDEX IF NOT EXISTS idx_project_services_project_active
+	ON public.project_services (project_id, is_active);
 
 -- =============================================================================
 -- FONCTIONS
@@ -621,22 +671,13 @@ FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_related_change();
 -- POLITIQUES RLS
 -- =============================================================================
 
+ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Service role full access" ON public.mail_accounts;
 CREATE POLICY "Service role full access" ON public.mail_accounts
     FOR ALL
     USING (true)
     WITH CHECK (true);
-
--- Bucket privé : les PDF passent exclusivement par l'endpoint authentifié du
--- backend. Aucune URL publique Supabase n'est exposée dans les cartes.
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-    'quote-documents',
-    'quote-documents',
-    false,
-    10485760,
-    ARRAY['application/pdf']
-)
-ON CONFLICT (id) DO NOTHING;
 
 -- Invariant d'architecture : « aucune mutation de statut hors backend ».
 -- Make/automation n'écrit qu'à l'INSERTION (états initiaux via les DEFAULT) ;
@@ -668,30 +709,45 @@ ON CONFLICT (id) DO NOTHING;
 -- $$;
 
 -- =============================================================================
--- NOTES
+-- STOCKAGE
 -- =============================================================================
 
--- Services et prestations configurables par projet.
-
-CREATE INDEX IF NOT EXISTS idx_project_services_project_active
-    ON public.project_services USING BTREE (project_id, is_active);
-
-ALTER TABLE public.quote_templates
-    ADD COLUMN IF NOT EXISTS logo_path TEXT NULL,
-    ADD COLUMN IF NOT EXISTS logo_mime_type TEXT NULL,
-    ADD COLUMN IF NOT EXISTS cover_image_path TEXT NULL;
+-- Bucket privé : les PDF passent exclusivement par l'endpoint authentifié du
+-- backend. Aucune URL publique Supabase n'est exposée dans les cartes.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'quote-documents',
+    'quote-documents',
+    false,
+    10485760,
+    ARRAY['application/pdf']
+)
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-template-assets', 'quote-template-assets', false, 5242880,
         ARRAY['image/png', 'image/jpeg'])
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 -- Bucket présent en base mais qui n'avait jamais été reporté ici (audit du
 -- 2026-08-05). Images embarquées dans les devis, plafonnées à 2 Mo.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-assets', 'quote-assets', false, 2097152,
         ARRAY['image/png', 'image/jpeg'])
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- =============================================================================
+-- NOTES
+-- =============================================================================
 
 -- ne pas oublier les index pour la performance
 -- v3 : ajout gestion des newsletters

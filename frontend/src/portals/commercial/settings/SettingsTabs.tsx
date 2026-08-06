@@ -1,4 +1,4 @@
-import { FileText, Mail } from "lucide-react";
+import { FileText, Mail, PenLine } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import styles from "./SettingsTabs.module.css";
 
@@ -18,6 +18,13 @@ export function SettingsTabs() {
       >
         <Mail size={15} />
         Compte e-mail
+      </NavLink>
+      <NavLink
+        to="/commercial/settings/mail-templates"
+        className={({ isActive }) => (isActive ? styles.active : undefined)}
+      >
+        <PenLine size={15} />
+        Modèles e-mail
       </NavLink>
     </nav>
   );
