@@ -9,9 +9,16 @@ import { adminRoutes } from "@/portals/admin/routes";
 import { clientRoutes } from "@/portals/client/routes";
 import { commercialRoutes } from "@/portals/commercial/routes";
 import QuoteConsultationPage from "@/public/quotes/QuoteConsultationPage";
+import SignatureVerificationPage from "@/public/quotes/SignatureVerificationPage";
 
 export const appRoutes = [
   { path: "/devis/consult/:token", element: <QuoteConsultationPage /> },
+  // Cible du QR code du devis signé : publique et sans jeton, elle n'expose
+  // qu'un verdict d'intégrité, jamais le devis.
+  {
+    path: "/devis/verification/:signatureId",
+    element: <SignatureVerificationPage />,
+  },
   { path: routes.login, element: <LoginPage /> },
   { path: routes.unauthorized, element: <UnauthorizedPage /> },
   {

@@ -122,11 +122,19 @@ export function QuickActionDialog({
   const mailAccountQuery = useMailAccount();
   const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
   const consultationLine = publicQuoteShareUrl
-    ? `\n\nVous pouvez consulter et répondre au devis en ligne :\n${publicQuoteShareUrl}`
+    ? `\n\nVous pouvez consulter et signer le devis en ligne :\n${publicQuoteShareUrl}`
     : "";
-  const [callOutcome, setCallOutcome] = useState<CallOutcome | "messagerie">(
-    "a_repondu",
-  );
+  // Sans ce lien, le destinataire ne peut pas signer : le devis repartirait
+  // vers une signature hors de l'outil, ce que le tunnel vise précisément à
+  // supprimer. On bloque l'envoi plutôt que de laisser la ligne disparaître
+  // silencieusement du message.
+  const isQuoteEmail =
+    action.primaryKind === "send-quote" ||
+    action.primaryKind === "validate-follow-up";
+  const missingShareLink = isQuoteEmail && !publicQuoteShareUrl;
+  const [callOutcome, setCallOutcome] = useState<
+    CallOutcome | "messagerie"
+  >("a_repondu");
   const [nextStatus, setNextStatus] = useState<LeadStatus>(
     action.primaryKind === "process-response"
       ? "acquis"
@@ -1187,6 +1195,15 @@ export function QuickActionDialog({
                 </div>
                 <time>Il y a 6 j</time>
               </div>
+            </div>
+          )}
+
+          {missingShareLink && (
+            <div className={styles.dialogError} role="alert">
+              <CircleAlert size={16} />
+              Le lien de signature de ce devis n’est pas encore disponible.
+              Rouvrez la fiche dans quelques instants : sans ce lien, le client
+              ne pourrait pas signer en ligne.
             </div>
           )}
 

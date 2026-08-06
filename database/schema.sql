@@ -256,6 +256,78 @@ ALTER TABLE IF EXISTS "devis"
 	ADD COLUMN IF NOT EXISTS "rejected_at" TIMESTAMPTZ,
 	ADD COLUMN IF NOT EXISTS "rejection_reason" TEXT;
 
+CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
+	ON "devis" ("public_token_hash")
+	WHERE "public_token_hash" IS NOT NULL;
+
+-- Signature électronique interne des devis (migration 20260805_quote_signature_evidence).
+-- Un processus par devis. `project_id` est dénormalisé : `devis` n'en porte pas,
+-- et joindre qualified_leads à chaque lecture d'une table de preuve serait coûteux.
+CREATE TABLE IF NOT EXISTS "quote_signatures" (
+    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "devis_id" UUID NOT NULL UNIQUE REFERENCES "devis"("id") ON DELETE CASCADE,
+    "project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+    "status" TEXT NOT NULL DEFAULT 'pending'
+        CHECK ("status" IN ('pending', 'identified', 'otp_sent', 'signed', 'refused', 'expired', 'legacy')),
+    -- Identité déclarée, figée au moment de la signature.
+    "signer_full_name" TEXT,
+    "signer_role" TEXT,
+    "signer_email" TEXT,
+    "signer_phone_last4" TEXT,
+    -- `consent_text` conserve le texte exact affiché : sans lui, impossible de
+    -- prouver à quoi le signataire a consenti.
+    "consent_text" TEXT,
+    "handwritten_mention" TEXT,
+    "signature_image_path" TEXT,
+    -- Empreintes des trois documents de la chaîne probatoire.
+    "source_document_path" TEXT,
+    "source_document_sha256" TEXT,
+    "signed_document_path" TEXT,
+    "signed_document_sha256" TEXT,
+    "evidence_document_path" TEXT,
+    "evidence_document_sha256" TEXT,
+    -- Second facteur. Le code n'est jamais stocké en clair : bcrypt, comme les
+    -- refresh tokens (auth.service.ts), le sel est embarqué dans le hash.
+    "otp_hash" TEXT,
+    "otp_expires_at" TIMESTAMPTZ,
+    "otp_attempts" INT NOT NULL DEFAULT 0,
+    "otp_sent_count" INT NOT NULL DEFAULT 0,
+    "otp_channel" TEXT CHECK ("otp_channel" IS NULL OR "otp_channel" IN ('email', 'sms')),
+    -- Horodatage RFC 3161. Jeton stocké opaque : c'est lui la preuve.
+    "signed_at" TIMESTAMPTZ,
+    "tsa_token" TEXT,
+    "tsa_authority" TEXT,
+    "tsa_generated_at" TIMESTAMPTZ,
+    -- Ancre de la chaîne d'audit : hash du dernier événement journalisé.
+    "events_head_hash" TEXT,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Journal d'audit chaîné. ON DELETE RESTRICT volontaire : on ne détruit pas une
+-- preuve en supprimant le processus qui l'a produite.
+CREATE TABLE IF NOT EXISTS "quote_signature_events" (
+    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "signature_id" UUID NOT NULL REFERENCES "quote_signatures"("id") ON DELETE RESTRICT,
+    "sequence" INT NOT NULL,
+    "type" TEXT NOT NULL CHECK ("type" IN (
+        'link_generated', 'email_sent', 'document_viewed', 'document_downloaded',
+        'identity_declared', 'otp_requested', 'otp_failed', 'otp_validated',
+        'consent_given', 'signature_applied', 'evidence_sealed', 'timestamped',
+        'timestamp_skipped', 'refused', 'legacy_acceptance'
+    )),
+    "occurred_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "ip" INET,
+    "user_agent" TEXT,
+    "payload" JSONB NOT NULL DEFAULT '{}'::JSONB,
+    -- hash = sha256(sequence | type | occurred_at | ip | user_agent |
+    -- canonical(payload) | previous_hash). Toute réécriture d'un événement casse
+    -- la chaîne de tous les suivants.
+    "previous_hash" TEXT NOT NULL,
+    "hash" TEXT NOT NULL,
+    CONSTRAINT "uq_quote_signature_events_sequence" UNIQUE ("signature_id", "sequence")
+);
+
 -- CREATE TABLE IF NOT EXISTS "reponses" (
 --	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 --	"devis_id" UUID NOT NULL REFERENCES "devis"("id") ON DELETE CASCADE,
@@ -455,6 +527,11 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_appointments_external_event
 CREATE INDEX IF NOT EXISTS idx_interactions_appointment
 	ON public.interactions(appointment_id)
 	WHERE appointment_id IS NOT NULL;
+
+CREATE INDEX IF NOT EXISTS idx_quote_signatures_project_status
+	ON quote_signatures USING BTREE (project_id, status);
+CREATE INDEX IF NOT EXISTS idx_quote_signature_events_signature
+	ON quote_signature_events USING BTREE (signature_id, sequence);
 
 -- =============================================================================
 -- FONCTIONS
@@ -718,9 +795,17 @@ BEGIN
 	END IF;
 
 	IF p_quote_id IS NOT NULL AND p_quote_status IS NOT NULL THEN
-        UPDATE devis 
-           SET devis_status = p_quote_status
-         WHERE id = p_quote_id 
+        UPDATE devis
+           SET devis_status = p_quote_status,
+               -- `sent_at` était déclaré et lu par les KPI mais n'était écrit
+               -- nulle part. Le passage à « envoyé » est le seul moment où
+               -- l'information existe. COALESCE : un retour en arrière puis un
+               -- renvoi ne doit pas écraser la date du premier envoi.
+               sent_at = CASE
+                   WHEN p_quote_status = 'envoyé' THEN COALESCE(sent_at, NOW())
+                   ELSE sent_at
+               END
+         WHERE id = p_quote_id
            AND qualified_lead_id = p_lead_id;
 		
 		IF NOT FOUND THEN
@@ -856,6 +941,54 @@ CREATE TRIGGER devis_kanban_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON devis
 FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_related_change();
 
+-- Incrément atomique des tentatives de validation d'un code de signature. Un
+-- lire-puis-écrire côté application laisserait deux requêtes concurrentes lire
+-- le même compteur et dépasser le plafond, ce qui rendrait le nombre d'essais
+-- sur un code à six chiffres non borné.
+CREATE OR REPLACE FUNCTION public.increment_quote_signature_otp_attempts(
+    p_signature_id UUID
+)
+RETURNS INT
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_attempts INT;
+BEGIN
+    UPDATE public.quote_signatures
+       SET otp_attempts = otp_attempts + 1,
+           updated_at = NOW()
+     WHERE id = p_signature_id
+    RETURNING otp_attempts INTO v_attempts;
+
+    IF v_attempts IS NULL THEN
+        RAISE EXCEPTION 'Signature % introuvable.', p_signature_id
+            USING ERRCODE = 'no_data_found';
+    END IF;
+
+    RETURN v_attempts;
+END;
+$$;
+
+-- Append-only appliqué par la base, pas par convention. Le backend se connecte
+-- avec la clé service_role qui contourne la RLS : un garde-fou applicatif ou une
+-- policy RLS n'aurait aucun effet ici. Ce trigger est la seule garantie réelle
+-- que la chaîne d'audit d'une signature n'a pas été réécrite après coup.
+CREATE OR REPLACE FUNCTION public.quote_signature_events_append_only()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RAISE EXCEPTION
+        'quote_signature_events est append-only : % interdit sur une preuve de signature.',
+        TG_OP
+        USING ERRCODE = 'restrict_violation';
+END;
+$$;
+
+DROP TRIGGER IF EXISTS quote_signature_events_no_rewrite ON quote_signature_events;
+CREATE TRIGGER quote_signature_events_no_rewrite
+BEFORE UPDATE OR DELETE ON quote_signature_events
+FOR EACH ROW EXECUTE FUNCTION public.quote_signature_events_append_only();
 DROP TRIGGER IF EXISTS appointments_kanban_broadcast ON appointments;
 CREATE TRIGGER appointments_kanban_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON appointments
@@ -949,6 +1082,21 @@ ON CONFLICT (id) DO UPDATE SET
 -- =============================================================================
 -- NOTES
 -- =============================================================================
+
+-- Seuil de durcissement de la signature, par projet. Au-delà de ce montant TTC :
+-- mention manuscrite et appel de confirmation obligatoires, horodatage qualifié
+-- forcé. NULL = pas de durcissement.
+ALTER TABLE public.quote_templates
+    ADD COLUMN IF NOT EXISTS signature_strong_threshold_amount NUMERIC NULL
+        CHECK (signature_strong_threshold_amount IS NULL OR signature_strong_threshold_amount >= 0);
+
+-- Tracés de signature. Bucket dédié plutôt que réutilisation de `quote-assets` :
+-- ce sont des pièces probatoires, dont la rétention et la suppression n'obéissent
+-- pas aux mêmes règles que les images décoratives d'un devis.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES ('quote-signature-assets', 'quote-signature-assets', false, 2097152,
+        ARRAY['image/png'])
+ON CONFLICT (id) DO NOTHING;
 
 -- ne pas oublier les index pour la performance
 -- v3 : ajout gestion des newsletters

@@ -1,18 +1,31 @@
 import { setDefaultResultOrder } from 'node:dns';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 
 // The local network cannot reach Google OAuth over IPv6; prefer IPv4 for outbound calls.
 setDefaultResultOrder('ipv4first');
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     logger:
       process.env.NODE_ENV === 'production'
         ? ['error', 'warn', 'log']
         : ['error', 'warn', 'log', 'debug', 'verbose'],
   });
+
+  // Les journaux de signature de devis consignent l'IP du signataire, qui est un
+  // élément du faisceau de preuve. Derrière un reverse proxy, `req.ip` renvoie
+  // l'adresse du proxy tant que ce réglage n'est pas posé : toutes les
+  // signatures partageraient alors la même IP.
+  //
+  // Le nombre de sauts est explicite et non `true` : faire confiance à toute la
+  // chaîne X-Forwarded-For laisserait un client falsifier son adresse.
+  const trustedProxyHops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
+  if (Number.isInteger(trustedProxyHops) && trustedProxyHops > 0) {
+    app.set('trust proxy', trustedProxyHops);
+  }
 
   const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',');
 

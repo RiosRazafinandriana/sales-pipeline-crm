@@ -15,7 +15,6 @@ import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { env } from "@/app/config/env";
 import {
-  acceptPublicQuote,
   downloadQuoteDocument,
   downloadPublicQuoteDocument,
   getCommercialQuotePreview,
@@ -23,6 +22,9 @@ import {
   getQuoteDocumentFile,
   rejectPublicQuote,
 } from "@/features/quotes/api/quote.api";
+import { getSignatureState } from "@/features/quotes/api/signature.api";
+import SignatureTunnel from "@/features/quotes/ui/signature/SignatureTunnel";
+import { queryKeys } from "@/shared/api/queryKeys";
 import styles from "./QuoteConsultationPage.module.css";
 
 function formatMoney(value: number, currency: string): string {
@@ -70,18 +72,20 @@ export default function QuoteConsultationPage({
     enabled: Boolean(resourceId),
   });
 
-  const acceptMutation = useMutation({
-    mutationFn: () => acceptPublicQuote(token as string),
-    onSuccess: (data) => {
-      queryClient.setQueryData(["public-quote", token], data);
-    },
-  });
-
   const rejectMutation = useMutation({
     mutationFn: () => rejectPublicQuote(token as string, rejectReason),
     onSuccess: (data) => {
       queryClient.setQueryData(["public-quote", token], data);
     },
+  });
+
+  // Le processus de signature est ouvert côté serveur à la première
+  // consultation : il n'est donc chargé que sur le parcours client réel, jamais
+  // en prévisualisation commerciale, qui ne doit rien enregistrer.
+  const signatureQuery = useQuery({
+    queryKey: queryKeys.publicQuotes.signature(token ?? ""),
+    queryFn: () => getSignatureState(token as string),
+    enabled: !isCommercialPreview && Boolean(token),
   });
 
   const quote = quoteQuery.data;
@@ -285,63 +289,69 @@ export default function QuoteConsultationPage({
                 </div>
               </section>
             ) : (
-              <section className={styles.decisionPanel}>
-                <div className={styles.panelHeading}>
-                  <div>
-                    <span className={styles.panelEyebrow}>Votre décision</span>
-                    <h2>Que souhaitez-vous faire ?</h2>
-                  </div>
-                  <ShieldCheck size={20} />
-                </div>
-                <p className={styles.panelDescription}>
-                  Votre réponse sera enregistrée immédiatement et transmise à l’équipe commerciale.
-                </p>
+              <>
+                {/* Le tunnel reste monté après la signature : c'est lui qui
+                    porte l'écran de confirmation et l'accès au devis signé et
+                    au dossier de preuve. Il ne disparaît qu'en cas de refus,
+                    seul cas où plus rien n'est à signer. */}
+                {signatureQuery.data && !quote.consultation.rejectedAt && (
+                  <SignatureTunnel
+                    token={token as string}
+                    state={signatureQuery.data}
+                  />
+                )}
 
-                <button
-                  type="button"
-                  className={styles.button}
-                  disabled={acceptMutation.isPending || isFinal}
-                  onClick={() => acceptMutation.mutate()}
-                >
-                  {acceptMutation.isPending ? (
-                    <LoaderCircle size={16} className={styles.spinner} />
-                  ) : (
-                    <FileCheck2 size={16} />
-                  )}
-                  Accepter le devis
-                </button>
+                {/* Le refus n'a plus de sens une fois le devis signé. */}
+                {!isFinal && (
+                  <section className={styles.decisionPanel}>
+                    <div className={styles.panelHeading}>
+                      <div>
+                        <span className={styles.panelEyebrow}>
+                          Autre réponse
+                        </span>
+                        <h2>Vous préférez refuser ?</h2>
+                      </div>
+                      <ShieldCheck size={20} />
+                    </div>
+                    <p className={styles.panelDescription}>
+                      Votre refus sera enregistré immédiatement et transmis à
+                      l’équipe commerciale.
+                    </p>
 
-                <div className={styles.refusalBlock}>
-                  <div className={styles.field}>
-                    <label htmlFor="reject-reason">Vous préférez refuser ?</label>
-                    <textarea
-                      id="reject-reason"
-                      className={styles.textarea}
-                      value={rejectReason}
-                      onChange={(event) => setRejectReason(event.target.value)}
-                      placeholder="Indiquez le motif de votre refus…"
-                      disabled={isFinal || rejectMutation.isPending}
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    className={styles.dangerButton}
-                    disabled={
-                      isFinal ||
-                      rejectMutation.isPending ||
-                      rejectReason.trim().length < 5
-                    }
-                    onClick={() => rejectMutation.mutate()}
-                  >
-                    {rejectMutation.isPending ? (
-                      <LoaderCircle size={16} className={styles.spinner} />
-                    ) : (
-                      <FileX2 size={16} />
-                    )}
-                    Refuser le devis
-                  </button>
-                </div>
-              </section>
+                    <div className={styles.refusalBlock}>
+                      <div className={styles.field}>
+                        <label htmlFor="reject-reason">Motif du refus</label>
+                        <textarea
+                          id="reject-reason"
+                          className={styles.textarea}
+                          value={rejectReason}
+                          onChange={(event) =>
+                            setRejectReason(event.target.value)
+                          }
+                          placeholder="Indiquez le motif de votre refus…"
+                          disabled={rejectMutation.isPending}
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className={styles.dangerButton}
+                        disabled={
+                          rejectMutation.isPending ||
+                          rejectReason.trim().length < 5
+                        }
+                        onClick={() => rejectMutation.mutate()}
+                      >
+                        {rejectMutation.isPending ? (
+                          <LoaderCircle size={16} className={styles.spinner} />
+                        ) : (
+                          <FileX2 size={16} />
+                        )}
+                        Refuser le devis
+                      </button>
+                    </div>
+                  </section>
+                )}
+              </>
             )}
 
             <button
