@@ -53,6 +53,7 @@ export interface ApiLeadInteraction {
   id: string;
   qualified_lead_id?: string;
   commercial_id?: string | null;
+  appointment_id?: string | null;
   devis_id?: string | null;
   type: string;
   canal?: string | null;
@@ -134,6 +135,9 @@ export function mapApiLeadToCommercialLead(
   const latestAppointment = interactions.find(
     (interaction) =>
       interaction.plannedAt &&
+      !["annulé", "effectué", "absent"].includes(
+        interaction.communicationStatus ?? "",
+      ) &&
       ["rdv", "rdv_closing", "rdv_découverte", "rdv_decouverte"].includes(
         interaction.type,
       ),
@@ -224,6 +228,7 @@ export function mapApiLeadInteraction(
     authorName: authorName || undefined,
     channel: interaction.canal ?? undefined,
     quoteId: interaction.devis_id ?? undefined,
+    appointmentId: interaction.appointment_id ?? undefined,
     content: interaction.contenu ?? undefined,
     plannedAt: interaction.date_planifiee ?? undefined,
     durationSeconds: interaction.duree_appel ?? undefined,

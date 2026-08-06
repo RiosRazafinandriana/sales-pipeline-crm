@@ -14,7 +14,7 @@ export type KanbanRealtimeStatus =
   | "offline";
 
 export type KanbanRealtimeEvent = {
-  entity: "lead" | "interaction" | "quote";
+  entity: "lead" | "interaction" | "quote" | "appointment";
   operation: "insert" | "update" | "delete";
   projectId: string;
   leadId: string;
@@ -77,6 +77,11 @@ export function useKanbanRealtime(
       if (event.entity === "interaction") {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.interactions.byLead(event.leadId),
+        });
+      }
+      if (event.entity === "appointment") {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.appointments.all(projectId),
         });
       }
       if (flushTimer === undefined) {

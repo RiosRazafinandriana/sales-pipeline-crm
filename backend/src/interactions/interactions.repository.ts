@@ -19,6 +19,7 @@ import type {
 export interface InteractionRow {
   qualified_lead_id: string;
   commercial_id: string | null;
+  appointment_id?: string | null;
   type: string;
   auteur_type: string;
   canal: string | null;
@@ -172,6 +173,7 @@ export class InteractionsRepository {
             id,
             qualified_lead_id,
             commercial_id,
+            appointment_id,
             devis_id,
             type,
             canal,

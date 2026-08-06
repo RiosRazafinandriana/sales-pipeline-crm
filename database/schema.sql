@@ -2,9 +2,10 @@
 -- Schéma de référence Monetiq Flow
 --
 -- Ce fichier a déjà divergé de la base réelle par le passé. Dernier alignement
--- vérifié par introspection de la base Supabase le 2026-08-05 : colonnes,
+-- vérifié par introspection de la base Supabase le 2026-08-05, puis complété
+-- avec les migrations applicatives jusqu'au 2026-08-06 : colonnes,
 -- types, nullabilité, clés étrangères, index, contraintes, fonctions,
--- triggers et buckets de stockage des 15 tables du schéma `public`.
+-- triggers et buckets de stockage des 17 tables du schéma `public`.
 -- Non vérifié à ce jour : les politiques RLS et les GRANT.
 -- Avant de vous appuyer dessus pour écrire une migration, revérifiez.
 -- =============================================================================
@@ -91,10 +92,36 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"validity_days" INTEGER NOT NULL DEFAULT 30 CHECK ("validity_days" BETWEEN 1 AND 365),
 	"accent_color" TEXT NOT NULL DEFAULT '#1F7A5C',
 	"default_line_items" JSONB NOT NULL DEFAULT '[]'::jsonb,
+	"logo_path" TEXT,
+	"cover_image_path" TEXT,
 	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Mise à niveau idempotente pour les modèles créés avant l'ajout des médias.
+ALTER TABLE IF EXISTS "quote_templates"
+	ADD COLUMN IF NOT EXISTS "logo_path" TEXT,
+	ADD COLUMN IF NOT EXISTS "cover_image_path" TEXT;
+
+CREATE TABLE IF NOT EXISTS "mail_templates" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+	"template_kind" TEXT NOT NULL CHECK ("template_kind" IN ('quote', 'followup')),
+	"name" TEXT NOT NULL,
+	"subject" TEXT NOT NULL,
+	"html_content" TEXT NOT NULL,
+	"text_content" TEXT,
+	"variable_definitions" JSONB NOT NULL DEFAULT '[]'::jsonb,
+	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+	CONSTRAINT mail_templates_project_kind_unique UNIQUE ("project_id", "template_kind")
+);
+
+-- Mise à niveau idempotente pour les modèles e-mail créés avant les variables.
+ALTER TABLE IF EXISTS "mail_templates"
+	ADD COLUMN IF NOT EXISTS "variable_definitions" JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
@@ -105,7 +132,7 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"phone" TEXT,
 	"email" TEXT,
 	"qualification_lead" TEXT,
-	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs :  nouveau, en_qualification, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu_devis, a_relancer, acquis, perdu
+	"lead_status" TEXT DEFAULT 'nouveau', -- valeurs : nouveau, en_qualification, devis_a_envoyer, a_recontacter, devis_envoyé, a_repondu, a_relancer, acquis, perdu
 	"scoring" INTEGER,
 	"est_priorite" BOOLEAN DEFAULT false,
 	"is_email_bienvenue_sent" BOOLEAN DEFAULT false,
@@ -116,6 +143,42 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"treatment_commercial_id" UUID REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
 	"treatment_started_at" TIMESTAMP WITH TIME ZONE,
 	"treatment_expires_at" TIMESTAMP WITH TIME ZONE
+);
+
+-- Mise à niveau idempotente pour les bases créées avant la collaboration
+-- temps réel et le verrouillage partagé du traitement des leads.
+ALTER TABLE IF EXISTS "qualified_leads"
+	ADD COLUMN IF NOT EXISTS "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	ADD COLUMN IF NOT EXISTS "version" BIGINT NOT NULL DEFAULT 1,
+	ADD COLUMN IF NOT EXISTS "treatment_commercial_id" UUID
+		REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
+	ADD COLUMN IF NOT EXISTS "treatment_started_at" TIMESTAMPTZ,
+	ADD COLUMN IF NOT EXISTS "treatment_expires_at" TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS "appointments" (
+	"id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
+	"commercial_id" UUID REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
+	"appointment_type" TEXT NOT NULL CHECK ("appointment_type" IN ('rdv_decouverte', 'rdv', 'rdv_closing')),
+	"title" TEXT NOT NULL,
+	"description" TEXT,
+	"start_at" TIMESTAMPTZ NOT NULL,
+	"end_at" TIMESTAMPTZ NOT NULL,
+	"timezone" TEXT NOT NULL DEFAULT 'UTC',
+	"location" TEXT,
+	"meeting_url" TEXT,
+	"status" TEXT NOT NULL DEFAULT 'planned' CHECK ("status" IN ('planned', 'confirmed', 'completed', 'cancelled', 'no_show')),
+	"external_provider" TEXT CHECK ("external_provider" IN ('google')),
+	"external_calendar_id" TEXT,
+	"external_event_id" TEXT,
+	"external_html_link" TEXT,
+	"sync_status" TEXT NOT NULL DEFAULT 'not_synced' CHECK ("sync_status" IN ('not_synced', 'pending', 'synced', 'error')),
+	"sync_error" TEXT,
+	"version" BIGINT NOT NULL DEFAULT 1,
+	"created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	"updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	CONSTRAINT "appointments_time_range_check" CHECK ("end_at" > "start_at")
 );
 
 CREATE TABLE IF NOT EXISTS "devis" (
@@ -164,16 +227,21 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE RESTRICT,
 	"commercial_id" UUID NULL REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
-	"devis_id" UUID NULL REFERENCES "devis"("id") ON DELETE SET NULL,
+		"devis_id" UUID NULL REFERENCES "devis"("id") ON DELETE SET NULL,
+		"appointment_id" UUID NULL REFERENCES "appointments"("id") ON DELETE SET NULL,
 	"type" TEXT NOT NULL, -- ex: commentaire, appel, rappel, message, changement_statut, rdv_closing, rdv_découverte, rdv, reponse_devis
 	"canal" TEXT, -- ex: gmail, whatsapp, sms
 	"auteur_type" TEXT NOT NULL, -- ex: commercial, système, ...
 	"contenu" TEXT,
 	"date_planifiee" TIMESTAMPTZ, -- tout dates futurs, ex: date de rappel, date de rdv
 	"duree_appel" INT,
-	"statut_communication" TEXT, -- ex: a_repondu, a_recontacter, envoyé, nrp, non_attribué
+	"statut_communication" TEXT, -- ex: a_repondu, envoyé, nrp, messagerie, non_attribué
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+ALTER TABLE IF EXISTS "interactions"
+	ADD COLUMN IF NOT EXISTS "appointment_id" UUID
+		REFERENCES "appointments"("id") ON DELETE SET NULL;
 -- Mise à niveau idempotente pour les bases déjà créées avant les liens publics.
 -- `CREATE TABLE IF NOT EXISTS` ne rajoute pas les colonnes à une table existante.
 ALTER TABLE IF EXISTS "devis"
@@ -188,6 +256,12 @@ ALTER TABLE IF EXISTS "devis"
 	ADD COLUMN IF NOT EXISTS "rejected_at" TIMESTAMPTZ,
 	ADD COLUMN IF NOT EXISTS "rejection_reason" TEXT;
 
+-- CREATE TABLE IF NOT EXISTS "reponses" (
+--	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+--	"devis_id" UUID NOT NULL REFERENCES "devis"("id") ON DELETE CASCADE,
+--	"canal" TEXT, -- valeurs : gmail, whatsapp, ...
+--	"received_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW() 
+-- );
 CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
 	ON "devis" ("public_token_hash")
 	WHERE "public_token_hash" IS NOT NULL;
@@ -262,7 +336,7 @@ CREATE TABLE IF NOT EXISTS automation_logs (
 );
 
 -- 1. Création de la table pour les comptes e-mail
-CREATE TABLE public.mail_accounts (
+CREATE TABLE IF NOT EXISTS public.mail_accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
     provider TEXT NOT NULL CHECK (provider IN ('GMAIL', 'OUTLOOK')),
@@ -272,6 +346,7 @@ CREATE TABLE public.mail_accounts (
         CHECK (connection_status IN ('connected', 'reconnect_required')),
     last_verified_at TIMESTAMP WITH TIME ZONE,
     last_error TEXT,
+    granted_scopes TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
 
@@ -279,7 +354,22 @@ CREATE TABLE public.mail_accounts (
     CONSTRAINT unique_user_provider UNIQUE (user_id, provider)
 );
 
-ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
+-- Mise à niveau idempotente pour les comptes créés avant le suivi de santé de
+-- la connexion OAuth.
+ALTER TABLE IF EXISTS public.mail_accounts
+    ADD COLUMN IF NOT EXISTS connection_status TEXT NOT NULL DEFAULT 'connected',
+    ADD COLUMN IF NOT EXISTS last_verified_at TIMESTAMP WITH TIME ZONE,
+    ADD COLUMN IF NOT EXISTS last_error TEXT;
+
+ALTER TABLE IF EXISTS public.mail_accounts
+    ADD COLUMN IF NOT EXISTS granted_scopes TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
+
+ALTER TABLE IF EXISTS public.mail_accounts
+    DROP CONSTRAINT IF EXISTS mail_accounts_connection_status_check;
+
+ALTER TABLE IF EXISTS public.mail_accounts
+    ADD CONSTRAINT mail_accounts_connection_status_check
+    CHECK (connection_status IN ('connected', 'reconnect_required'));
 
 CREATE TABLE IF NOT EXISTS public.project_services (
     id UUID NOT NULL DEFAULT gen_random_uuid(),
@@ -314,6 +404,9 @@ CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_proj
 -- Liste des commerciaux d'un client, actifs d'abord (portail client).
 CREATE INDEX IF NOT EXISTS "idx_commercial_accounts_account" ON "commercial_accounts"("account_id", "is_active");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");
+CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
+	ON "devis" ("public_token_hash")
+	WHERE "public_token_hash" IS NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
 	ON "devis"("qualified_lead_id")
 	WHERE "devis_status" = 'brouillon' AND "document_path" IS NOT NULL;
@@ -347,6 +440,21 @@ CREATE INDEX IF NOT EXISTS idx_qualified_leads_email_trgm ON qualified_leads USI
 
 CREATE INDEX IF NOT EXISTS idx_interaction_lead_created ON interactions(qualified_lead_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
+CREATE INDEX IF NOT EXISTS idx_project_services_project_active
+	ON public.project_services (project_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_appointments_project_start
+	ON public.appointments(project_id, start_at);
+CREATE INDEX IF NOT EXISTS idx_appointments_lead_start
+	ON public.appointments(qualified_lead_id, start_at DESC);
+CREATE INDEX IF NOT EXISTS idx_appointments_commercial_start
+	ON public.appointments(commercial_id, start_at)
+	WHERE status IN ('planned', 'confirmed');
+CREATE UNIQUE INDEX IF NOT EXISTS uq_appointments_external_event
+	ON public.appointments(external_provider, external_calendar_id, external_event_id)
+	WHERE external_event_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_interactions_appointment
+	ON public.interactions(appointment_id)
+	WHERE appointment_id IS NOT NULL;
 
 -- =============================================================================
 -- FONCTIONS
@@ -441,6 +549,114 @@ REVOKE ALL ON FUNCTION kanban_release_lead_treatment(UUID, UUID) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION kanban_acquire_lead_treatment(UUID, UUID, INTEGER) TO service_role;
 GRANT EXECUTE ON FUNCTION kanban_heartbeat_lead_treatment(UUID, UUID, INTEGER) TO service_role;
 GRANT EXECUTE ON FUNCTION kanban_release_lead_treatment(UUID, UUID) TO service_role;
+
+-- Création d'un rendez-vous et de son événement d'audit dans une transaction.
+CREATE OR REPLACE FUNCTION appointment_create(
+    p_project_id UUID, p_lead_id UUID, p_commercial_id UUID,
+    p_appointment_type TEXT, p_title TEXT, p_description TEXT,
+    p_start_at TIMESTAMPTZ, p_end_at TIMESTAMPTZ, p_timezone TEXT,
+    p_location TEXT, p_meeting_url TEXT, p_sync_requested BOOLEAN DEFAULT FALSE
+)
+RETURNS appointments LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE v_appointment appointments;
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM qualified_leads
+        WHERE id = p_lead_id AND project_id = p_project_id
+    ) THEN
+        RAISE EXCEPTION 'Lead introuvable dans ce projet' USING ERRCODE = 'P0002';
+    END IF;
+    INSERT INTO appointments (
+        project_id, qualified_lead_id, commercial_id, appointment_type, title,
+        description, start_at, end_at, timezone, location, meeting_url, sync_status
+    ) VALUES (
+        p_project_id, p_lead_id, p_commercial_id, p_appointment_type, p_title,
+        p_description, p_start_at, p_end_at, p_timezone, p_location, p_meeting_url,
+        CASE WHEN p_sync_requested THEN 'pending' ELSE 'not_synced' END
+    ) RETURNING * INTO v_appointment;
+    INSERT INTO interactions (
+        qualified_lead_id, commercial_id, appointment_id, type, auteur_type,
+        contenu, date_planifiee, statut_communication
+    ) VALUES (
+        p_lead_id, p_commercial_id, v_appointment.id, p_appointment_type,
+        'commercial', p_description, p_start_at, 'planifié'
+    );
+    RETURN v_appointment;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION appointment_update(
+    p_appointment_id UUID, p_commercial_id UUID, p_expected_version BIGINT,
+    p_appointment_type TEXT, p_title TEXT, p_description TEXT,
+    p_start_at TIMESTAMPTZ, p_end_at TIMESTAMPTZ, p_timezone TEXT,
+    p_location TEXT, p_meeting_url TEXT
+)
+RETURNS appointments LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE v_appointment appointments;
+BEGIN
+    UPDATE appointments
+       SET appointment_type = p_appointment_type, title = p_title,
+           description = p_description, start_at = p_start_at, end_at = p_end_at,
+           timezone = p_timezone, location = p_location, meeting_url = p_meeting_url,
+           sync_status = CASE WHEN external_event_id IS NULL THEN sync_status ELSE 'pending' END,
+           sync_error = NULL, version = version + 1, updated_at = NOW()
+     WHERE id = p_appointment_id AND version = p_expected_version
+       AND status <> 'cancelled'
+    RETURNING * INTO v_appointment;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Rendez-vous introuvable ou version obsolète' USING ERRCODE = 'P0003';
+    END IF;
+    INSERT INTO interactions (
+        qualified_lead_id, commercial_id, appointment_id, type, auteur_type,
+        contenu, date_planifiee, statut_communication
+    ) VALUES (
+        v_appointment.qualified_lead_id, p_commercial_id, v_appointment.id,
+        v_appointment.appointment_type, 'commercial', v_appointment.description,
+        v_appointment.start_at, 'replanifié'
+    );
+    RETURN v_appointment;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION appointment_set_status(
+    p_appointment_id UUID, p_commercial_id UUID, p_expected_version BIGINT,
+    p_status TEXT, p_note TEXT DEFAULT NULL
+)
+RETURNS appointments LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE v_appointment appointments;
+DECLARE v_label TEXT;
+BEGIN
+    UPDATE appointments
+       SET status = p_status,
+           sync_status = CASE WHEN external_event_id IS NULL THEN sync_status ELSE 'pending' END,
+           sync_error = NULL, version = version + 1, updated_at = NOW()
+     WHERE id = p_appointment_id AND version = p_expected_version
+    RETURNING * INTO v_appointment;
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Rendez-vous introuvable ou version obsolète' USING ERRCODE = 'P0003';
+    END IF;
+    v_label := CASE p_status
+        WHEN 'cancelled' THEN 'annulé' WHEN 'completed' THEN 'effectué'
+        WHEN 'no_show' THEN 'absent' WHEN 'confirmed' THEN 'confirmé'
+        ELSE 'planifié' END;
+    INSERT INTO interactions (
+        qualified_lead_id, commercial_id, appointment_id, type, auteur_type,
+        contenu, date_planifiee, statut_communication
+    ) VALUES (
+        v_appointment.qualified_lead_id, p_commercial_id, v_appointment.id,
+        v_appointment.appointment_type, 'commercial', p_note,
+        v_appointment.start_at, v_label
+    );
+    RETURN v_appointment;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION appointment_create(UUID, UUID, UUID, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT, BOOLEAN) FROM PUBLIC;
+REVOKE ALL ON FUNCTION appointment_update(UUID, UUID, BIGINT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION appointment_set_status(UUID, UUID, BIGINT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION appointment_create(UUID, UUID, UUID, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT, BOOLEAN) TO service_role;
+GRANT EXECUTE ON FUNCTION appointment_update(UUID, UUID, BIGINT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION appointment_set_status(UUID, UUID, BIGINT, TEXT, TEXT) TO service_role;
 
 DROP FUNCTION IF EXISTS kanban_apply_transition(UUID, TEXT, JSONB, UUID, TEXT);
 CREATE OR REPLACE FUNCTION kanban_apply_transition(
@@ -595,6 +811,36 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION kanban_broadcast_appointment_change()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public, realtime AS $$
+DECLARE v_appointment appointments%ROWTYPE;
+DECLARE v_lead qualified_leads%ROWTYPE;
+BEGIN
+    IF TG_OP = 'DELETE' THEN
+        v_appointment := OLD;
+    ELSE
+        v_appointment := NEW;
+    END IF;
+    SELECT * INTO v_lead FROM qualified_leads
+     WHERE id = v_appointment.qualified_lead_id;
+    IF FOUND THEN
+        PERFORM realtime.send(
+            jsonb_build_object(
+                'entity', 'appointment', 'operation', lower(TG_OP),
+                'projectId', v_lead.project_id, 'leadId', v_lead.id,
+                'previousStatus', v_lead.lead_status,
+                'nextStatus', v_lead.lead_status, 'version', v_lead.version,
+                'occurredAt', NOW()
+            ),
+            'kanban.changed', 'kanban-events', TRUE
+        );
+    END IF;
+    IF TG_OP = 'DELETE' THEN RETURN OLD; END IF;
+    RETURN NEW;
+END;
+$$;
+
 DROP TRIGGER IF EXISTS qualified_leads_kanban_broadcast ON qualified_leads;
 CREATE TRIGGER qualified_leads_kanban_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON qualified_leads
@@ -610,26 +856,29 @@ CREATE TRIGGER devis_kanban_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON devis
 FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_related_change();
 
+DROP TRIGGER IF EXISTS appointments_kanban_broadcast ON appointments;
+CREATE TRIGGER appointments_kanban_broadcast
+AFTER INSERT OR UPDATE OR DELETE ON appointments
+FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_appointment_change();
+
 -- =============================================================================
 -- POLITIQUES RLS
 -- =============================================================================
 
+ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Service role full access" ON public.mail_accounts;
 CREATE POLICY "Service role full access" ON public.mail_accounts
     FOR ALL
     USING (true)
     WITH CHECK (true);
 
--- Bucket privé : les PDF passent exclusivement par l'endpoint authentifié du
--- backend. Aucune URL publique Supabase n'est exposée dans les cartes.
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES (
-    'quote-documents',
-    'quote-documents',
-    false,
-    10485760,
-    ARRAY['application/pdf']
-)
-ON CONFLICT (id) DO NOTHING;
+DROP POLICY IF EXISTS "Service role full access" ON public.appointments;
+CREATE POLICY "Service role full access" ON public.appointments
+    FOR ALL TO service_role
+    USING (true)
+    WITH CHECK (true);
 
 -- Invariant d'architecture : « aucune mutation de statut hors backend ».
 -- Make/automation n'écrit qu'à l'INSERTION (états initiaux via les DEFAULT) ;
@@ -661,30 +910,45 @@ ON CONFLICT (id) DO NOTHING;
 -- $$;
 
 -- =============================================================================
--- NOTES
+-- STOCKAGE
 -- =============================================================================
 
--- Services et prestations configurables par projet.
-
-CREATE INDEX IF NOT EXISTS idx_project_services_project_active
-    ON public.project_services USING BTREE (project_id, is_active);
-
-ALTER TABLE public.quote_templates
-    ADD COLUMN IF NOT EXISTS logo_path TEXT NULL,
-    ADD COLUMN IF NOT EXISTS logo_mime_type TEXT NULL,
-    ADD COLUMN IF NOT EXISTS cover_image_path TEXT NULL;
+-- Bucket privé : les PDF passent exclusivement par l'endpoint authentifié du
+-- backend. Aucune URL publique Supabase n'est exposée dans les cartes.
+INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+VALUES (
+    'quote-documents',
+    'quote-documents',
+    false,
+    10485760,
+    ARRAY['application/pdf']
+)
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-template-assets', 'quote-template-assets', false, 5242880,
         ARRAY['image/png', 'image/jpeg'])
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
 
 -- Bucket présent en base mais qui n'avait jamais été reporté ici (audit du
 -- 2026-08-05). Images embarquées dans les devis, plafonnées à 2 Mo.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-assets', 'quote-assets', false, 2097152,
         ARRAY['image/png', 'image/jpeg'])
-ON CONFLICT (id) DO NOTHING;
+ON CONFLICT (id) DO UPDATE SET
+    public = EXCLUDED.public,
+    file_size_limit = EXCLUDED.file_size_limit,
+    allowed_mime_types = EXCLUDED.allowed_mime_types;
+
+-- =============================================================================
+-- NOTES
+-- =============================================================================
 
 -- ne pas oublier les index pour la performance
 -- v3 : ajout gestion des newsletters

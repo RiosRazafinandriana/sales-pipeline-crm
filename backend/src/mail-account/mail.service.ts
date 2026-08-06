@@ -21,6 +21,7 @@ import type { MailAccountRow } from './mail.repository';
 import { decrypt, encrypt } from './utils/crypto.util';
 
 const GOOGLE_PROVIDER = 'GMAIL' as const;
+const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 const OAUTH_STATE_PURPOSE = 'google-mail-oauth';
 const CONNECTION_HEALTH_TTL_MS = 5 * 60 * 1000;
 const RECONNECT_REQUIRED_MESSAGE =
@@ -52,6 +53,7 @@ export class MailService {
       scope: [
         'https://www.googleapis.com/auth/gmail.send',
         'https://www.googleapis.com/auth/userinfo.email',
+        GOOGLE_CALENDAR_SCOPE,
       ],
       state,
     });
@@ -94,6 +96,7 @@ export class MailService {
       provider: GOOGLE_PROVIDER,
       email: userEmail,
       encryptedRefreshToken: encrypt(tokens.refresh_token),
+      grantedScopes: (tokens.scope ?? '').split(' ').filter(Boolean),
     });
   }
 
@@ -142,6 +145,9 @@ export class MailService {
       connectedAt: account.updated_at,
       lastVerifiedAt: account.last_verified_at,
       verificationError: account.last_error,
+      calendarConnected: (account.granted_scopes ?? []).includes(
+        GOOGLE_CALENDAR_SCOPE,
+      ),
     };
   }
 
@@ -150,6 +156,17 @@ export class MailService {
     dto: SendMailDto,
     attachments: MailAttachment[] = [],
   ) {
+    const unresolvedVariables = this.findUnresolvedTemplateVariables(
+      dto.subject,
+      dto.body,
+      dto.htmlBody,
+    );
+    if (unresolvedVariables.length > 0) {
+      throw new BadRequestException(
+        `Renseignez les variables avant l'envoi : ${unresolvedVariables.join(', ')}.`,
+      );
+    }
+
     const account = await this.mailRepository.findAccountByUserAndProvider(
       user.id,
       GOOGLE_PROVIDER,
@@ -175,6 +192,7 @@ export class MailService {
       to: dto.to,
       subject: dto.subject,
       text: dto.body,
+      html: dto.htmlBody ?? undefined,
       attachments,
       newline: 'unix',
     });
@@ -236,8 +254,40 @@ export class MailService {
     };
   }
 
+  private findUnresolvedTemplateVariables(
+    ...contents: Array<string | undefined>
+  ): string[] {
+    const variables = new Set<string>();
+    const tokenPattern = /{{\s*([a-z][a-z0-9_]{1,49})\s*}}/g;
+
+    for (const content of contents) {
+      if (!content) continue;
+      for (const match of content.matchAll(tokenPattern)) {
+        variables.add(match[1]);
+      }
+    }
+
+    return [...variables];
+  }
+
   async disconnect(userId: string): Promise<void> {
     await this.mailRepository.deleteAccount(userId, GOOGLE_PROVIDER);
+  }
+
+  async getGoogleCalendarClient(userId: string) {
+    const account = await this.mailRepository.findAccountByUserAndProvider(
+      userId,
+      GOOGLE_PROVIDER,
+    );
+    if (!account) {
+      throw new NotFoundException('Aucun compte Google connecté.');
+    }
+    if (!(account.granted_scopes ?? []).includes(GOOGLE_CALENDAR_SCOPE)) {
+      throw new PreconditionFailedException(
+        'Reconnectez Google pour autoriser la synchronisation Calendar.',
+      );
+    }
+    return this.createVerifiedOAuthClient(account);
   }
 
   getFrontendRedirectUrl(status: 'connected' | 'error'): string {
@@ -359,6 +409,9 @@ export class MailService {
       connectedAt: account.updated_at,
       lastVerifiedAt: account.last_verified_at,
       verificationError: account.last_error,
+      calendarConnected: (account.granted_scopes ?? []).includes(
+        GOOGLE_CALENDAR_SCOPE,
+      ),
     };
   }
 
