@@ -10,39 +10,6 @@ export class QualifiedLeadsRepository{
         @Inject (SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
     ){}
 
-    async getQualifiedLeads() {
-        const { data, error } = await this.supabase
-            .from('qualified_leads')
-            .select(
-                `
-                    *
-                `
-            )
-
-        if (error) {
-            this.logger.error('Erreur lors de la requête', error);
-            throw new Error(error.message);
-        }
-
-        return data
-    }
-
-    // nouveau leads = moins de 72 heures à partir de la date actuelle
-    async countNewQualifiedLeads(){
-        const threeDaysAgo = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
-        const { count, error } = await this.supabase
-            .from('qualified_leads')
-            .select('*', { count: 'exact', head: true })
-            .gte('created_at', threeDaysAgo)
-
-        if (error) {
-            this.logger.error('Erreur lors de la requête', error);
-            throw new Error(error.message);
-        }
-
-        return count
-    }
-
     async getQualifiedLeadsForDashboard(
         projectId: string,
         offset: number,

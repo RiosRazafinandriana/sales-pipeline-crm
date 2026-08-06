@@ -262,6 +262,9 @@ ALTER TABLE IF EXISTS "devis"
 --	"canal" TEXT, -- valeurs : gmail, whatsapp, ...
 --	"received_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW() 
 -- );
+CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
+	ON "devis" ("public_token_hash")
+	WHERE "public_token_hash" IS NOT NULL;
 
 -- CREATE TABLE IF NOT EXISTS "rdv" (
 --    "id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,

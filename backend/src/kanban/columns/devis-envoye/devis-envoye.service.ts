@@ -3,12 +3,16 @@ import {
   Column,
   InteractionActorType,
   InteractionsType,
+  StatutDevis,
   Transition,
 } from 'src/domain';
 import { KanbanRepository } from 'src/kanban/kanban.repository';
 import { IColumnService } from '../column-service.interface';
 import { validateAs } from '../payload.validator';
-import { devis_envoye_to_a_reponduDto } from './dto/devis-envoye.dto';
+import {
+  devis_envoye_to_a_reponduDto,
+  devis_envoye_to_a_relancerDto,
+} from './dto/devis-envoye.dto';
 
 @Injectable()
 export class DevisEnvoyeColumnService implements IColumnService {
@@ -22,6 +26,12 @@ export class DevisEnvoyeColumnService implements IColumnService {
       case Transition.DEVIS_ENVOYE_VERS_A_REPONDU:
         return this.changeStatusToARepondu(
           await validateAs(devis_envoye_to_a_reponduDto, payload),
+          tag_transition,
+        );
+
+      case Transition.DEVIS_ENVOYE_VERS_A_RELANCER:
+        return this.changeStatusToARelancer(
+          await validateAs(devis_envoye_to_a_relancerDto, payload),
           tag_transition,
         );
     }
@@ -57,6 +67,30 @@ export class DevisEnvoyeColumnService implements IColumnService {
           contenu: tag_transition,
         },
       ],
+    });
+
+    return { success: true };
+  }
+
+  private async changeStatusToARelancer(
+    dto: devis_envoye_to_a_relancerDto,
+    tag_transition: string,
+  ) {
+    await this.kanbanRepository.applyTransition({
+      idLead: dto.idLead,
+      leadStatus: Column.A_RELANCER,
+      interactions: [
+        {
+          idCommercial: dto.idCommercial,
+          type: InteractionsType.CHANGEMENT_STATUT,
+          auteur: InteractionActorType.COMMERCIAL,
+          contenu: tag_transition,
+        },
+      ],
+      quote: {
+        idQuote: dto.idQuote,
+        quoteStatus: StatutDevis.A_RELANCER,
+      },
     });
 
     return { success: true };

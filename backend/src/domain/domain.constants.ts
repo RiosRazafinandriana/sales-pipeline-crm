@@ -110,3 +110,9 @@ export enum StatutDevis {
   REFUSE = 'refusé',
   PAYE = 'payé',
 }
+
+export enum TypeRelance {
+  J1 = 'J+1',
+  J3 = 'J+3',
+  J7 = 'J+7'
+}
