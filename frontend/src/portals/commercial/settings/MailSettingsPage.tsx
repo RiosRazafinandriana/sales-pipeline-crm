@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  CalendarDays,
   CheckCircle2,
   ExternalLink,
   Link2,
@@ -58,8 +59,12 @@ export default function MailSettingsPage() {
 
   const actionError = authorization.error ?? disconnect.error;
   const mailAccount = accountQuery.data;
-  const reconnectRequired =
-    mailAccount?.status === "reconnect_required";
+  const reconnectRequired = mailAccount?.status === "reconnect_required";
+  const calendarConnected = Boolean(
+    mailAccount &&
+    mailAccount.status !== "disconnected" &&
+    mailAccount.calendarConnected,
+  );
 
   return (
     <section className={styles.page}>
@@ -286,16 +291,28 @@ export default function MailSettingsPage() {
               </div>
             </article>
           )}
+          {mailAccount?.connected && !calendarConnected && (
+            <div className={styles.warningBanner} role="status">
+              <CalendarDays size={18} aria-hidden="true" />
+              <span>
+                Google Calendar n’est pas encore autorisé. Reconnectez Google
+                pour synchroniser les rendez-vous et créer des liens Meet.
+              </span>
+              <button type="button" onClick={connectGoogle}>
+                Autoriser Calendar
+              </button>
+            </div>
+          )}
         </section>
 
         <aside className={styles.securitySection}>
           <ShieldCheck size={22} aria-hidden="true" />
           <h2>Accès limité</h2>
           <p>
-            Monetiq Flow demande uniquement l’autorisation d’envoyer des
-            messages depuis cette adresse.
+            Monetiq Flow demande uniquement l’envoi d’e-mails et, si vous
+            l’activez, la gestion des événements Calendar.
           </p>
-          <span>Lecture de la boîte non autorisée</span>
+          <span>Lecture de la boîte Gmail non autorisée</span>
         </aside>
       </div>
     </section>

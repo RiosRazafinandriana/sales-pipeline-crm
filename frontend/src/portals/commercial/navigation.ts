@@ -1,5 +1,6 @@
 import {
   FileText,
+  CalendarDays,
   ListChecks,
   Settings,
   Users,
@@ -31,6 +32,11 @@ export const commercialNavigation: CommercialNavigationItem[] = [
     to: "/commercial/devis",
     icon: FileText,
     permission: "quotes:read",
+  },
+  {
+    label: "Agenda",
+    to: "/commercial/agenda",
+    icon: CalendarDays,
   },
 
   {

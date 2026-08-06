@@ -19,6 +19,7 @@ export type MailAccount =
       connectedAt: string;
       lastVerifiedAt: string | null;
       verificationError: string | null;
+      calendarConnected: boolean;
     }
   | {
       connected: true;
@@ -28,6 +29,7 @@ export type MailAccount =
       connectedAt: string;
       lastVerifiedAt: string | null;
       verificationError: string | null;
+      calendarConnected: boolean;
     };
 
 export type SendMailPayload = {

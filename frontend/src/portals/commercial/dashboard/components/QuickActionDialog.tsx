@@ -17,6 +17,8 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useProject } from "@/app/providers/useProject";
 import { useMailTemplate } from "@/features/mail-templates/api/mailTemplate.queries";
+import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries";
+import type { CreateAppointmentInput } from "@/features/appointments/model/appointment.types";
 import {
   getUsedMailTemplateVariables,
   renderMailTemplate,
@@ -46,6 +48,7 @@ export interface QuickActionResult {
   appointmentAt?: string;
   reminderAt?: string;
   appointmentType?: AppointmentType;
+  appointment?: CreateAppointmentInput;
   phone?: string;
   toast: string;
   mockOnly?: boolean;
@@ -116,15 +119,14 @@ export function QuickActionDialog({
     isEmailDialog ? currentProject?.id : undefined,
     templateKind,
   );
-  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(
-    lead.quote?.publicUrl,
-  );
+  const mailAccountQuery = useMailAccount();
+  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
   const consultationLine = publicQuoteShareUrl
     ? `\n\nVous pouvez consulter et répondre au devis en ligne :\n${publicQuoteShareUrl}`
     : "";
-  const [callOutcome, setCallOutcome] = useState<
-    CallOutcome | "messagerie"
-  >("a_repondu");
+  const [callOutcome, setCallOutcome] = useState<CallOutcome | "messagerie">(
+    "a_repondu",
+  );
   const [nextStatus, setNextStatus] = useState<LeadStatus>(
     action.primaryKind === "process-response"
       ? "acquis"
@@ -165,6 +167,10 @@ export function QuickActionDialog({
         ? "rdv_closing"
         : "rdv",
   );
+  const [appointmentDuration, setAppointmentDuration] = useState(60);
+  const [appointmentLocation, setAppointmentLocation] = useState("");
+  const [syncToGoogle, setSyncToGoogle] = useState(false);
+  const [createGoogleMeet, setCreateGoogleMeet] = useState(false);
   const callNextSteps = NEXT_STEPS.filter((step) => {
     if (step.value === lead.leadStatus) return true;
     return canApplyCommercialKanbanTransition(lead.leadStatus, step.value);
@@ -186,8 +192,13 @@ export function QuickActionDialog({
     [mailTemplate, templateValues],
   );
   const effectiveSubject = templateActive
-    ? renderedTemplate?.subject ?? ""
+    ? (renderedTemplate?.subject ?? "")
     : subject;
+  const googleCalendarConnected = Boolean(
+    mailAccountQuery.data &&
+    "calendarConnected" in mailAccountQuery.data &&
+    mailAccountQuery.data.calendarConnected,
+  );
 
   const reminderIso = useMemo(() => {
     const value = new Date(reminderAt);
@@ -247,10 +258,7 @@ export function QuickActionDialog({
           );
         const schedulesRecontact =
           (needsReminder || asksReminderAfterReply) &&
-          canApplyCommercialKanbanTransition(
-            lead.leadStatus,
-            "a_recontacter",
-          );
+          canApplyCommercialKanbanTransition(lead.leadStatus, "a_recontacter");
         const schedulesReminder = needsReminder || asksReminderAfterReply;
         const targetStatus: LeadStatus | undefined = movesToLost
           ? canApplyCommercialKanbanTransition(lead.leadStatus, "perdu")
@@ -279,8 +287,7 @@ export function QuickActionDialog({
                       recontactDate: reminderIso,
                     }
                   : {}),
-                ...(targetStatus === "perdu" ||
-                targetStatus === "a_recontacter"
+                ...(targetStatus === "perdu" || targetStatus === "a_recontacter"
                   ? {
                       statutCommunication:
                         callOutcome === "non_attribué"
@@ -300,18 +307,18 @@ export function QuickActionDialog({
             targetStatus === "perdu"
               ? "Le résultat d’appel a été enregistré et le lead classé comme perdu."
               : createsQuote
-              ? "Appel enregistré. Vous pouvez maintenant créer le devis."
-              : asksReminderAfterReply
-                ? "Rappel planifié après réponse client."
-                : callOutcome === "a_repondu"
-                  ? "Appel enregistré et prochaine étape appliquée."
-                  : callOutcome === "messagerie"
-                    ? "Messagerie enregistrée et rappel programmé."
-                    : callOutcome === "nrp"
-                      ? "NRP enregistré et rappel programmé."
-                      : callOutcome === "non_attribué"
-                        ? "Le numéro est signalé comme non attribué."
-                        : "Appel enregistré.",
+                ? "Appel enregistré. Vous pouvez maintenant créer le devis."
+                : asksReminderAfterReply
+                  ? "Rappel planifié après réponse client."
+                  : callOutcome === "a_repondu"
+                    ? "Appel enregistré et prochaine étape appliquée."
+                    : callOutcome === "messagerie"
+                      ? "Messagerie enregistrée et rappel programmé."
+                      : callOutcome === "nrp"
+                        ? "NRP enregistré et rappel programmé."
+                        : callOutcome === "non_attribué"
+                          ? "Le numéro est signalé comme non attribué."
+                          : "Appel enregistré.",
           call: {
             outcome: callOutcome,
             content,
@@ -340,12 +347,8 @@ export function QuickActionDialog({
           email: {
             to: recipient,
             subject: effectiveSubject,
-            body: templateActive
-              ? renderedTemplate?.textBody ?? ""
-              : message,
-            htmlBody: templateActive
-              ? renderedTemplate?.htmlBody
-              : undefined,
+            body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
+            htmlBody: templateActive ? renderedTemplate?.htmlBody : undefined,
           },
         });
         return;
@@ -363,16 +366,13 @@ export function QuickActionDialog({
           }
         }
         await onComplete({
-          toast: "La relance a été validée et envoyée. La carte reste à relancer.",
+          toast:
+            "La relance a été validée et envoyée. La carte reste à relancer.",
           email: {
             to: recipient,
             subject: effectiveSubject,
-            body: templateActive
-              ? renderedTemplate?.textBody ?? ""
-              : message,
-            htmlBody: templateActive
-              ? renderedTemplate?.htmlBody
-              : undefined,
+            body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
+            htmlBody: templateActive ? renderedTemplate?.htmlBody : undefined,
           },
         });
         return;
@@ -418,12 +418,39 @@ export function QuickActionDialog({
         return;
 
       case "prepare-appointment":
-        await onComplete({
-          appointmentAt: reminderIso,
-          appointmentType,
-          toast: "Le rendez-vous a été ajouté sans créer de rappel téléphonique.",
-          mockOnly: true,
-        });
+        if (!reminderIso || !currentProject?.id) return;
+        {
+          const endAt = new Date(
+            new Date(reminderIso).getTime() + appointmentDuration * 60_000,
+          ).toISOString();
+          const typeLabel =
+            appointmentType === "rdv_decouverte"
+              ? "RDV découverte"
+              : appointmentType === "rdv_closing"
+                ? "RDV closing"
+                : "RDV commercial";
+          await onComplete({
+            appointmentAt: reminderIso,
+            appointmentType,
+            appointment: {
+              projectId: currentProject.id,
+              qualifiedLeadId: lead.id,
+              appointmentType,
+              title: `${typeLabel} · ${lead.company}`,
+              description: notes.trim() || undefined,
+              startAt: reminderIso,
+              endAt,
+              timezone:
+                Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+              location: appointmentLocation.trim() || undefined,
+              syncToGoogle,
+              createGoogleMeet: syncToGoogle && createGoogleMeet,
+            },
+            toast: syncToGoogle
+              ? "Le rendez-vous est enregistré. La synchronisation Google a été demandée."
+              : "Le rendez-vous est enregistré dans Monetiq Flow.",
+          });
+        }
         return;
 
       case "prepare-reminder":
@@ -541,9 +568,7 @@ export function QuickActionDialog({
                         value={String(value)}
                         checked={callOutcome === value}
                         onChange={() =>
-                          setCallOutcome(
-                            value as CallOutcome | "messagerie",
-                          )
+                          setCallOutcome(value as CallOutcome | "messagerie")
                         }
                       />
                       <Icon size={17} />
@@ -576,15 +601,20 @@ export function QuickActionDialog({
                 </fieldset>
               )}
 
-              {(callOutcome === "nrp" ||
-                callOutcome === "messagerie") && (
+              {(callOutcome === "nrp" || callOutcome === "messagerie") && (
                 <div className={styles.reminderPanel}>
                   <label>Quand souhaitez-vous rappeler ?</label>
                   <div className={styles.presetRow}>
-                    <button type="button" onClick={() => applyReminderPreset(2)}>
+                    <button
+                      type="button"
+                      onClick={() => applyReminderPreset(2)}
+                    >
                       Dans 2 h
                     </button>
-                    <button type="button" onClick={() => applyReminderPreset(4)}>
+                    <button
+                      type="button"
+                      onClick={() => applyReminderPreset(4)}
+                    >
                       Dans 4 h
                     </button>
                     <button
@@ -1005,6 +1035,33 @@ export function QuickActionDialog({
                   required
                 />
               </label>
+              <div className={styles.appointmentDetailsGrid}>
+                <label className={styles.inputLabel}>
+                  Durée
+                  <select
+                    value={appointmentDuration}
+                    onChange={(event) =>
+                      setAppointmentDuration(Number(event.target.value))
+                    }
+                  >
+                    <option value={30}>30 minutes</option>
+                    <option value={45}>45 minutes</option>
+                    <option value={60}>1 heure</option>
+                    <option value={90}>1 h 30</option>
+                    <option value={120}>2 heures</option>
+                  </select>
+                </label>
+                <label className={styles.inputLabel}>
+                  Lieu ou canal
+                  <input
+                    value={appointmentLocation}
+                    onChange={(event) =>
+                      setAppointmentLocation(event.target.value)
+                    }
+                    placeholder="Bureau, téléphone, visioconférence…"
+                  />
+                </label>
+              </div>
               <label className={styles.inputLabel}>
                 Objectif et points à préparer
                 <textarea
@@ -1014,6 +1071,44 @@ export function QuickActionDialog({
                   placeholder="Décideurs présents, objections à lever, proposition à présenter…"
                 />
               </label>
+              <div className={styles.calendarSyncPanel}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={syncToGoogle}
+                    disabled={!googleCalendarConnected}
+                    onChange={(event) => {
+                      setSyncToGoogle(event.target.checked);
+                      if (!event.target.checked) setCreateGoogleMeet(false);
+                    }}
+                  />
+                  <span>
+                    <strong>Synchroniser avec Google Calendar</strong>
+                    <small>
+                      {googleCalendarConnected
+                        ? "Invitation et rappels Google pour ce rendez-vous."
+                        : "Reconnectez Google dans les paramètres pour autoriser Calendar."}
+                    </small>
+                  </span>
+                </label>
+                {syncToGoogle && (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={createGoogleMeet}
+                      onChange={(event) =>
+                        setCreateGoogleMeet(event.target.checked)
+                      }
+                    />
+                    <span>
+                      <strong>Créer un lien Google Meet</strong>
+                      <small>
+                        Le lien sera ajouté au rendez-vous et à l’invitation.
+                      </small>
+                    </span>
+                  </label>
+                )}
+              </div>
             </>
           )}
 

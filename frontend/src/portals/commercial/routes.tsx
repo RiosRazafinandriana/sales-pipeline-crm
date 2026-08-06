@@ -12,6 +12,7 @@ import ComposeMailPage from "./mail/ComposeMailPage";
 import MailSettingsPage from "./settings/MailSettingsPage";
 import MailTemplateSettingsRoute from "./settings/MailTemplateSettingsRoute";
 import QuoteTemplateSettingsPage from "./settings/QuoteTemplateSettingsPage";
+import AgendaPage from "./agenda/AgendaPage";
 
 export const commercialRoutes = {
   path: "/commercial",
@@ -27,6 +28,7 @@ export const commercialRoutes = {
     { path: "leads/:leadId", element: <LeadDetailsPage /> },
     { path: "devis", element: <DevisPage /> },
     { path: "devis/:devisId", element: <DevisDetailsPage /> },
+    { path: "agenda", element: <AgendaPage /> },
     { path: "automations", element: <AutomationsPage /> },
     { path: "mail/new", element: <ComposeMailPage /> },
     {

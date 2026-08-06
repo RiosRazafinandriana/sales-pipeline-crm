@@ -92,25 +92,34 @@ function interactionToActivity(
     case "rdv":
     case "rdv_closing":
     case "rdv_découverte":
-    case "rdv_decouverte":
+    case "rdv_decouverte": {
+      const appointmentState = interaction.communicationStatus;
       return {
         id: `interaction-${interaction.id}`,
         type: "appointment",
         title:
-          interaction.type === "rdv_closing"
-            ? "RDV closing planifié"
-            : interaction.type === "rdv_découverte" ||
-                interaction.type === "rdv_decouverte"
-              ? "RDV découverte planifié"
-              : "Rendez-vous planifié",
+          appointmentState === "annulé"
+            ? "Rendez-vous annulé"
+            : appointmentState === "effectué"
+              ? "Rendez-vous effectué"
+              : appointmentState === "absent"
+                ? "Rendez-vous non honoré"
+                : interaction.type === "rdv_closing"
+                  ? "RDV closing planifié"
+                  : interaction.type === "rdv_découverte" ||
+                      interaction.type === "rdv_decouverte"
+                    ? "RDV découverte planifié"
+                    : "Rendez-vous planifié",
         description:
           interaction.content?.trim() || "Rendez-vous commercial enregistré.",
         createdAt: interaction.createdAt,
         metadata: [
           ...(plannedDate ? [`Prévu le ${plannedDate}`] : []),
+          ...(appointmentState ? [`Statut : ${appointmentState}`] : []),
           ...context,
         ],
       };
+    }
     default:
       return null;
   }
@@ -155,7 +164,6 @@ export function buildLeadActivityTimeline(
           : []),
       ],
     });
-
   }
 
   comments.forEach((comment) => {
@@ -170,8 +178,7 @@ export function buildLeadActivityTimeline(
 
   return activities.sort(
     (left, right) =>
-      new Date(right.createdAt).getTime() -
-      new Date(left.createdAt).getTime(),
+      new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
   );
 }
 
@@ -183,11 +190,8 @@ export function groupActivitiesByPeriod(
 
   activities.forEach((activity) => {
     const date = new Date(activity.createdAt);
-    const ageInDays = Math.floor(
-      (now.getTime() - date.getTime()) / 86_400_000,
-    );
-    const key =
-      ageInDays <= 0 ? "today" : ageInDays <= 7 ? "week" : "older";
+    const ageInDays = Math.floor((now.getTime() - date.getTime()) / 86_400_000);
+    const key = ageInDays <= 0 ? "today" : ageInDays <= 7 ? "week" : "older";
     groups.set(key, [...(groups.get(key) ?? []), activity]);
   });
 

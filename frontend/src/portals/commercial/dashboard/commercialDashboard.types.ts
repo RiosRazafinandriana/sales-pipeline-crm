@@ -34,6 +34,7 @@ export interface LeadInteraction {
   authorName?: string;
   channel?: string;
   quoteId?: string;
+  appointmentId?: string;
   content?: string;
   plannedAt?: string;
   durationSeconds?: number;
