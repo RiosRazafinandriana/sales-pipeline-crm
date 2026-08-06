@@ -1,14 +1,10 @@
-import {
-  ForbiddenException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
-import { createHash } from 'node:crypto';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { StatutDevis } from 'src/domain';
 import {
   CommercialQuotesRepository,
   type PublicQuoteRecord,
 } from '../quotes/commercial-quotes.repository';
+import { PublicQuoteTokenResolver } from './public-quote-token.resolver';
 
 type PublicQuoteView = {
   id: string;
@@ -39,6 +35,7 @@ type PublicQuoteView = {
 export class PublicQuotesService {
   constructor(
     private readonly repository: CommercialQuotesRepository,
+    private readonly tokenResolver: PublicQuoteTokenResolver,
   ) {}
 
   async getQuoteByToken(token: string): Promise<PublicQuoteView> {
@@ -56,24 +53,10 @@ export class PublicQuotesService {
     };
   }
 
-  async accept(token: string): Promise<PublicQuoteView> {
-    const quote = await this.requireByToken(token);
-    if (quote.devis_status === StatutDevis.SIGNE) {
-      return this.toView(quote, token);
-    }
-    if (quote.devis_status === StatutDevis.REFUSE) {
-      throw new ForbiddenException('Ce devis a déjà été refusé.');
-    }
-    await this.repository.markPublicAccepted(
-      quote.id,
-      new Date().toISOString(),
-    );
-    return this.toView({
-      ...quote,
-      devis_status: StatutDevis.SIGNE,
-      public_accepted_at: new Date().toISOString(),
-    }, token);
-  }
+  // L'acceptation en un clic a été retirée au profit du tunnel de signature
+  // (`api/public/quotes/:token/signature`). Elle passait le devis en `signé` sur
+  // un simple POST, sans identifier le signataire ni recueillir de consentement :
+  // la maintenir en parallèle aurait suffi à contourner toute la chaîne de preuve.
 
   async reject(token: string, reason: string): Promise<PublicQuoteView> {
     const quote = await this.requireByToken(token);
@@ -88,33 +71,19 @@ export class PublicQuotesService {
       new Date().toISOString(),
       reason.trim(),
     );
-    return this.toView({
-      ...quote,
-      devis_status: StatutDevis.REFUSE,
-      public_rejected_at: new Date().toISOString(),
-      public_rejection_reason: reason.trim(),
-    }, token);
+    return this.toView(
+      {
+        ...quote,
+        devis_status: StatutDevis.REFUSE,
+        public_rejected_at: new Date().toISOString(),
+        public_rejection_reason: reason.trim(),
+      },
+      token,
+    );
   }
 
-  private async requireByToken(token: string) {
-    const tokenHash = this.hashToken(token);
-    const quote = await this.repository.findByPublicTokenHash(tokenHash);
-    if (!quote) {
-      throw new NotFoundException('Lien de devis invalide.');
-    }
-
-    if (quote.public_token_expires_at) {
-      const expiresAt = new Date(quote.public_token_expires_at);
-      if (!Number.isNaN(expiresAt.getTime()) && expiresAt.getTime() < Date.now()) {
-        throw new ForbiddenException('Ce lien de devis a expiré.');
-      }
-    }
-
-    return quote;
-  }
-
-  private hashToken(token: string): string {
-    return createHash('sha256').update(token).digest('hex');
+  private requireByToken(token: string): Promise<PublicQuoteRecord> {
+    return this.tokenResolver.requireByToken(token);
   }
 
   private toView(quote: PublicQuoteRecord, token: string): PublicQuoteView {

@@ -16,10 +16,7 @@ export class PublicQuotesController {
   }
 
   @Get(':token/document')
-  async download(
-    @Param('token') token: string,
-    @Res() response: Response,
-  ) {
+  async download(@Param('token') token: string, @Res() response: Response) {
     const file = await this.service.download(token);
     response.setHeader('Content-Type', 'application/pdf');
     response.setHeader(
@@ -30,11 +27,8 @@ export class PublicQuotesController {
     response.end(file.content);
   }
 
-  @Post(':token/accept')
-  async accept(@Param('token') token: string) {
-    const data = await this.service.accept(token);
-    return { success: true, data };
-  }
+  // POST :token/accept a été retiré : voir PublicQuotesService.
+  // La signature passe désormais par api/public/quotes/:token/signature.
 
   @Post(':token/reject')
   async reject(
