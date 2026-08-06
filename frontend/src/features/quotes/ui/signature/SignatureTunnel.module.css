@@ -1,0 +1,267 @@
+/* Aligné sur QuoteConsultationPage.module.css : ce panneau prend la place du
+   bouton « Accepter le devis » dans le rail d'actions et doit s'y fondre. */
+
+.panel {
+  display: grid;
+  gap: 13px;
+  padding: 15px;
+  border: 1px solid rgba(156, 175, 164, 0.14);
+  border-radius: 17px;
+  background: rgba(18, 29, 23, 0.74);
+}
+
+.panel[data-state="signed"] {
+  border-color: rgba(75, 213, 178, 0.34);
+  background: rgba(21, 44, 36, 0.78);
+}
+
+.head,
+.successHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: #55d5b5;
+}
+
+.successHead {
+  justify-content: flex-start;
+}
+
+.eyebrow {
+  display: block;
+  color: #55d5b5;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.head h2,
+.successHead h2 {
+  margin: 3px 0 0;
+  color: #f5f7f5;
+  font-size: 1.02rem;
+  letter-spacing: -0.02em;
+}
+
+.description {
+  margin: 0;
+  color: #bdc9c1;
+  font-size: 0.76rem;
+  line-height: 1.5;
+}
+
+/* Fil d'étapes */
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px 4px;
+  border: 1px solid rgba(156, 175, 164, 0.14);
+  border-radius: 11px;
+  color: #8d9c93;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.steps li span {
+  display: grid;
+  width: 21px;
+  height: 21px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(156, 175, 164, 0.16);
+  font-size: 0.68rem;
+}
+
+.steps li[data-state="current"] {
+  border-color: rgba(75, 213, 178, 0.5);
+  color: #f5f7f5;
+}
+
+.steps li[data-state="current"] span {
+  color: #06110d;
+  background: linear-gradient(135deg, #55e1bd, #24a98d);
+}
+
+.steps li[data-state="done"] {
+  color: #55d5b5;
+}
+
+.steps li[data-state="done"] span {
+  color: #06110d;
+  background: rgba(85, 213, 181, 0.72);
+}
+
+/* Corps d'étape */
+
+.stepBody {
+  display: grid;
+  gap: 11px;
+}
+
+.field {
+  display: grid;
+  gap: 7px;
+}
+
+.field label,
+.label {
+  color: #bdc9c1;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  padding: 10px 11px;
+  color: #f5f7f5;
+  border: 1px solid rgba(156, 175, 164, 0.2);
+  border-radius: 11px;
+  outline: none;
+  background: rgba(7, 14, 10, 0.74);
+  font: inherit;
+  font-size: 0.76rem;
+}
+
+.textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.input:focus,
+.textarea:focus {
+  border-color: rgba(75, 213, 178, 0.66);
+  box-shadow: 0 0 0 3px rgba(36, 169, 141, 0.12);
+}
+
+.otpInput {
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: 0.42em;
+  text-align: center;
+}
+
+.hint {
+  color: #8d9c93;
+  font-size: 0.68rem;
+  line-height: 1.45;
+}
+
+/* Mention de téléchargement facultatif, volontairement en retrait par rapport
+   au message de confirmation qui la précède. */
+.optional {
+  margin: 2px 0 0;
+  padding-top: 11px;
+  border-top: 1px solid rgba(156, 175, 164, 0.14);
+  color: #8d9c93;
+  font-size: 0.71rem;
+  line-height: 1.5;
+}
+
+/* Mention à recopier : volontairement distincte d'un champ, pour qu'on ne
+   puisse pas la confondre avec une valeur déjà saisie. */
+.mentionModel {
+  margin: 0;
+  padding: 11px 12px;
+  border-left: 2px solid rgba(85, 213, 181, 0.6);
+  border-radius: 0 10px 10px 0;
+  background: rgba(7, 14, 10, 0.6);
+  color: #e4ebe6;
+  font-size: 0.76rem;
+  font-style: italic;
+  line-height: 1.55;
+}
+
+.consent {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+  color: #bdc9c1;
+  font-size: 0.71rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.consent input {
+  margin-top: 2px;
+  accent-color: #24a98d;
+}
+
+/* Actions */
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.primary {
+  color: #06110d;
+  border: 0;
+  background: linear-gradient(135deg, #55e1bd, #24a98d);
+  box-shadow: 0 10px 22px rgba(36, 169, 141, 0.16);
+  font-weight: 850;
+}
+
+.secondary {
+  color: #bdc9c1;
+  border: 1px solid rgba(156, 175, 164, 0.2);
+  background: transparent;
+  font-weight: 700;
+}
+
+.primary:disabled,
+.secondary:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.error {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid rgba(232, 118, 118, 0.3);
+  border-radius: 10px;
+  background: rgba(58, 22, 22, 0.5);
+  color: #f0b9b9;
+  font-size: 0.73rem;
+  line-height: 1.45;
+}
+
+.spinner {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

@@ -47,6 +47,13 @@ export const queryKeys = {
       ["projects", projectId, "quotes", quoteId] as const,
   },
 
+  // Consultation et signature d'un devis par son lien public : hors périmètre
+  // projet, le signataire n'ayant pas de compte.
+  publicQuotes: {
+    detail: (token: string) => ["public-quote", token] as const,
+    signature: (token: string) => ["public-quote", token, "signature"] as const,
+  },
+
   projectServices: {
     list: (projectId: string) => ["projects", projectId, "services"] as const,
   },

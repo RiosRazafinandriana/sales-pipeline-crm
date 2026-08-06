@@ -92,14 +92,10 @@ export async function downloadPublicQuoteDocument(token: string): Promise<void> 
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-export async function acceptPublicQuote(
-  token: string,
-): Promise<PublicQuoteConsultation> {
-  const { data } = await apiClient.post<ApiEnvelope<PublicQuoteConsultation>>(
-    `/api/public/quotes/${token}/accept`,
-  );
-  return data.data;
-}
+// acceptPublicQuote a été retiré en même temps que l'endpoint POST
+// /api/public/quotes/:token/accept : l'acceptation passe désormais par le
+// tunnel de signature (voir signature.api.ts), qui identifie le signataire et
+// produit un dossier de preuve.
 
 export async function rejectPublicQuote(
   token: string,
