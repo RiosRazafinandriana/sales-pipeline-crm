@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { applyCommercialKanbanTransition } from "./commercialDashboard.api";
 import {
   getCommercialKanbanTransition,
+  isValidKanbanEntityId,
   type CommercialTransitionPayload,
 } from "./commercialKanbanTransitions";
 import type { LeadStatus } from "./commercialDashboard.types";
@@ -35,8 +36,13 @@ export function useUpdateLeadStatus() {
       }
 
       const resolvedQuoteId = payload?.quoteId ?? quoteId;
-      if (transition.requiresQuote && !resolvedQuoteId) {
-        throw new Error("Cette transition nécessite un devis actif.");
+      if (
+        transition.requiresQuote &&
+        !isValidKanbanEntityId(resolvedQuoteId)
+      ) {
+        throw new Error(
+          "Cette transition nécessite un devis actif correctement enregistré.",
+        );
       }
 
       return applyCommercialKanbanTransition({

@@ -425,11 +425,14 @@ export class CommercialQuotesRepository {
     }
   }
 
-  async markPublicViewed(quoteId: string, viewedAt: string): Promise<void> {
-    const { error } = await this.supabase
-      .from('devis')
-      .update({ public_viewed_at: viewedAt })
-      .eq('id', quoteId);
+  async markPublicViewed(quoteId: string, viewedAt: string): Promise<boolean> {
+    const { data, error } = await this.supabase.rpc(
+      'record_public_quote_consultation',
+      {
+        p_quote_id: quoteId,
+        p_viewed_at: viewedAt,
+      },
+    );
 
     if (error) {
       this.fail(
@@ -438,6 +441,8 @@ export class CommercialQuotesRepository {
         "Impossible de tracer la consultation du devis.",
       );
     }
+
+    return data === true;
   }
 
   async markPublicAccepted(

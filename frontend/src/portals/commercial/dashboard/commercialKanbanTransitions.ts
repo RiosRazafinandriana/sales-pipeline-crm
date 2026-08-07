@@ -22,6 +22,12 @@ export type CommercialKanbanTransition = {
   requiresQuote?: boolean;
 };
 
+function normalizeStatus(value: LeadStatus): LeadStatus {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "") as LeadStatus;
+}
+
 const TRANSITIONS: Partial<
   Record<LeadStatus, Partial<Record<LeadStatus, CommercialKanbanTransition>>>
 > = {
@@ -57,6 +63,14 @@ const TRANSITIONS: Partial<
       requiresQuote: true,
     },
   },
+  "devis_envoyé": {
+    a_relancer: {
+      column: "devis_envoyé",
+      target: "a_relancer",
+      transition: "devis_envoyé - a_relancer",
+      requiresQuote: true,
+    },
+  },
   a_recontacter: {
     devis_a_envoyer: {
       column: "a_recontacter",
@@ -67,6 +81,14 @@ const TRANSITIONS: Partial<
       column: "a_recontacter",
       target: "perdu",
       transition: "a_recontacter - perdu",
+    },
+  },
+  a_relancer: {
+    perdu: {
+      column: "a_relancer",
+      target: "perdu",
+      transition: "a_relancer - perdu",
+      requiresQuote: true,
     },
   },
   a_repondu: {
@@ -95,7 +117,13 @@ export function getCommercialKanbanTransition(
   column: LeadStatus,
   target: LeadStatus,
 ): CommercialKanbanTransition | null {
-  return TRANSITIONS[column]?.[target] ?? null;
+  return (
+    TRANSITIONS[column]?.[target] ??
+    TRANSITIONS[normalizeStatus(column)]?.[target] ??
+    TRANSITIONS[column]?.[normalizeStatus(target)] ??
+    TRANSITIONS[normalizeStatus(column)]?.[normalizeStatus(target)] ??
+    null
+  );
 }
 
 export function canApplyCommercialKanbanTransition(
@@ -103,4 +131,13 @@ export function canApplyCommercialKanbanTransition(
   target: LeadStatus,
 ): boolean {
   return Boolean(getCommercialKanbanTransition(column, target));
+}
+
+export function isValidKanbanEntityId(value?: string): value is string {
+  return Boolean(
+    value &&
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+        value,
+      ),
+  );
 }

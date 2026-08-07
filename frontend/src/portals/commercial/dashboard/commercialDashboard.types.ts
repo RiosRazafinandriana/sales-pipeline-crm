@@ -115,6 +115,7 @@ export type LeadActivityType =
   | "call"
   | "message"
   | "quote"
+  | "consultation"
   | "reminder"
   | "appointment"
   | "status"

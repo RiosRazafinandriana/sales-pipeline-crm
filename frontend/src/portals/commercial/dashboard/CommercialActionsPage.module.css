@@ -1884,53 +1884,156 @@
   color: var(--brand-green-light);
 }
 
-.attachmentRow {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 9px;
+.mailAttachmentsPanel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-md);
-  background: var(--accent-soft);
+  background:
+    linear-gradient(135deg, var(--accent-soft), transparent 70%),
+    var(--bg-surface);
 }
 
-.attachmentRow > span {
-  width: 31px;
-  height: 31px;
+.mailAttachmentsPanel > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mailAttachmentsPanel > header > div {
+  min-width: 0;
   display: grid;
-  place-items: center;
+  gap: 3px;
+}
+
+.mailAttachmentsPanel > header strong {
+  color: var(--text-primary);
+  font-size: 10px;
+}
+
+.mailAttachmentsPanel > header small,
+.mailAttachmentsPanel > footer,
+.mailAttachmentsPanel > p {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.mailAttachmentsPanel > header label {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 11px;
   color: var(--brand-green-light);
+  cursor: pointer;
   border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.mailAttachmentsPanel > header label:hover {
+  color: var(--text-primary);
+  border-color: var(--brand-green);
+}
+
+.mailAttachmentsPanel > header label:has(input:disabled) {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.mailAttachmentsPanel > header input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mailAttachmentsPanel > ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mailAttachmentsPanel > ul li {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-card);
 }
 
-.attachmentRow > div {
-  min-width: 0;
-  flex: 1;
+.mailAttachmentsPanel > ul li > span {
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+  color: var(--brand-green-light);
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
 }
 
-.attachmentRow strong,
-.attachmentRow small {
-  display: block;
+.mailAttachmentsPanel > ul li > div {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.mailAttachmentsPanel > ul strong,
+.mailAttachmentsPanel > ul small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.attachmentRow strong {
+.mailAttachmentsPanel > ul strong {
   color: var(--text-primary);
+  font-size: 10px;
+}
+
+.mailAttachmentsPanel > ul small {
+  color: var(--text-muted);
   font-size: 9px;
 }
 
-.attachmentRow small {
-  margin-top: 4px;
+.mailAttachmentsPanel > ul button {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
   color: var(--text-muted);
-  font-size: 8px;
+  cursor: pointer;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
 }
 
-.attachmentRow > svg {
-  color: var(--brand-green-light);
+.mailAttachmentsPanel > ul button:hover {
+  color: var(--status-danger);
+  background: var(--danger-soft);
+}
+
+.mailAttachmentsPanel > p {
+  margin: 0;
+  padding: 8px 0 2px;
+  line-height: 1.5;
+}
+
+.mailAttachmentsPanel > footer {
+  justify-self: end;
 }
 
 .emailPreview {
@@ -3776,6 +3879,12 @@ button.leadBadge:hover {
   border-color: var(--warning-border);
 }
 
+.activityIcon[data-type="consultation"] {
+  color: var(--status-success);
+  border-color: var(--success-border);
+  background: var(--success-soft);
+}
+
 .activityIcon[data-type="comment"] {
   color: #a875ff;
   border-color: color-mix(in srgb, #a875ff 28%, transparent);
@@ -4501,14 +4610,18 @@ button.leadBadge:hover {
   font-size: 14px;
 }
 
-.attachmentRow strong,
+.mailAttachmentsPanel > header strong,
+.mailAttachmentsPanel > ul strong,
 .emailPreview strong,
 .confirmationPanel strong,
 .timeline strong {
   font-size: 14px;
 }
 
-.attachmentRow small,
+.mailAttachmentsPanel > header small,
+.mailAttachmentsPanel > ul small,
+.mailAttachmentsPanel > footer,
+.mailAttachmentsPanel > p,
 .emailPreview > span,
 .clientMessage > span,
 .confirmationPanel span,

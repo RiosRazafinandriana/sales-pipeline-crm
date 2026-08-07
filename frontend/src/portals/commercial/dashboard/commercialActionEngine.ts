@@ -369,6 +369,7 @@ export function buildCommercialAction(
         ),
         primaryKind: "quote-tracking",
         secondaryActions: [
+          getCommercialLeadActionLabel(CommercialLeadAction.MoveToRelance),
           getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
           getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
           getCommercialLeadActionLabel(CommercialLeadAction.DownloadQuote),

@@ -20,6 +20,7 @@ export const CommercialLeadAction = {
   QuoteTracking: "quote-tracking",
   ProcessResponse: "process-response",
   ValidateFollowUp: "validate-follow-up",
+  MoveToRelance: "move-to-relance",
   EditQuote: "edit-quote",
   DownloadQuote: "download-quote",
   ViewHistory: "view-history",
@@ -208,6 +209,15 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["vérifier et envoyer", "verifier et envoyer"],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.followup.validate",
+    requiresLock: true,
+  },
+  [CommercialLeadAction.MoveToRelance]: {
+    id: CommercialLeadAction.MoveToRelance,
+    label: "À relancer",
+    aliases: ["à relancer", "a relancer", "relancer"],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "lead.quote.move_to_relance",
+    requiresQuote: true,
     requiresLock: true,
   },
   [CommercialLeadAction.EditQuote]: {
@@ -457,6 +467,14 @@ export function getAvailableCommercialLeadActions(
     actions.push(CommercialLeadAction.MarkLost);
   }
 
+  if (lead.leadStatus === "devis_envoyé") {
+    actions.push(CommercialLeadAction.MoveToRelance);
+  }
+
+  if (lead.leadStatus === "a_relancer") {
+    actions.push(CommercialLeadAction.MarkLost);
+  }
+
   return actions.map((id) => COMMERCIAL_LEAD_ACTIONS[id]);
 }
 
@@ -596,6 +614,9 @@ export async function executeCommercialLeadAction(
         lead,
         cloneCommercialActionWithKind(action, "validate-follow-up", "Vérifier et envoyer"),
       );
+      return;
+    case CommercialLeadAction.MoveToRelance:
+      context.updateStatus(lead, "a_relancer", lead.id.startsWith("qa-"));
       return;
     case CommercialLeadAction.ViewHistory:
       context.openDialog(
