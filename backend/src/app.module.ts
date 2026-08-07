@@ -20,10 +20,13 @@ import { MailTemplatesModule } from './mail-templates/mail-templates.module';
 import { ProjectServicesModule } from './project-services/project-services.module';
 import { ClientCommercialsModule } from './client-commercials/client-commercials.module';
 import { AppointmentsModule } from './appointments/appointments.module';
+import { ScheduleModule } from '@nestjs/schedule';
+import { FollowUpsModule } from './follow-ups/follow-ups.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ScheduleModule.forRoot(),
     DevisModule,
     UtilisateursModule,
     SupabaseModule,
@@ -39,6 +42,7 @@ import { AppointmentsModule } from './appointments/appointments.module';
     ProjectServicesModule,
     ClientCommercialsModule,
     AppointmentsModule,
+    FollowUpsModule,
   ],
   controllers: [AppController],
   providers: [

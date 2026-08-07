@@ -2,7 +2,6 @@ import {
   Column,
   InteractionActorType,
   InteractionsType,
-  StatutDevis,
   Transition,
 } from 'src/domain';
 import { KanbanRepository } from 'src/kanban/kanban.repository';
@@ -23,7 +22,35 @@ describe('DevisEnvoyeColumnService', () => {
     } as unknown as KanbanRepository);
   });
 
-  it('passe le lead à relancer et met le devis à relancer', async () => {
+  it('passe un devis envoyé à répondu et historise la réponse', async () => {
+    await service.process(Transition.DEVIS_ENVOYE_VERS_A_REPONDU, {
+      idLead,
+      idQuote,
+      contenu: 'Réponse détectée dans la boîte e-mail.',
+    });
+
+    expect(applyTransition).toHaveBeenCalledWith({
+      idLead,
+      leadStatus: Column.A_REPONDU,
+      interactions: [
+        {
+          idCommercial: undefined,
+          idQuote,
+          type: InteractionsType.REPONSE_DEVIS,
+          auteur: InteractionActorType.SYSTEME,
+          contenu: 'Réponse détectée dans la boîte e-mail.',
+        },
+        {
+          idCommercial: undefined,
+          type: InteractionsType.CHANGEMENT_STATUT,
+          auteur: InteractionActorType.SYSTEME,
+          contenu: Transition.DEVIS_ENVOYE_VERS_A_REPONDU,
+        },
+      ],
+    });
+  });
+
+  it('passe le lead à relancer en conservant le devis envoyé', async () => {
     await service.process(Transition.DEVIS_ENVOYE_VERS_A_RELANCER, {
       idLead,
       idCommercial,
@@ -41,10 +68,28 @@ describe('DevisEnvoyeColumnService', () => {
           contenu: Transition.DEVIS_ENVOYE_VERS_A_RELANCER,
         },
       ],
-      quote: {
-        idQuote,
-        quoteStatus: StatutDevis.A_RELANCER,
-      },
+    });
+  });
+
+  it('attribue la transition automatique au système et protège la version', async () => {
+    await service.process(
+      Transition.DEVIS_ENVOYE_VERS_A_RELANCER,
+      { idLead, idQuote },
+      { expectedVersion: 7 },
+    );
+
+    expect(applyTransition).toHaveBeenCalledWith({
+      idLead,
+      leadStatus: Column.A_RELANCER,
+      interactions: [
+        {
+          idCommercial: undefined,
+          type: InteractionsType.CHANGEMENT_STATUT,
+          auteur: InteractionActorType.SYSTEME,
+          contenu: Transition.DEVIS_ENVOYE_VERS_A_RELANCER,
+        },
+      ],
+      expectedVersion: 7,
     });
   });
 });

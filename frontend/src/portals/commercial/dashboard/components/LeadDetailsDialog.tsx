@@ -51,6 +51,8 @@ import type {
 } from "../commercialDashboard.types";
 import { BadgePicker, LeadBadgePill } from "./LeadBadges";
 import styles from "../CommercialActionsPage.module.css";
+import type { FollowUpTask } from "@/features/follow-ups/model/follow-up.types";
+import { buildFollowUpTaskBadges } from "../commercialBadgeEngine";
 
 const STATUS_LABELS: Record<string, string> = {
   nouveau: "Nouveau",
@@ -82,6 +84,7 @@ type LeadDetailsDialogProps = {
   systemBadges: LeadBadge[];
   customBadges: LeadBadge[];
   assignedBadgeIds: string[];
+  followUpTasks: FollowUpTask[];
   comments: LeadComment[];
   commentsLoading: boolean;
   commentsError: boolean;
@@ -151,6 +154,7 @@ export function LeadDetailsDialog({
   systemBadges,
   customBadges,
   assignedBadgeIds,
+  followUpTasks,
   comments,
   commentsLoading,
   commentsError,
@@ -196,7 +200,8 @@ export function LeadDetailsDialog({
   const assignedCustomBadges = customBadges.filter((badge) =>
     assignedBadgeIds.includes(badge.id),
   );
-  const allBadges = [...systemBadges, ...assignedCustomBadges];
+  const followUpBadges = buildFollowUpTaskBadges(lead, followUpTasks);
+  const allBadges = [...systemBadges, ...followUpBadges, ...assignedCustomBadges];
   const isOwnedByCurrentUser = lead.treatment?.userId === currentUserId;
   const isLockedByOther = Boolean(lead.treatment && !isOwnedByCurrentUser);
   const showAppointmentButton = action?.primaryKind !== "prepare-appointment";

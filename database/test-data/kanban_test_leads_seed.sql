@@ -118,7 +118,7 @@ inserted_quotes AS (
     1200,
     'EUR',
     CASE lead_status
-      WHEN 'a_relancer' THEN 'a_relancer'
+      WHEN 'a_relancer' THEN 'envoyé'
       WHEN 'acquis' THEN 'payé'
       ELSE 'envoyé'
     END,

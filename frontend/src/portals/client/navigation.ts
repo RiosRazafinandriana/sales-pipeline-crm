@@ -31,6 +31,12 @@ export const clientNavigation: NavigationItem[] = [
     permission: "automations:read",
   },
   {
+    label: "Plan de relance",
+    to: "/client/automations/policy",
+    icon: Bot,
+    permission: "automations:read",
+  },
+  {
     label: "Devis",
     to: "/client/quotes",
     icon: FileText,

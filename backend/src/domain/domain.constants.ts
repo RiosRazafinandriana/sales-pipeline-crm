@@ -40,6 +40,7 @@ export enum Transition {
   A_REPONDU_VERS_PERDU = `${Column.A_REPONDU} - ${Column.PERDU}`,
 
   // À relancer
+  A_RELANCER_VERS_A_REPONDU = `${Column.A_RELANCER} - ${Column.A_REPONDU}`,
   A_RELANCER_VERS_DEVIS_ENVOYE = `${Column.A_RELANCER} - ${Column.DEVIS_ENVOYE}`,
   A_RELANCER_VERS_PERDU = `${Column.A_RELANCER} - ${Column.PERDU}`,
 }
@@ -58,6 +59,7 @@ export enum InteractionsType {
   RDV = 'rdv', // plusieurs types
   CHANGEMENT_STATUT = 'changement_statut',
   MESSAGE = 'message', // plusieurs canaux
+  RELANCE = 'relance',
   REPONSE_DEVIS = 'reponse_devis',
   CONSULTATION_DEVIS = 'consultation_devis',
 }
@@ -106,14 +108,7 @@ export enum StatutMessage {
 export enum StatutDevis {
   BROUILLON = 'brouillon',
   ENVOYE = 'envoyé',
-  A_RELANCER = 'a_relancer',
   SIGNE = 'signé',
   REFUSE = 'refusé',
   PAYE = 'payé',
-}
-
-export enum TypeRelance {
-  J1 = 'J+1',
-  J3 = 'J+3',
-  J7 = 'J+7'
 }

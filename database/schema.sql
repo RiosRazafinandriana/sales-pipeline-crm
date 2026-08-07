@@ -3,9 +3,9 @@
 --
 -- Ce fichier a déjà divergé de la base réelle par le passé. Dernier alignement
 -- vérifié par introspection de la base Supabase le 2026-08-05, puis complété
--- avec les migrations applicatives jusqu'au 2026-08-06 : colonnes,
+-- avec les migrations applicatives jusqu'au 2026-08-07 : colonnes,
 -- types, nullabilité, clés étrangères, index, contraintes, fonctions,
--- triggers et buckets de stockage des 17 tables du schéma `public`.
+-- triggers et buckets de stockage des 21 tables du schéma `public`.
 -- Non vérifié à ce jour : les politiques RLS et les GRANT.
 -- Avant de vous appuyer dessus pour écrire une migration, revérifiez.
 -- =============================================================================
@@ -191,7 +191,7 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"tax_rate" NUMERIC,
 	"tax_amount" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
-	"devis_status" TEXT DEFAULT 'brouillon', -- valeurs : brouillon, envoyé, signé, refusé, payé, a_relancer
+	"devis_status" TEXT DEFAULT 'brouillon', -- valeurs : brouillon, envoyé, signé, refusé, payé
 	"sent_at" TIMESTAMPTZ,
 	"valid_until" TIMESTAMPTZ,
 	"reponse" TEXT,
@@ -353,13 +353,56 @@ CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
 --    "updated_at" TIMESTAMPTZ DEFAULT NOW()
 --);
 
+-- Plan de relance propre à chaque projet. Aucun délai n'est codé en dur : les
+-- étapes sont créées, ordonnées et modifiées depuis le portail client.
+CREATE TABLE IF NOT EXISTS "follow_up_policies" (
+    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "project_id" UUID NOT NULL UNIQUE REFERENCES "projects"("id") ON DELETE CASCADE,
+    "is_active" BOOLEAN NOT NULL DEFAULT FALSE,
+    "approval_required" BOOLEAN NOT NULL DEFAULT TRUE CHECK ("approval_required"),
+    "send_time" TIME NOT NULL DEFAULT '09:00',
+    "timezone" TEXT NOT NULL DEFAULT 'Europe/Paris',
+    "updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "follow_up_policy_steps" (
+    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "policy_id" UUID NOT NULL REFERENCES "follow_up_policies"("id") ON DELETE CASCADE,
+    "position" INTEGER NOT NULL CHECK ("position" > 0),
+    "delay_days" INTEGER NOT NULL CHECK ("delay_days" BETWEEN 1 AND 365),
+    "label" TEXT NOT NULL CHECK (char_length(trim("label")) BETWEEN 1 AND 80),
+    "is_active" BOOLEAN NOT NULL DEFAULT TRUE,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT "follow_up_steps_policy_position_unique" UNIQUE ("policy_id", "position"),
+    CONSTRAINT "follow_up_steps_policy_delay_unique" UNIQUE ("policy_id", "delay_days")
+);
+
+-- Une occurrence concrète par devis et par étape. Le cron ne fait que rendre
+-- l'occurrence validable ; l'envoi Gmail nécessite toujours un commercial.
 CREATE TABLE IF NOT EXISTS "relances" (
-    "id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    "project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
     "devis_id" UUID NOT NULL REFERENCES "devis"("id") ON DELETE CASCADE,
-    "type_relance" TEXT, -- default = J+1, values: J+1, J+3, J+7
-	"statut_relance" TEXT, -- default 'à valider', values: à valider, validé
-    "date_envoi" TIMESTAMP WITH TIME ZONE, -- existe quand statut passe à 'validé'
-	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+    "policy_id" UUID REFERENCES "follow_up_policies"("id") ON DELETE SET NULL,
+    "policy_step_id" UUID REFERENCES "follow_up_policy_steps"("id") ON DELETE SET NULL,
+    "step_label" TEXT NOT NULL,
+    "delay_days" INTEGER,
+    "scheduled_at" TIMESTAMPTZ NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'scheduled' CHECK (
+        "status" IN ('scheduled', 'pending_approval', 'sending', 'sent', 'skipped', 'cancelled')
+    ),
+    "validated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
+    "validated_at" TIMESTAMPTZ,
+    "sent_at" TIMESTAMPTZ,
+    "skipped_at" TIMESTAMPTZ,
+    "skip_reason" TEXT,
+    "last_error" TEXT,
+    "attempt_count" INTEGER NOT NULL DEFAULT 0,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS "make_automations" (
@@ -527,6 +570,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_appointments_external_event
 CREATE INDEX IF NOT EXISTS idx_interactions_appointment
 	ON public.interactions(appointment_id)
 	WHERE appointment_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "relances_quote_step_unique"
+    ON "relances" ("devis_id", "policy_step_id")
+    WHERE "policy_step_id" IS NOT NULL;
+CREATE INDEX IF NOT EXISTS "relances_project_status_scheduled_idx"
+    ON "relances" ("project_id", "status", "scheduled_at");
+CREATE INDEX IF NOT EXISTS "follow_up_steps_policy_position_idx"
+    ON "follow_up_policy_steps" ("policy_id", "position");
 
 CREATE INDEX IF NOT EXISTS idx_quote_signatures_project_status
 	ON quote_signatures USING BTREE (project_id, status);
@@ -536,6 +586,196 @@ CREATE INDEX IF NOT EXISTS idx_quote_signature_events_signature
 -- =============================================================================
 -- FONCTIONS
 -- =============================================================================
+
+-- Remplace atomiquement le plan d'un projet. Les relances déjà envoyées sont
+-- conservées ; seules les occurrences encore ouvertes sont recalculées.
+CREATE OR REPLACE FUNCTION follow_up_replace_policy(
+    p_project_id UUID,
+    p_is_active BOOLEAN,
+    p_send_time TIME,
+    p_timezone TEXT,
+    p_steps JSONB,
+    p_user_id UUID
+)
+RETURNS UUID LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE v_policy_id UUID;
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = p_timezone) THEN
+        RAISE EXCEPTION 'Fuseau horaire invalide' USING ERRCODE = '22023';
+    END IF;
+    IF p_is_active AND jsonb_array_length(p_steps) = 0 THEN
+        RAISE EXCEPTION 'Une politique active doit contenir au moins une étape' USING ERRCODE = '22023';
+    END IF;
+
+    INSERT INTO follow_up_policies (
+        project_id, is_active, approval_required, send_time, timezone, updated_by
+    ) VALUES (p_project_id, p_is_active, TRUE, p_send_time, p_timezone, p_user_id)
+    ON CONFLICT (project_id) DO UPDATE SET
+        is_active = EXCLUDED.is_active,
+        send_time = EXCLUDED.send_time,
+        timezone = EXCLUDED.timezone,
+        updated_by = EXCLUDED.updated_by,
+        updated_at = NOW()
+    RETURNING id INTO v_policy_id;
+
+    UPDATE relances SET status = 'cancelled',
+        skip_reason = 'Plan de relance reconfiguré', updated_at = NOW()
+    WHERE policy_id = v_policy_id
+      AND status IN ('scheduled', 'pending_approval', 'sending');
+    DELETE FROM follow_up_policy_steps WHERE policy_id = v_policy_id;
+    INSERT INTO follow_up_policy_steps (policy_id, position, delay_days, label, is_active)
+    SELECT v_policy_id, step.position, step.delay_days, trim(step.label), TRUE
+    FROM jsonb_to_recordset(p_steps)
+        AS step(position INTEGER, delay_days INTEGER, label TEXT)
+    ORDER BY step.position;
+    RETURN v_policy_id;
+END;
+$$;
+
+-- Matérialise les étapes des devis envoyés, ouvre celles arrivées à échéance
+-- et annule les suivantes dès qu'une réponse termine le cycle.
+CREATE OR REPLACE FUNCTION follow_up_refresh_queue()
+RETURNS TABLE (follow_up_id UUID, lead_id UUID, quote_id UUID)
+LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+    INSERT INTO relances (
+        project_id, devis_id, policy_id, policy_step_id, step_label,
+        delay_days, scheduled_at, status
+    )
+    SELECT ql.project_id, d.id, p.id, s.id, s.label, s.delay_days,
+        (
+            date_trunc('day', d.sent_at AT TIME ZONE p.timezone)
+            + make_interval(days => s.delay_days)
+            + (p.send_time - TIME '00:00')
+        ) AT TIME ZONE p.timezone,
+        'scheduled'
+    FROM devis d
+    JOIN qualified_leads ql ON ql.id = d.qualified_lead_id
+    JOIN follow_up_policies p ON p.project_id = ql.project_id AND p.is_active
+    JOIN follow_up_policy_steps s ON s.policy_id = p.id AND s.is_active
+    WHERE d.sent_at IS NOT NULL
+      AND d.devis_status = 'envoyé'
+      AND ql.lead_status IN ('devis_envoyé', 'a_relancer')
+    ON CONFLICT (devis_id, policy_step_id) WHERE policy_step_id IS NOT NULL
+    DO NOTHING;
+
+    UPDATE relances r SET status = 'cancelled',
+        skip_reason = 'Cycle commercial terminé ou devis ayant reçu une réponse',
+        updated_at = NOW()
+    FROM devis d JOIN qualified_leads ql ON ql.id = d.qualified_lead_id
+    WHERE r.devis_id = d.id
+      AND r.status IN ('scheduled', 'pending_approval', 'sending')
+      AND (d.devis_status IN ('signé', 'refusé', 'payé')
+           OR ql.lead_status IN ('a_repondu', 'acquis', 'perdu'));
+
+    UPDATE relances SET status = 'pending_approval', updated_at = NOW()
+    WHERE status = 'scheduled' AND scheduled_at <= NOW();
+
+    RETURN QUERY SELECT r.id, ql.id, d.id
+    FROM relances r
+    JOIN devis d ON d.id = r.devis_id
+    JOIN qualified_leads ql ON ql.id = d.qualified_lead_id
+    WHERE r.status IN ('pending_approval', 'sending', 'sent', 'skipped')
+      AND ql.lead_status = 'devis_envoyé';
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION follow_up_claim(p_follow_up_id UUID, p_user_id UUID)
+RETURNS BOOLEAN LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE v_claimed UUID;
+BEGIN
+    UPDATE relances SET status = 'sending', validated_by = p_user_id,
+        validated_at = NOW(), attempt_count = attempt_count + 1,
+        last_error = NULL, updated_at = NOW()
+    WHERE id = p_follow_up_id AND status = 'pending_approval'
+    RETURNING id INTO v_claimed;
+    RETURN v_claimed IS NOT NULL;
+END;
+$$;
+
+-- Finalisation et interaction sont dans la même transaction. L'e-mail Gmail
+-- est envoyé avant cet appel, après réservation de l'occurrence par claim.
+CREATE OR REPLACE FUNCTION follow_up_mark_sent(
+    p_follow_up_id UUID, p_user_id UUID, p_subject TEXT, p_body TEXT
+)
+RETURNS VOID LANGUAGE plpgsql SET search_path = public AS $$
+DECLARE v_task relances%ROWTYPE; v_lead_id UUID;
+BEGIN
+    SELECT * INTO v_task FROM relances WHERE id = p_follow_up_id FOR UPDATE;
+    IF NOT FOUND OR v_task.validated_by <> p_user_id THEN
+        RAISE EXCEPTION 'Relance non réservable ou déjà traitée' USING ERRCODE = 'P0003';
+    END IF;
+    IF v_task.status = 'sent' THEN RETURN; END IF;
+    IF v_task.status <> 'sending' THEN
+        RAISE EXCEPTION 'Relance non réservable ou déjà traitée' USING ERRCODE = 'P0003';
+    END IF;
+    SELECT qualified_lead_id INTO v_lead_id FROM devis WHERE id = v_task.devis_id;
+    UPDATE relances SET status = 'sent', sent_at = NOW(), updated_at = NOW()
+    WHERE id = p_follow_up_id;
+    INSERT INTO interactions (
+        qualified_lead_id, commercial_id, devis_id, type, auteur_type,
+        canal, contenu, statut_communication
+    ) VALUES (
+        v_lead_id, p_user_id, v_task.devis_id, 'relance', 'commercial',
+        'gmail', 'Objet : ' || p_subject || E'\n\n' || p_body, 'envoyé'
+    );
+END;
+$$;
+
+-- Une réponse ou une résolution du devis arrête immédiatement les échéances
+-- restantes. Le cron conserve ce contrôle en défense supplémentaire.
+CREATE OR REPLACE FUNCTION follow_up_cancel_on_quote_resolution()
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+    IF NEW.devis_status IN ('signé', 'refusé', 'payé')
+       AND NEW.devis_status IS DISTINCT FROM OLD.devis_status THEN
+        UPDATE relances
+        SET status = 'cancelled',
+            skip_reason = 'Devis ayant reçu une réponse ou cycle commercial terminé',
+            updated_at = NOW()
+        WHERE devis_id = NEW.id
+          AND status IN ('scheduled', 'pending_approval', 'sending');
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_follow_up_cancel_on_quote_resolution ON devis;
+CREATE TRIGGER trg_follow_up_cancel_on_quote_resolution
+AFTER UPDATE OF devis_status ON devis
+FOR EACH ROW EXECUTE FUNCTION follow_up_cancel_on_quote_resolution();
+
+CREATE OR REPLACE FUNCTION follow_up_cancel_on_lead_resolution()
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+    IF NEW.lead_status IN ('a_repondu', 'acquis', 'perdu')
+       AND NEW.lead_status IS DISTINCT FROM OLD.lead_status THEN
+        UPDATE relances r
+        SET status = 'cancelled',
+            skip_reason = 'Réponse reçue ou cycle commercial terminé',
+            updated_at = NOW()
+        FROM devis d
+        WHERE d.id = r.devis_id
+          AND d.qualified_lead_id = NEW.id
+          AND r.status IN ('scheduled', 'pending_approval', 'sending');
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_follow_up_cancel_on_lead_resolution ON qualified_leads;
+CREATE TRIGGER trg_follow_up_cancel_on_lead_resolution
+AFTER UPDATE OF lead_status ON qualified_leads
+FOR EACH ROW EXECUTE FUNCTION follow_up_cancel_on_lead_resolution();
+
+REVOKE ALL ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION follow_up_refresh_queue() FROM PUBLIC;
+REVOKE ALL ON FUNCTION follow_up_claim(UUID, UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION follow_up_refresh_queue() TO service_role;
+GRANT EXECUTE ON FUNCTION follow_up_claim(UUID, UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) TO service_role;
 
 -- Applique une transition kanban en une seule transaction : le changement de
 -- statut et les interactions qui le tracent sont écrits ensemble ou pas du tout.

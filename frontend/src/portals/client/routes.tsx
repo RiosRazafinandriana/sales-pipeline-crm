@@ -5,6 +5,7 @@ import { ClientLayout } from "@/layouts/ClientLayout/ClientLayout";
 import { ROLES } from "@/shared/constants/roles";
 import AutomationDetailPage from "./automations/AutomationDetailPage";
 import AutomationsListPage from "./automations/AutomationsListPage";
+import FollowUpPolicyPage from "./automations/FollowUpPolicyPage";
 import CommerciauxPage from "./commerciaux/CommerciauxPage";
 import ClientDashboardPage from "./dashboard/ClientDashboardPage";
 
@@ -25,6 +26,7 @@ export const clientRoutes = {
       children: [
         { path: "dashboard", element: <ClientDashboardPage /> },
         { path: "automations", element: <AutomationsListPage /> },
+        { path: "automations/policy", element: <FollowUpPolicyPage /> },
         { path: "automations/:automationId", element: <AutomationDetailPage /> },
       ],
     },

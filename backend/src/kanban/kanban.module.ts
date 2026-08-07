@@ -12,6 +12,7 @@ import { AReponduColumnService } from './columns/a-repondu/a-repondu.service';
 import { ARelancerColumnService } from './columns/a-relancer/a-relancer.service';
 import { ProjectsModule } from 'src/projects/projects.module';
 import { KanbanRealtimeService } from './kanban-realtime.service';
+import { KanbanTransitionService } from './kanban-transition.service';
 
 @Module({
   imports: [ProjectsModule],
@@ -20,6 +21,7 @@ import { KanbanRealtimeService } from './kanban-realtime.service';
     KanbanService,
     KanbanRepository,
     ColumnResolver,
+    KanbanTransitionService,
     NouveauColumnService,
     EnQualificationColumnService,
     DevisAEnvoyerColumnService,
@@ -29,6 +31,6 @@ import { KanbanRealtimeService } from './kanban-realtime.service';
     ARelancerColumnService,
     KanbanRealtimeService,
   ],
-  exports: [KanbanService],
+  exports: [KanbanService, KanbanTransitionService],
 })
 export class KanbanModule {}

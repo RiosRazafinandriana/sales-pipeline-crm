@@ -282,6 +282,7 @@ const QUOTE_KANBAN_TRANSITIONS = new Set([
   "a_repondu - devis_a_envoyer",
   "a_repondu - perdu",
   "a_relancer - perdu",
+  "a_relancer - a_repondu",
 ]);
 
 const CALL_KANBAN_TRANSITIONS = new Set([
@@ -303,6 +304,7 @@ export async function applyCommercialKanbanTransition(input: {
   dureeAppel?: number;
   recontactDate?: string;
   statutCommunication?: TransitionCommunicationStatus;
+  responseContent?: string;
 }): Promise<UpdateLeadStatusResponse> {
   const body: Record<string, unknown> = {
     idLead: input.leadId,
@@ -324,6 +326,12 @@ export async function applyCommercialKanbanTransition(input: {
   if (input.transition === "en_qualification - a_recontacter") {
     if (input.noteRappel) body.noteRappel = input.noteRappel;
     if (input.recontactDate) body.recontactDate = input.recontactDate;
+  }
+
+  if (input.transition.endsWith(" - a_repondu")) {
+    body.contenu =
+      input.responseContent ??
+      "Réponse au devis enregistrée par le commercial.";
   }
 
   const response = await apiClient.patch<UpdateLeadStatusResponse>(

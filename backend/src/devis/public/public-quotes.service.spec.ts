@@ -1,4 +1,4 @@
-import { StatutDevis } from 'src/domain';
+import { Column, StatutDevis } from 'src/domain';
 import type { PublicQuoteRecord } from '../quotes/commercial-quotes.repository';
 import { PublicQuotesService } from './public-quotes.service';
 
@@ -23,7 +23,9 @@ describe('PublicQuotesService', () => {
     public_rejected_at: null,
     public_rejection_reason: null,
     qualified_leads: {
+      id: 'lead-id',
       project_id: 'project-id',
+      lead_status: 'devis_envoyé' as const,
       full_name: 'Client Test',
       email: 'client@example.com',
       phone: '+33600000000',
@@ -32,12 +34,19 @@ describe('PublicQuotesService', () => {
 
   function setup(firstConsultation: boolean) {
     const repository = {
-      findByPublicTokenHash: jest.fn().mockResolvedValue(quote),
       markPublicViewed: jest.fn().mockResolvedValue(firstConsultation),
+      markPublicRejected: jest.fn().mockResolvedValue(undefined),
+    };
+    const tokenResolver = {
+      requireByToken: jest.fn().mockResolvedValue(quote),
     };
     return {
       repository,
-      service: new PublicQuotesService(repository as never),
+      tokenResolver,
+      service: new PublicQuotesService(
+        repository as never,
+        tokenResolver as never,
+      ),
     };
   }
 
@@ -56,7 +65,7 @@ describe('PublicQuotesService', () => {
   it('conserve la date existante lorsque le devis a déjà été consulté', async () => {
     const existingViewedAt = '2026-08-07T09:00:00.000Z';
     const context = setup(false);
-    context.repository.findByPublicTokenHash.mockResolvedValue({
+    context.tokenResolver.requireByToken.mockResolvedValue({
       ...quote,
       public_viewed_at: existingViewedAt,
     });
@@ -64,5 +73,38 @@ describe('PublicQuotesService', () => {
     const result = await context.service.getQuoteByToken('public-token');
 
     expect(result.consultation.viewedAt).toBe(existingViewedAt);
+  });
+
+  it('fait passer un lead relancé à répondu lors du refus public', async () => {
+    const context = setup(false);
+    const kanbanTransitions = {
+      recordQuoteResponse: jest
+        .fn()
+        .mockResolvedValue({ success: true, alreadyProcessed: false }),
+    };
+    context.tokenResolver.requireByToken.mockResolvedValue({
+      ...quote,
+      qualified_leads: {
+        id: 'lead-id',
+        project_id: 'project-id',
+        lead_status: Column.A_RELANCER,
+        full_name: 'Client Test',
+        email: 'client@example.com',
+        phone: '+33600000000',
+      },
+    });
+    const service = new PublicQuotesService(
+      context.repository as never,
+      context.tokenResolver as never,
+      kanbanTransitions as never,
+    );
+
+    await service.reject('public-token', 'Budget reporté');
+
+    expect(kanbanTransitions.recordQuoteResponse).toHaveBeenCalledWith({
+      idLead: 'lead-id',
+      idQuote: quote.id,
+      contenu: `Le client a refusé le devis ${quote.devis_number}. Motif : Budget reporté`,
+    });
   });
 });

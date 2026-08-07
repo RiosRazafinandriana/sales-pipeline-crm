@@ -1,5 +1,11 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  Optional,
+} from '@nestjs/common';
 import { StatutDevis } from 'src/domain';
+import { KanbanTransitionService } from 'src/kanban/kanban-transition.service';
 import {
   CommercialQuotesRepository,
   type PublicQuoteRecord,
@@ -33,9 +39,13 @@ type PublicQuoteView = {
 
 @Injectable()
 export class PublicQuotesService {
+  private readonly logger = new Logger(PublicQuotesService.name);
+
   constructor(
     private readonly repository: CommercialQuotesRepository,
     private readonly tokenResolver: PublicQuoteTokenResolver,
+    @Optional()
+    private readonly kanbanTransitions?: KanbanTransitionService,
   ) {}
 
   async getQuoteByToken(token: string): Promise<PublicQuoteView> {
@@ -46,9 +56,7 @@ export class PublicQuotesService {
       viewedAt,
     );
     return this.toView(
-      firstConsultation
-        ? { ...quote, public_viewed_at: viewedAt }
-        : quote,
+      firstConsultation ? { ...quote, public_viewed_at: viewedAt } : quote,
       token,
     );
   }
@@ -80,6 +88,10 @@ export class PublicQuotesService {
       new Date().toISOString(),
       reason.trim(),
     );
+    await this.recordQuoteResponse(
+      quote,
+      `Le client a refusé le devis ${quote.devis_number}. Motif : ${reason.trim()}`,
+    );
     return this.toView(
       {
         ...quote,
@@ -93,6 +105,29 @@ export class PublicQuotesService {
 
   private requireByToken(token: string): Promise<PublicQuoteRecord> {
     return this.tokenResolver.requireByToken(token);
+  }
+
+  private async recordQuoteResponse(
+    quote: PublicQuoteRecord,
+    content: string,
+  ): Promise<void> {
+    const lead = Array.isArray(quote.qualified_leads)
+      ? quote.qualified_leads[0]
+      : quote.qualified_leads;
+    if (!lead || !this.kanbanTransitions) return;
+
+    try {
+      await this.kanbanTransitions.recordQuoteResponse({
+        idLead: lead.id,
+        idQuote: quote.id,
+        contenu: content,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Réponse publique enregistrée mais transition Kanban impossible pour ${lead.id}.`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   private toView(quote: PublicQuoteRecord, token: string): PublicQuoteView {

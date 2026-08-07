@@ -13,6 +13,7 @@ export type CommercialTransitionPayload = {
   dureeAppel?: number;
   recontactDate?: string;
   statutCommunication?: TransitionCommunicationStatus;
+  responseContent?: string;
 };
 
 export type CommercialKanbanTransition = {
@@ -84,6 +85,12 @@ const TRANSITIONS: Partial<
     },
   },
   a_relancer: {
+    a_repondu: {
+      column: "a_relancer",
+      target: "a_repondu",
+      transition: "a_relancer - a_repondu",
+      requiresQuote: true,
+    },
     perdu: {
       column: "a_relancer",
       target: "perdu",

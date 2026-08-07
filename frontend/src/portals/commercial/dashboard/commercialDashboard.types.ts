@@ -161,6 +161,7 @@ export interface CommercialAction {
   priorityRank: number;
   nrpAttempt?: number;
   nrpLimit?: number;
+  followUpId?: string;
 }
 
 export interface PipelineStage {

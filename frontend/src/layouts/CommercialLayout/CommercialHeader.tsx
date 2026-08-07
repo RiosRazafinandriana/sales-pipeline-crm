@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Bell, Search } from "lucide-react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/features/auth/session/useAuth";
+import { useProject } from "@/app/providers/useProject";
+import { useFollowUps } from "@/features/follow-ups/api/follow-ups.queries";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "../portalLayout.module.css";
 
@@ -28,6 +30,11 @@ export function CommercialHeader() {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const { pathname } = useLocation();
   const { user } = useAuth();
+  const { currentProject } = useProject();
+  const followUps = useFollowUps(currentProject?.id);
+  const pendingFollowUps = (followUps.data ?? []).filter((followUp) =>
+    ["pending_approval", "sending"].includes(followUp.status),
+  ).length;
   const routeKey = pathname.split("/")[2] as keyof typeof routeHeadings;
   const heading = routeHeadings[routeKey] ?? routeHeadings.dashboard;
   const email = user?.email ?? "commercial@monetiqflow.fr";
@@ -71,12 +78,22 @@ export function CommercialHeader() {
             onClick={() => setNotificationsOpen((value) => !value)}
           >
             <Bell size={18} />
-            <span className={styles.notificationDot}>3</span>
+            {pendingFollowUps > 0 && (
+              <span className={styles.notificationDot}>{pendingFollowUps}</span>
+            )}
           </button>
           {notificationsOpen && (
             <div className={styles.notificationPanel} role="status">
-              <strong>3 actions à surveiller</strong>
-              <span>Deux relances et un devis arrivent à échéance.</span>
+              <strong>
+                {pendingFollowUps > 0
+                  ? `${pendingFollowUps} relance${pendingFollowUps > 1 ? "s" : ""} à valider`
+                  : "Aucune relance en attente"}
+              </strong>
+              <span>
+                {pendingFollowUps > 0
+                  ? "Ouvrez la page Relances pour contrôler les messages avant envoi."
+                  : "Votre file de validation est à jour."}
+              </span>
             </div>
           )}
         </div>

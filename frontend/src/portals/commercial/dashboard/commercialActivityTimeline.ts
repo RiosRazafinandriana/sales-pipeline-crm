@@ -78,6 +78,16 @@ function interactionToActivity(
         createdAt: interaction.createdAt,
         metadata: context.length > 0 ? context : undefined,
       };
+    case "relance":
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "message",
+        title: "Relance commerciale envoyée",
+        description:
+          interaction.content?.trim() || "Relance validée et envoyée.",
+        createdAt: interaction.createdAt,
+        metadata: ["Relance du devis", ...context],
+      };
     case "consultation_devis":
       return {
         id: `interaction-${interaction.id}`,

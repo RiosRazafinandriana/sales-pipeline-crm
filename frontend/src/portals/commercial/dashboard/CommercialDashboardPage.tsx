@@ -64,7 +64,10 @@ import {
   type CommercialLeadActionDefinition,
 } from "./commercialActionRegistry";
 import { executeCommercialLeadAction } from "./commercialActionExecutor";
-import { buildSystemBadges } from "./commercialBadgeEngine";
+import {
+  buildFollowUpTaskBadges,
+  buildSystemBadges,
+} from "./commercialBadgeEngine";
 import {
   acquireLeadTreatment,
   heartbeatLeadTreatment,
@@ -88,6 +91,8 @@ import type {
   LeadStatus,
 } from "./commercialDashboard.types";
 import { useAddCommentaire, useLeadInteractions } from "./useLeadInteractions";
+import { useFollowUps } from "@/features/follow-ups/api/follow-ups.queries";
+import { getLeadFollowUpSummary } from "@/features/follow-ups/model/follow-up.utils";
 import { useCommercialKanbanLeads } from "./useCommercialKanbanLeads";
 import { useUpdateLeadStatus } from "./useUpdateLeadStatus";
 import {
@@ -247,6 +252,7 @@ export default function CommercialDashboardPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { currentProject } = useProject();
   const { user } = useAuth();
+  const followUpsQuery = useFollowUps(currentProject?.id);
   const projectId = currentProject?.id;
   const currentUserId = user?.id ?? "local-commercial";
   const currentUserName = getUserDisplayName(user?.email);
@@ -341,7 +347,14 @@ export default function CommercialDashboardPage() {
       })),
     [fetchedLeads, overrides],
   );
-  const actions = useMemo(() => buildCommercialActions(leads), [leads]);
+  const followUpTasks = useMemo(
+    () => followUpsQuery.data ?? [],
+    [followUpsQuery.data],
+  );
+  const actions = useMemo(
+    () => buildCommercialActions(leads, followUpTasks),
+    [followUpTasks, leads],
+  );
   const ownedTreatmentLeadIds = useMemo(
     () =>
       leads
@@ -793,6 +806,14 @@ export default function CommercialDashboardPage() {
     const registryActionId = resolveCommercialLeadActionByPrimaryKind(
       action.primaryKind,
     );
+
+    if (
+      registryActionId === CommercialLeadAction.ValidateFollowUp &&
+      action.followUpId
+    ) {
+      navigate(`/commercial/automations?followUpId=${action.followUpId}`);
+      return;
+    }
 
     if (registryActionId) {
       const isTakeLeadAction = action.primaryKind === "take-lead";
@@ -1509,6 +1530,7 @@ export default function CommercialDashboardPage() {
                       const assignedIds = badgeStore.assignments[lead.id] ?? [];
                       const badges = [
                         ...buildSystemBadges(lead),
+                        ...buildFollowUpTaskBadges(lead, followUpTasks),
                         ...badgeStore.definitions.filter((badge) =>
                           assignedIds.includes(badge.id),
                         ),
@@ -1547,6 +1569,24 @@ export default function CommercialDashboardPage() {
             const stageLeads = filteredPipelineLeads
               .filter((lead) => lead.leadStatus === stage.status)
               .sort((left, right) => {
+                const leftHasApproval = Boolean(
+                  getLeadFollowUpSummary(
+                    followUpTasks,
+                    left.id,
+                    left.quote?.id,
+                  ).pending,
+                );
+                const rightHasApproval = Boolean(
+                  getLeadFollowUpSummary(
+                    followUpTasks,
+                    right.id,
+                    right.quote?.id,
+                  ).pending,
+                );
+                if (leftHasApproval !== rightHasApproval) {
+                  return leftHasApproval ? -1 : 1;
+                }
+
                 const leftRank = promotedLeadIds.indexOf(left.id);
                 const rightRank = promotedLeadIds.indexOf(right.id);
 
@@ -1590,6 +1630,7 @@ export default function CommercialDashboardPage() {
                       const assignedIds = badgeStore.assignments[lead.id] ?? [];
                       const badges = [
                         ...buildSystemBadges(lead),
+                        ...buildFollowUpTaskBadges(lead, followUpTasks),
                         ...badgeStore.definitions.filter((badge) =>
                           assignedIds.includes(badge.id),
                         ),
@@ -1630,6 +1671,7 @@ export default function CommercialDashboardPage() {
           )}
           customBadges={badgeStore.definitions}
           assignedBadgeIds={badgeStore.assignments[detailsLead.id] ?? []}
+          followUpTasks={followUpsQuery.data ?? []}
           comments={detailsComments}
           commentsLoading={
             interactionsQuery.isLoading && !detailsLead.id.startsWith("qa-")

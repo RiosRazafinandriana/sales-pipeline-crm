@@ -78,14 +78,18 @@ export interface PublicQuoteRecord {
   public_rejection_reason: string | null;
   qualified_leads:
     | {
+        id: string;
         project_id: string;
+        lead_status: Column;
         full_name: string | null;
         email: string | null;
         phone: string | null;
         project_name?: string | null;
       }
     | {
+        id: string;
         project_id: string;
+        lead_status: Column;
         full_name: string | null;
         email: string | null;
         phone: string | null;
@@ -324,7 +328,9 @@ export class CommercialQuotesRepository {
         rejected_at,
         rejection_reason,
         qualified_leads!inner (
+          id,
           project_id,
+          lead_status,
           full_name,
           email,
           phone
@@ -374,7 +380,9 @@ export class CommercialQuotesRepository {
         rejected_at,
         rejection_reason,
         qualified_leads!inner (
+          id,
           project_id,
+          lead_status,
           full_name,
           email,
           phone

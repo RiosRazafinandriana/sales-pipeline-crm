@@ -1,6 +1,6 @@
 # Dette technique
 
-Relevé au 5 août 2026, à partir d'un scan des 17 controllers du backend et des chemins métier associés.
+Relevé au 7 août 2026, à partir d'un scan des controllers du backend et des chemins métier associés.
 
 Ce fichier note ce qui est **connu et non corrigé**. Une ligne qui disparaît d'ici doit avoir été traitée dans le code, pas oubliée.
 
@@ -23,9 +23,6 @@ Tout `projectId`, `leadId` ou `quoteId` qui arrive par la query, l'URL ou le bod
 | Endpoint | Rôle | Problème |
 |---|---|---|
 | `GET /api/client/qualifiedleads/dashboard` | `client` | `query.projectId` transmis au service sans vérification |
-| `GET /api/commercial/kanban/leads` | `commercial` | `query.projectId` transmis au service sans vérification |
-| `PATCH /api/commercial/kanban/lead/:column/:tag_transition` | `commercial` | travaille par `leadId`, ne remonte jamais au projet |
-| `PATCH /api/commercial/kanban/leads/:idLead/priority` | `commercial` | idem |
 | `GET /api/commercial/interactions/commentaires/:leadId` | `commercial` | lit les commentaires sans résoudre le projet du lead |
 | `POST /api/commercial/interactions` | `commercial` | insère sur le `qualifiedLeadId` fourni sans résoudre son projet |
 
@@ -44,21 +41,30 @@ Le `RolesGuard` bloque par défaut quand aucun rôle n'est déclaré, mais seule
 
 ## 2. Intégrité des transitions kanban
 
-### La colonne source n'est pas vérifiée
+### Appels internes du moteur de transition
 
-Le paramètre `:column` choisit uniquement le service à appeler. Ni le service ni `kanban_apply_transition` ne comparent cette colonne au `qualified_leads.lead_status` réellement stocké. La fonction SQL exécute un `UPDATE ... WHERE id = p_lead_id` sans condition sur le statut source.
+Le chemin HTTP Kanban vérifie maintenant l'accès projet, remplace
+`idCommercial` par l'identité du JWT, compare la colonne source au statut
+stocké et transmet la version à la RPC. La RPC verrouille la ligne et refuse
+une version obsolète ou le verrou actif d'un autre commercial.
 
-Un appelant peut donc choisir une autre colonne de départ dans l'URL et appliquer une transition qui ne correspond pas à l'état réel du lead. La même absence de précondition rend les rejeux et les transitions concurrentes possibles. Le statut source attendu doit participer à l'écriture atomique, avec échec si aucune ligne ne correspond.
+`KanbanTransitionService.execute()` peut toutefois être appelé directement par
+un autre module backend. Dans ce cas, l'appelant devient responsable du contexte
+de confiance : utilisateur autorisé ou automatisation système légitime. Cette
+API interne ne doit pas être exposée directement par un nouveau contrôleur sans
+contrôle d'accès.
 
-### L'identité de l'auteur vient du payload
+### Authentification des réponses provenant d'automatisations
 
-Les DTO de transition acceptent `idCommercial` depuis le payload — généralement comme champ obligatoire — puis les handlers l'écrivent tel quel dans les interactions. Cette valeur doit venir de l'utilisateur authentifié, pas du body. Dans la transition `devis_envoyé → a_repondu`, l'identifiant est optionnel et son omission produit une interaction attribuée au système.
+`POST /api/commercial/kanban/leads/:leadId/quote-response` permet de signaler
+une réponse reçue par e-mail, mais exige actuellement un JWT de rôle
+`commercial`. C'est adapté à un appel depuis l'application. Une intégration
+Make, webhook Gmail ou service tiers nécessitera une authentification machine
+dédiée, avec secret rotatif, signature, limitation de débit et journalisation.
 
-Le contrôleur Kanban doit transmettre `CurrentUser` au service ; le payload ne doit contenir que les données métier que le commercial saisit réellement.
-
-### Existence du lead vérifiée indirectement
-
-La fonction SQL ne vérifie pas explicitement qu'un lead a été mis à jour. Aujourd'hui, l'insertion d'au moins une interaction déclenche une violation de clé étrangère si le lead n'existe pas, mais le contrat TypeScript autorise un tableau vide. Cet invariant doit être rendu explicite dans la fonction ou dans son type d'entrée.
+Ne pas réutiliser une clé `service_role` dans un scénario externe. Le futur
+endpoint machine devra conserver les contrôles d'appartenance devis/lead et
+l'idempotence déjà présents dans l'orchestrateur.
 
 ### Mise à jour de priorité incohérente
 
@@ -68,9 +74,14 @@ La fonction SQL ne vérifie pas explicitement qu'un lead a été mis à jour. Au
 
 ## 3. Module devis
 
-### États du devis et du lead désynchronisés
+### Synchronisation du parcours public
 
-Le parcours public d'acceptation ou de refus écrit directement `devis.devis_status`, mais ne déplace pas le lead et ne crée pas d'interaction `reponse_devis`. Un devis peut donc être `signé` ou `refusé` tandis que le lead reste dans `devis_envoyé`, sans événement d'audit associé.
+Le refus et la signature publics appellent désormais l'orchestration Kanban,
+créent une interaction `reponse_devis` et déplacent le lead vers `a_repondu`.
+La décision documentaire reste volontairement prioritaire : si la transition
+Kanban échoue après une signature ou un refus valide, l'erreur est journalisée
+mais la décision publique n'est pas annulée. Il manque encore une outbox ou un
+job de reprise pour garantir la convergence ultérieure sans intervention.
 
 La sémantique des statuts est également contradictoire :
 
@@ -80,23 +91,18 @@ La sémantique des statuts est également contradictoire :
 
 Il faut choisir et documenter la source de vérité : accord commercial (`signé`), encaissement (`payé`) et déplacement du lead ne doivent pas être confondus. En l'état, passer un devis signé à `payé` le fait disparaître du compteur des devis acceptés.
 
-Le service public traite explicitement les devis déjà `signé` ou `refusé`, mais ne protège pas le statut `payé`. Surtout, les `UPDATE` du repository ne portent aucune précondition atomique sur le statut lu. Deux décisions concurrentes peuvent donc être en « dernier écrit gagnant », et un devis `payé` peut être réécrit en `signé` ou `refusé`.
+Le service public traite explicitement les devis déjà `signé` ou `refusé`, mais
+la cohérence avec le statut `payé` et les décisions publiques concurrentes doit
+encore être verrouillée par une précondition atomique en base.
 
-Enfin, `devis_a_envoyer → devis_envoyé` met à jour `devis_status`, mais ne renseigne jamais `sent_at`.
+`devis_a_envoyer → devis_envoyé` renseigne maintenant `sent_at` à la première
+émission sans écraser cette date lors d'un renvoi.
 
 ### Création du devis non atomique
 
 La création enchaîne l'upload du PDF, l'insertion de la ligne `devis`, puis l'ajout des informations d'accès public. Si cette dernière étape échoue, le `catch` supprime le PDF mais pas la ligne déjà insérée. Le brouillon orphelin peut ensuite bloquer une nouvelle création à cause de l'index unique des brouillons générés par lead.
 
 Ce flux doit être rendu atomique ou disposer d'un rollback complet de la ligne et du document.
-
-### Schéma et migrations du parcours public
-
-Le repository sélectionne et écrit `devis.rejected_at` et `devis.rejection_reason`, mais ces colonnes sont absentes du `CREATE TABLE` et de l'`ALTER TABLE` de `database/schema.sql`. Elles ne figurent que dans `src/devis/public/quote-public.sql`, hors du dossier de migrations.
-
-La signature à cinq paramètres de `kanban_apply_transition` n'a pas non plus de migration versionnée. Selon la manière dont une base est créée ou mise à jour, le parcours public ou la RPC Kanban peuvent donc ne pas correspondre au code déployé.
-
-Tout changement de schéma doit être présent à la fois dans le schéma canonique et dans une migration idempotente destinée aux bases existantes.
 
 ### Typage Supabase contourné
 
@@ -108,21 +114,22 @@ Les types de retour ne sont donc garantis par aucun schéma généré : une colo
 
 ## 4. Tests
 
-Le module `devis` conserve deux specs :
-
-- `commercial-quotes.service` contient quatre cas, mais deux échouent actuellement parce que ses mocks n'exposent pas les nouvelles dépendances du flux de création, notamment `getDocumentAssets()` et `updatePublicAccess()` ;
-- `quote-document.service` couvre la génération PDF.
+Le module `devis` couvre désormais par des specs ciblées le refus public, la
+signature et leur synchronisation Kanban. Le module Kanban couvre les services
+`devis_envoyé`, `a_relancer` et l'orchestrateur idempotent de réponse au devis.
 
 Non couverts :
 
 - `devis/pipeline` et `kpi`, y compris le refus d'un projet inaccessible ;
 - `quote-template` et ses assets ;
-- le parcours public de consultation, téléchargement, acceptation et refus ;
+- le téléchargement public et les preuves complètes de consultation ;
 - le chiffrement et le déchiffrement du token public ;
 - tous les repositories du module ;
 - les branches de rollback de la création de devis.
 
-Le module Kanban possède désormais une spec pour `AReponduColumnService`. Elle couvre deux transitions de refus, mais pas `a_repondu → acquis`, et aucune autre colonne n'a de test. Il manque en priorité les cas d'accès inter-tenant, de colonne source incorrecte et de concurrence.
+Il manque encore les autres services de colonne, les accès inter-tenant de
+bout en bout, les repositories et les scénarios de concurrence contre une base
+Postgres réelle.
 
 ---
 
