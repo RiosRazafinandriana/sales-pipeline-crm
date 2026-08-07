@@ -23,6 +23,34 @@ describe('ARelancerColumnService', () => {
     } as unknown as KanbanRepository);
   });
 
+  it('passe le lead à répondu lorsqu’une réponse arrive pendant la relance', async () => {
+    await service.process(Transition.A_RELANCER_VERS_A_REPONDU, {
+      idLead,
+      idQuote,
+      contenu: 'Le client a répondu au devis.',
+    });
+
+    expect(applyTransition).toHaveBeenCalledWith({
+      idLead,
+      leadStatus: Column.A_REPONDU,
+      interactions: [
+        {
+          idCommercial: undefined,
+          idQuote,
+          type: InteractionsType.REPONSE_DEVIS,
+          auteur: InteractionActorType.SYSTEME,
+          contenu: 'Le client a répondu au devis.',
+        },
+        {
+          idCommercial: undefined,
+          type: InteractionsType.CHANGEMENT_STATUT,
+          auteur: InteractionActorType.SYSTEME,
+          contenu: Transition.A_RELANCER_VERS_A_REPONDU,
+        },
+      ],
+    });
+  });
+
   it('passe le lead à perdu et refuse le devis', async () => {
     await service.process(Transition.A_RELANCER_VERS_PERDU, {
       idLead,

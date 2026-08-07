@@ -60,10 +60,12 @@ export type TransitionInput = {
   leadStatus: Column;
   interactions: InteractionInput[];
   quote?: QuoteInput;
+  expectedVersion?: number;
 };
 
 export type LeadTreatmentSnapshot = {
   project_id: string;
+  lead_status: Column;
   version: number;
   treatment_commercial_id: string | null;
   treatment_started_at: string | null;
@@ -143,7 +145,7 @@ export class KanbanRepository {
       p_commercial_id:
         transition.interactions.find((interaction) => interaction.idCommercial)
           ?.idCommercial ?? null,
-      p_expected_version: null,
+      p_expected_version: transition.expectedVersion ?? null,
     });
 
     if (error) {
@@ -153,6 +155,24 @@ export class KanbanRepository {
         "Erreur lors de l'application de la transition.",
       );
     }
+  }
+
+  async quoteBelongsToLead(quoteId: string, leadId: string): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('devis')
+      .select('id')
+      .eq('id', quoteId)
+      .eq('qualified_lead_id', leadId)
+      .maybeSingle();
+
+    if (error) {
+      this.handleError(
+        'quoteBelongsToLead',
+        error,
+        'Impossible de vérifier le devis associé au lead.',
+      );
+    }
+    return Boolean(data);
   }
 
   async setLeadPriority(idLead: string, priority: boolean) {
@@ -262,6 +282,7 @@ export class KanbanRepository {
       .select(
         `
           project_id,
+          lead_status,
           version,
           treatment_commercial_id,
           treatment_started_at,

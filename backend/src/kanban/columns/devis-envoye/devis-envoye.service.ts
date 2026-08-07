@@ -3,11 +3,10 @@ import {
   Column,
   InteractionActorType,
   InteractionsType,
-  StatutDevis,
   Transition,
 } from 'src/domain';
 import { KanbanRepository } from 'src/kanban/kanban.repository';
-import { IColumnService } from '../column-service.interface';
+import { IColumnService, TransitionContext } from '../column-service.interface';
 import { validateAs } from '../payload.validator';
 import {
   devis_envoye_to_a_reponduDto,
@@ -21,18 +20,21 @@ export class DevisEnvoyeColumnService implements IColumnService {
   async process(
     tag_transition: Transition,
     payload: any,
+    context: TransitionContext = {},
   ): Promise<{ success: boolean }> {
     switch (tag_transition) {
       case Transition.DEVIS_ENVOYE_VERS_A_REPONDU:
         return this.changeStatusToARepondu(
           await validateAs(devis_envoye_to_a_reponduDto, payload),
           tag_transition,
+          context,
         );
 
       case Transition.DEVIS_ENVOYE_VERS_A_RELANCER:
         return this.changeStatusToARelancer(
           await validateAs(devis_envoye_to_a_relancerDto, payload),
           tag_transition,
+          context,
         );
     }
 
@@ -44,6 +46,7 @@ export class DevisEnvoyeColumnService implements IColumnService {
   private async changeStatusToARepondu(
     dto: devis_envoye_to_a_reponduDto,
     tag_transition: string,
+    context: TransitionContext,
   ) {
     const auteur = dto.idCommercial
       ? InteractionActorType.COMMERCIAL
@@ -67,6 +70,9 @@ export class DevisEnvoyeColumnService implements IColumnService {
           contenu: tag_transition,
         },
       ],
+      ...(context.expectedVersion === undefined
+        ? {}
+        : { expectedVersion: context.expectedVersion }),
     });
 
     return { success: true };
@@ -75,7 +81,12 @@ export class DevisEnvoyeColumnService implements IColumnService {
   private async changeStatusToARelancer(
     dto: devis_envoye_to_a_relancerDto,
     tag_transition: string,
+    context: TransitionContext,
   ) {
+    const auteur = dto.idCommercial
+      ? InteractionActorType.COMMERCIAL
+      : InteractionActorType.SYSTEME;
+
     await this.kanbanRepository.applyTransition({
       idLead: dto.idLead,
       leadStatus: Column.A_RELANCER,
@@ -83,14 +94,13 @@ export class DevisEnvoyeColumnService implements IColumnService {
         {
           idCommercial: dto.idCommercial,
           type: InteractionsType.CHANGEMENT_STATUT,
-          auteur: InteractionActorType.COMMERCIAL,
+          auteur,
           contenu: tag_transition,
         },
       ],
-      quote: {
-        idQuote: dto.idQuote,
-        quoteStatus: StatutDevis.A_RELANCER,
-      },
+      ...(context.expectedVersion === undefined
+        ? {}
+        : { expectedVersion: context.expectedVersion }),
     });
 
     return { success: true };

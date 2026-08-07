@@ -56,6 +56,7 @@ export function useUpdateLeadStatus() {
         dureeAppel: payload?.dureeAppel,
         recontactDate: payload?.recontactDate,
         statutCommunication: payload?.statutCommunication,
+        responseContent: payload?.responseContent,
       });
     },
 

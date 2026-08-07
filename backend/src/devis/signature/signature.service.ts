@@ -5,9 +5,11 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { sha256Hex } from 'src/common/crypto/evidence-hash.util';
 import { StatutDevis } from 'src/domain';
+import { KanbanTransitionService } from 'src/kanban/kanban-transition.service';
 import {
   PublicQuoteTokenResolver,
   resolveQuoteLead,
@@ -65,6 +67,8 @@ export class SignatureService {
     private readonly signedDocuments: SignedDocumentService,
     private readonly evidenceDocuments: EvidenceDocumentService,
     private readonly timestamps: TimestampService,
+    @Optional()
+    private readonly kanbanTransitions?: KanbanTransitionService,
   ) {}
 
   async getState(
@@ -281,6 +285,7 @@ export class SignatureService {
     });
 
     await this.quotesRepository.markPublicAccepted(quote.id, signedAt);
+    await this.recordSignedQuoteResponse(quote);
 
     await this.audit.append({
       signatureId: signature.id,
@@ -301,6 +306,28 @@ export class SignatureService {
     });
 
     return this.toView(quote, finalized);
+  }
+
+  private async recordSignedQuoteResponse(
+    quote: PublicQuoteRecord,
+  ): Promise<void> {
+    const lead = resolveQuoteLead(quote);
+    if (!lead || !this.kanbanTransitions) return;
+
+    try {
+      await this.kanbanTransitions.recordQuoteResponse({
+        idLead: lead.id,
+        idQuote: quote.id,
+        contenu: `Le client a signé le devis ${quote.devis_number}.`,
+      });
+    } catch (error) {
+      // La preuve de signature reste prioritaire : une indisponibilité Kanban
+      // ne doit jamais invalider un document déjà signé.
+      this.logger.error(
+        `Devis ${quote.id} signé mais transition Kanban impossible.`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   /**

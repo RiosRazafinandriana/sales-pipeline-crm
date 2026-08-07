@@ -1,0 +1,44 @@
+.page{display:flex;flex-direction:column;gap:20px}
+.hero{display:flex;justify-content:space-between;gap:20px;padding:24px;border:1px solid rgba(51,83,72,.55);border-radius:24px;background:linear-gradient(180deg,rgba(10,18,13,.98),rgba(8,14,11,.96))}
+.heroEyebrow{display:inline-flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.18em;font-size:12px;color:#7ae1bf}
+.hero h1{margin:10px 0 8px;font-size:clamp(28px,3vw,40px);line-height:1.1}
+.hero p{max-width:720px;color:#9ab2a8}
+.policyPanel{border:1px solid rgba(51,83,72,.55);border-radius:24px;background:#0a110d;overflow:hidden}
+.panelHeader,.sequenceHeader,.policyFooter,.scheduleFields,.step,.emptySequence,.inlineError{display:flex;align-items:center}
+.panelHeader{justify-content:space-between;padding:20px 24px;border-bottom:1px solid rgba(51,83,72,.4)}
+.panelHeader h2{margin:4px 0 0;font-size:20px}
+.panelHeader span{color:#7ae1bf;font-size:12px;text-transform:uppercase;letter-spacing:.12em}
+.panelIcon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:rgba(122,225,191,.1);color:#7ae1bf}
+.switchLabel{display:inline-flex;align-items:center;gap:10px;color:#dce9e2}
+.switchLabel input{display:none}
+.switchTrack{width:46px;height:26px;border-radius:999px;background:#26352f;padding:3px;display:inline-flex;align-items:center}
+.switchTrack span{width:20px;height:20px;border-radius:50%;background:#94a79f;transition:transform .2s ease, background .2s ease}
+.switchLabel input:checked + .switchTrack{background:#0f5943}
+.switchLabel input:checked + .switchTrack span{transform:translateX(20px);background:#7ae1bf}
+.policyNotice{margin:16px 24px 0;padding:16px;border:1px solid rgba(122,225,191,.14);border-radius:18px;background:rgba(11,35,25,.55);color:#b4c7bd}
+.policyNotice strong{display:block;color:#effbf4}
+.scheduleFields{gap:14px;padding:20px 24px 0}
+.scheduleFields label,.step label{display:flex;flex-direction:column;gap:8px;flex:1}
+.scheduleFields input,.scheduleFields select,.step input{height:48px;border-radius:14px;border:1px solid rgba(51,83,72,.65);background:#0b120e;color:#ecf5ef;padding:0 14px}
+.sequenceHeader{justify-content:space-between;padding:22px 24px 14px}
+.sequenceHeader span{font-weight:700}
+.sequenceHeader small{display:block;color:#8da196}
+.sequenceHeader button,.policyFooter button,.emptySequence{border:none;border-radius:14px;background:#14241c;color:#dff3e8;padding:12px 16px;display:inline-flex;align-items:center;gap:8px}
+.steps{display:flex;flex-direction:column;gap:12px;padding:0 24px 24px}
+.step{gap:12px;padding:14px;border:1px solid rgba(51,83,72,.55);border-radius:18px;background:#0b120e}
+.stepIndex{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:rgba(122,225,191,.12);color:#7ae1bf;font-size:13px;font-weight:700}
+.stepArrow,.deleteStep{color:#7f9188;flex:0 0 auto}
+.dayField{max-width:180px}
+.dayField div{display:flex;align-items:center;gap:8px}
+.dayField b{color:#7ae1bf}
+.dayField input{width:90px}
+.deleteStep{width:38px;height:38px;border-radius:12px;border:1px solid rgba(51,83,72,.55);background:#101714}
+.emptySequence{justify-content:flex-start;padding:18px 16px;border:1px dashed rgba(122,225,191,.35);background:rgba(10,20,15,.85)}
+.emptySequence span{display:grid;place-items:center;width:36px;height:36px;border-radius:12px;background:rgba(122,225,191,.14)}
+.emptySequence strong{display:block}
+.emptySequence small{display:block;color:#8da196}
+.inlineError{gap:10px;margin:0 24px 20px;padding:12px 14px;border-radius:14px;background:rgba(86,31,31,.55);color:#ffb7b7}
+.policyFooter{justify-content:space-between;padding:18px 24px;border-top:1px solid rgba(51,83,72,.4)}
+.policyFooter span{color:#9ab2a8}
+.spin{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}

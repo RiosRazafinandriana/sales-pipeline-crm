@@ -85,7 +85,9 @@ class Harness {
       public_rejected_at: null,
       public_rejection_reason: null,
       qualified_leads: {
+        id: 'lead-1',
         project_id: 'project-1',
+        lead_status: 'devis_envoyé' as const,
         full_name: 'Camille Roux',
         email: 'camille@example.test',
         phone: '+33 6 12 34 45 12',

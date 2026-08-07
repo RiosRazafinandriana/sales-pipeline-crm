@@ -95,7 +95,7 @@ export class KanbanService {
     };
   }
 
-  private async requireLeadAccess(userId: string, leadId: string) {
+  async requireLeadAccess(userId: string, leadId: string) {
     const snapshot =
       await this.kanbanRepository.getLeadTreatmentSnapshot(leadId);
     if (!snapshot) {

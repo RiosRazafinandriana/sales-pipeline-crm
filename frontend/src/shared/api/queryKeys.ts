@@ -91,6 +91,13 @@ export const queryKeys = {
       ["projects", projectId, "mail-templates", kind] as const,
   },
 
+  followUps: {
+    policy: (projectId: string) =>
+      ["projects", projectId, "follow-ups", "policy"] as const,
+    list: (projectId: string) =>
+      ["projects", projectId, "follow-ups", "list"] as const,
+  },
+
   appointments: {
     all: (projectId: string) => ["projects", projectId, "appointments"] as const,
     range: (projectId: string, from: string, to: string) =>

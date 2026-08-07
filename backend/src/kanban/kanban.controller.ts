@@ -21,9 +21,10 @@ import { KanbanService } from './kanban.service';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { Roles } from 'src/auth/roles.decorator';
 import { GetLeadsStatusQueryDto } from './dto/get-leads-by-status-query.dto';
-import { ColumnResolver } from './columns/column.resolver';
 import { Column, Transition } from 'src/domain';
 import { KanbanRealtimeService } from './kanban-realtime.service';
+import { KanbanTransitionService } from './kanban-transition.service';
+import { RecordQuoteResponseDto } from './dto/record-quote-response.dto';
 
 // Instanciés une fois : les paramètres d'URL sont typés Column/Transition, mais
 // le type s'efface à l'exécution — sans ces pipes, n'importe quelle chaîne passe.
@@ -47,7 +48,7 @@ const TRANSITION_PARAM = new ParseEnumPipe(Transition, {
 export class KanbanController {
   constructor(
     private readonly kanbanService: KanbanService,
-    private readonly columnResolver: ColumnResolver,
+    private readonly transitionService: KanbanTransitionService,
     private readonly realtimeService: KanbanRealtimeService,
   ) {}
 
@@ -86,11 +87,25 @@ export class KanbanController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     await this.kanbanService.ensureTreatmentForAction(user.id, payload.idLead);
-    const targetService = this.columnResolver.getService(column);
-    return targetService.process(tag_transition, {
+    return this.transitionService.execute(column, tag_transition, {
       ...payload,
       idCommercial: user.id,
     });
+  }
+
+  @Post('leads/:idLead/quote-response')
+  async recordQuoteResponse(
+    @Param('idLead', ParseUUIDPipe) idLead: string,
+    @Body() body: RecordQuoteResponseDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    await this.kanbanService.requireLeadAccess(user.id, idLead);
+    const data = await this.transitionService.recordQuoteResponse({
+      idLead,
+      idQuote: body.quoteId,
+      contenu: body.content.trim(),
+    });
+    return { success: true, data };
   }
 
   @Patch('leads/:idLead/priority')

@@ -29,12 +29,14 @@ import { SignatureMailerService } from './signature/signature-mailer.service';
 import { SignedDocumentService } from './signature/signed-document.service';
 import { EvidenceDocumentService } from './signature/evidence-document.service';
 import { TimestampService } from './signature/timestamp.service';
+import { KanbanModule } from 'src/kanban/kanban.module';
 
 @Module({
   imports: [
     AuthModule,
     SupabaseModule,
     ProjectsModule,
+    KanbanModule,
     // Quota par défaut du tunnel de signature. Le garde n'est appliqué que sur
     // `SignatureController`, les autres routes de l'API restent inchangées.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 30 }]),

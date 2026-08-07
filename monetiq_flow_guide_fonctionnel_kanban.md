@@ -399,7 +399,7 @@ Perdus
 | **À recontacter**                 | Un rappel ou une reprise de contact est prévu                | Appeler au moment recommandé          |
 | **Devis envoyés**                 | La proposition a été transmise et une réponse est attendue   | Voir le suivi                         |
 | **A répondu**                     | Une réponse du prospect doit être analysée                   | Lire et traiter                       |
-| **À relancer**                    | Une relance commerciale doit être vérifiée                   | Vérifier et envoyer                   |
+| **À relancer**                    | Le devis est en cycle de relance, avec une échéance à venir ou à valider | Vérifier et envoyer          |
 | **Acquis**                        | L’opportunité est gagnée                                     | Démarrer la suite du parcours         |
 | **Perdus**                        | L’opportunité est clôturée sans vente                        | Consulter le motif et l’historique    |
 
@@ -431,7 +431,7 @@ Les deux vues ne doivent jamais être confondues.
 | NRP dont le rappel est dépassé | À recontacter                 | En retard                         |
 | Devis prêt                     | Devis à envoyer               | À traiter maintenant              |
 | Devis envoyé sans réponse      | Devis envoyés                 | Prochainement                     |
-| Relance J+3 attendue           | À relancer                    | En retard ou à traiter maintenant |
+| Relance arrivée à échéance     | À relancer                    | À traiter maintenant              |
 | Réponse reçue                  | A répondu                     | À traiter maintenant              |
 | RDV closing demain             | Étape commerciale actuelle    | Prochainement                     |
 
@@ -802,7 +802,10 @@ Ils évoluent lorsque la situation du lead évolue.
 | **RDV découverte**          | Un rendez-vous de découverte est planifié         |
 | **RDV en approche**         | Un rendez-vous commercial est planifié            |
 | **RDV closing en approche** | Un rendez-vous de décision est planifié           |
-| **Relance J+1 / J+3 / J+7** | Une relance attend une vérification               |
+| **Relance J+x à valider**    | Une échéance configurée attend une validation      |
+| **Relance J+x prévue**       | Une échéance future est déjà planifiée             |
+| **Relance J+x envoyée**      | Une étape du cycle a été envoyée                   |
+| **Cycle de relance terminé** | Toutes les étapes sont traitées sans réponse       |
 | **Réponse reçue**           | Une réponse client doit être traitée              |
 | **Devis prêt**              | Le devis peut être envoyé                         |
 | **Devis à compléter**       | Le devis n’est pas encore finalisé                |
@@ -1225,13 +1228,18 @@ La carte reste en attente jusqu’à :
 
 ## 24.1 Apparition
 
-Une relance peut être proposée après l’envoi d’un devis :
+Une relance peut être proposée après l’envoi d’un devis. Le plan est configuré
+par projet et les délais ne sont pas imposés par Monetiq Flow.
 
 ```text
-Relance J+1
-Relance J+3
-Relance J+7
+Projet A : J+1, J+3, J+7
+Projet B : J+2, J+10
 ```
+
+Chaque délai est calculé depuis la date d’envoi initiale du devis. Une relance
+« planifiée » est une échéance future déjà enregistrée ; elle ne nécessite pas
+encore d’action. À l’heure configurée dans le fuseau du projet, elle devient
+« à valider ».
 
 ## 24.2 Validation humaine
 
@@ -1248,22 +1256,27 @@ L’utilisateur peut :
 Modifier
 Valider et envoyer
 Reporter
-Annuler
+Ignorer
 ```
 
 ## 24.3 Règles
 
 - Le contenu doit être vérifié avant envoi.
-- Une réponse client rend la relance non prioritaire.
+- Toute relance à valider est prioritaire et apparaît en tête de liste.
+- Une réponse client annule les relances actives devenues inutiles.
 - Une opportunité acquise ou perdue ne doit plus être relancée.
 - Un report doit créer une nouvelle échéance claire.
-- Une annulation peut être accompagnée d’un commentaire.
+- Une étape ignorée exige un motif conservé dans l’historique de la relance.
 
 ## 24.4 Après validation
 
-La chronologie indique l’envoi.
+La chronologie indique l’envoi avec le libellé de l’étape. Le lead reste dans
+`À relancer` et le devis reste `envoyé` : la relance est une étape commerciale,
+pas un nouveau statut juridique du document.
 
-Le lead revient dans une situation d’attente de réponse, sauf si une autre étape est choisie.
+L’étape suivante reste planifiée selon sa propre date. Après la dernière étape,
+le badge `Cycle de relance terminé` apparaît ; le lead n’est jamais classé
+automatiquement comme perdu.
 
 ---
 
@@ -1277,6 +1290,11 @@ Mes actions : À traiter maintenant
 Badge       : Réponse reçue
 Action      : Lire et traiter
 ```
+
+La réponse peut venir de la consultation publique du devis (signature ou
+refus), ou être signalée par une automatisation lorsqu’elle est reçue par
+e-mail. Dans les deux cas, Monetiq Flow utilise la même transition et crée une
+interaction `Réponse devis` dans l’historique.
 
 ## 25.2 Décisions possibles
 
@@ -1303,9 +1321,12 @@ Une réponse client non traitée est prioritaire sur :
 
 ## 25.4 Effet sur les relances
 
-Les relances devenues inutiles ne doivent pas rester comme prochaine action.
+Les relances `planifiées`, `à valider` ou `en cours d’envoi` sont annulées dès
+que le lead passe à `A répondu`, `Acquis` ou `Perdu`, ou dès que le devis devient
+`signé`, `refusé` ou `payé`.
 
-La nouvelle décision du commercial remplace l’ancien scénario de suivi.
+Un même événement reçu deux fois ne crée pas deux interactions : le signalement
+de réponse est idempotent lorsque le lead est déjà dans `A répondu`.
 
 ---
 
@@ -1651,10 +1672,10 @@ Une date et une heure doivent être choisies pour éviter une carte sans positio
    Pipeline : Devis envoyés
    Action : Voir le suivi
 
-10. Une relance J+3 devient nécessaire.
+10. Une relance configurée arrive à échéance.
     Pipeline : À relancer
     Action : Vérifier et envoyer
-    Badge : Relance J+3
+    Badge : Relance J+3 à valider
 
 11. Avant la relance, le client répond.
     Pipeline : A répondu
@@ -1691,7 +1712,8 @@ Une date et une heure doivent être choisies pour éviter une carte sans positio
 | Devis incomplet            | Continuer le devis  | Devis à envoyer               | Devis à compléter         |
 | Devis prêt                 | Envoyer le devis    | Devis à envoyer               | Devis prêt                |
 | Devis envoyé               | Voir le suivi       | Devis envoyés                 | Selon le contexte         |
-| Relance attendue           | Vérifier et envoyer | À relancer                    | Relance J+x               |
+| Relance future             | Consulter l’échéance | À relancer                   | Relance J+x prévue        |
+| Relance à valider          | Vérifier et envoyer | À relancer                    | Relance J+x à valider     |
 | Réponse reçue              | Lire et traiter     | A répondu                     | Réponse reçue             |
 | RDV planifié               | Préparer le RDV     | Étape actuelle                | Badge du type de RDV      |
 | Vente gagnée               | Démarrer la suite   | Acquis                        | Selon le contexte         |

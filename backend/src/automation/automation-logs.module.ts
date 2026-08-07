@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 
 import { HttpModule } from '@nestjs/axios';
-import { ScheduleModule } from '@nestjs/schedule';
 import { ProjectsModule } from 'src/projects/projects.module';
 import { AutomationLogsService } from './automation-logs.service';
 import { AutomationLogsController } from './automation-logs.controller';
@@ -11,7 +10,7 @@ import { AutomationsController } from './automations.controller';
 import { AutomationLogsRepository } from './automation-logs.repository';
 
 @Module({
-  imports: [HttpModule, ScheduleModule.forRoot(), ProjectsModule],
+  imports: [HttpModule, ProjectsModule],
   providers: [
     AutomationLogsService,
     AutomationDayService,

@@ -1,8 +1,8 @@
 # Module kanban
 
-Le module kanban est le **seul endroit du backend qui écrit `qualified_leads.lead_status`**. Toute écriture applicative de ce champ passe par un handler de transition explicite. La précondition sur la colonne source réellement stockée n'est toutefois pas encore imposée, comme détaillé plus bas. Aucune autre couche ne dérive ni ne modifie ce champ.
+Le module kanban est le **seul endroit du backend qui écrit `qualified_leads.lead_status`**. Toute écriture applicative de ce champ passe par un handler de transition explicite. La colonne source et la version de la carte sont vérifiées avant l'écriture atomique. Aucune autre couche ne dérive ni ne modifie directement ce champ.
 
-État vérifié au 5 août 2026. Les limites connues de sécurité et de cohérence sont détaillées dans `debt.md`.
+État vérifié au 7 août 2026. Les limites connues de sécurité et de cohérence sont détaillées dans `debt.md`.
 
 ---
 
@@ -19,17 +19,18 @@ Toujours importer depuis `src/domain`, jamais depuis le fichier interne : le dé
 | Enum | Colonne SQL | Rôle |
 |---|---|---|
 | `Column` | `qualified_leads.lead_status` | les 9 colonnes du board |
-| `Transition` | — | les 14 déplacements autorisés, `"<départ> - <arrivée>"` |
-| `InteractionsType` | `interactions.type` | appel, rappel, commentaire, rdv, changement_statut, message, reponse_devis |
+| `Transition` | — | les déplacements autorisés, `"<départ> - <arrivée>"` |
+| `InteractionsType` | `interactions.type` | appel, rappel, commentaire, rdv, changement_statut, message, relance, reponse_devis, consultation_devis |
 | `InteractionActorType` | `interactions.auteur_type` | commercial, système |
 | `appelState` | `interactions.statut_communication` | issue d'un appel |
 | `StatutMessage` | `interactions.statut_communication` | statut d'un message sortant |
 | `Canal` | `interactions.canal` | gmail, whatsapp, sms |
-| `StatutDevis` | `devis.devis_status` | brouillon, envoyé, a_relancer, signé, refusé, payé |
+| `StatutDevis` | `devis.devis_status` | brouillon, envoyé, signé, refusé, payé |
 
 `statut_communication` est une colonne partagée : la valeur attendue dépend du type de l'interaction (`appelState` pour un appel, `StatutMessage` pour un message).
 
-**Attention au faux ami** — `StatutDevis.A_RELANCER` et `Column.A_RELANCER` valent tous deux `'a_relancer'` mais ne désignent pas le même objet : l'un est un statut de devis, l'autre une colonne du board. Les deux enums vivant désormais dans le même fichier, la confusion est plus facile qu'avant : vérifier lequel on importe.
+`a_relancer` appartient uniquement à `Column` : un devis reste `envoyé` pendant
+le suivi commercial. Le détail des échéances et validations vit dans `relances`.
 
 ### Pourquoi un dossier à part
 
@@ -47,7 +48,12 @@ Toute nouvelle constante de domaine va dans `src/domain/`, jamais dans un module
 |---|---|---|
 | `GET` | `/api/commercial/kanban/leads` | leads filtrés par statut |
 | `PATCH` | `/api/commercial/kanban/lead/:column/:tag_transition` | applique une transition |
+| `POST` | `/api/commercial/kanban/leads/:idLead/quote-response` | signale une réponse reçue hors consultation publique |
 | `PATCH` | `/api/commercial/kanban/leads/:idLead/priority` | marque un lead prioritaire |
+| `POST` | `/api/commercial/kanban/leads/:idLead/treatment` | réserve le traitement du lead |
+| `PATCH` | `/api/commercial/kanban/leads/:idLead/treatment/heartbeat` | prolonge le verrou de traitement |
+| `DELETE` | `/api/commercial/kanban/leads/:idLead/treatment` | libère le traitement |
+| `GET` | `/api/commercial/kanban/events?projectId=<uuid>` | flux SSE des changements du projet |
 
 Le `GET` exige un `projectId` UUID. Il accepte aussi `search` et des **valeurs de `Column`** dans `statuses` (répétable : `?statuses=nouveau&statuses=a_recontacter`). Il n'y a plus de table de correspondance : la valeur reçue est celle stockée en base, validée par `@IsEnum(Column, { each: true })`.
 
@@ -64,6 +70,9 @@ PATCH /lead/:column/:tag_transition
       │
       ├─ ParseEnumPipe        valide :column et :tag_transition contre les enums
       │                       (kanban.controller.ts)
+      ├─ KanbanTransitionService
+      │   ├─ vérifie la colonne réellement stockée
+      │   └─ capture la version courante du lead
       ├─ ColumnResolver       colonne → service de colonne
       ├─ <Colonne>Service     switch sur la transition
       │   └─ validateAs()     payload → DTO typé, ou 400
@@ -81,17 +90,21 @@ Chaque couche a une responsabilité et une seule :
 
 **Le handler** porte le scénario : il pose en dur le statut d'arrivée et le type des interactions. Ces valeurs ne viennent jamais du client — c'est la transition qui les détermine.
 
-**Le repository** traduit le domaine en colonnes SQL et appelle la fonction Postgres. La transition peut aussi porter une mise à jour de devis optionnelle.
+**Le repository** traduit le domaine en colonnes SQL et appelle la fonction Postgres. La transition peut aussi porter une mise à jour de devis optionnelle. La RPC verrouille le lead et refuse une version obsolète, ce qui protège les rejeux et les écritures concurrentes.
 
-### Invariants non encore garantis
+### Invariants garantis
 
-Le chemin décrit ci-dessus valide la forme d'une transition, mais pas encore tous ses invariants de sécurité :
+Le chemin HTTP garantit actuellement que :
 
-- aucun utilisateur courant n'est transmis au Kanban, donc l'accès au projet du lead n'est pas vérifié ;
-- `idCommercial` vient du payload et peut différer de l'utilisateur authentifié ;
-- `:column` sélectionne un service, mais n'est jamais comparé au `lead_status` stocké avant l'écriture.
+- l'utilisateur est authentifié et possède le rôle `commercial` ;
+- l'accès au projet du lead est vérifié avant une action utilisateur ;
+- l'identité du commercial vient du JWT et écrase toute valeur homonyme reçue dans le body ;
+- la colonne demandée est comparée au `lead_status` réellement stocké ;
+- la version du lead est contrôlée dans la transaction SQL ;
+- un verrou actif appartenant à un autre commercial bloque la mutation ;
+- les appels internes automatiques omettent volontairement le commercial et produisent une interaction système.
 
-Le contrôle du tenant, l'identité de l'auteur et la précondition sur le statut source doivent être intégrés à ce chemin. Le dernier contrôle doit faire partie de l'écriture atomique pour éviter aussi les rejeux et les transitions concurrentes.
+`KanbanTransitionService.execute()` reste une API interne : lorsqu'un autre module l'appelle directement, ce module doit avoir vérifié ou établi son contexte de confiance. Les appels HTTP ne doivent jamais contourner le contrôleur Kanban.
 
 ---
 
@@ -114,7 +127,7 @@ Un champ absent du DTO est **rejeté**, pas ignoré. C'est délibéré : les cha
 | Saisi par le commercial | note, durée d'appel, issue de l'appel | dans le DTO |
 | Décidé par la transition | statut d'arrivée, type d'interaction, auteur | en dur dans le handler |
 
-`idLead` et, selon le cas, `idQuote` identifient les ressources ciblées et doivent être autorisés côté service. `idCommercial` ne respecte pas encore cette règle dans les DTO existants : il doit disparaître du payload au profit de l'utilisateur authentifié.
+`idLead` et, selon le cas, `idQuote` identifient les ressources ciblées et sont contrôlés côté service. Les DTO internes conservent `idCommercial` pour distinguer une action humaine d'une automatisation, mais le contrôleur ne fait jamais confiance à cette valeur dans le body : il injecte l'identifiant de l'utilisateur authentifié.
 
 ---
 
@@ -130,13 +143,15 @@ kanban_apply_transition(
   p_lead_status text,
   p_interactions jsonb,
   p_quote_id uuid DEFAULT NULL,
-  p_quote_status text DEFAULT NULL
+  p_quote_status text DEFAULT NULL,
+  p_commercial_id uuid DEFAULT NULL,
+  p_expected_version bigint DEFAULT NULL
 )
 ```
 
 Définie dans `database/schema.sql`, section `FONCTIONS`. `LANGUAGE plpgsql`, `RETURNS void` : elle met à jour le lead, insère les interactions via `jsonb_to_recordset` et, si les deux paramètres de devis sont présents, met aussi à jour `devis_status` dans la même transaction.
 
-La fonction ne décide pas des statuts métier, mais elle vérifie qu'un devis ciblé appartient bien au lead et lève `P0002` sinon. Elle ne vérifie en revanche ni le tenant ni le statut source réel du lead.
+La fonction ne décide pas des statuts métier. Elle verrouille le lead, vérifie sa version, refuse le verrou d'un autre commercial et contrôle qu'un devis ciblé appartient bien au lead. Le contrôle du tenant reste dans la couche service, avant l'appel de la RPC.
 
 Côté TypeScript, `KanbanRepository.applyTransition()` :
 
@@ -156,6 +171,7 @@ await this.kanbanRepository.applyTransition({
     idQuote: dto.idQuote,
     quoteStatus: StatutDevis.ENVOYE,
   },
+  expectedVersion: context.expectedVersion,
 })
 ```
 
@@ -169,20 +185,21 @@ Le lead n'est pas répété dans chaque interaction : il est porté par la trans
 |---|---|
 | Colonne ou transition hors enum, payload invalide, champ inconnu | `400` |
 | Lead, commercial ou devis inexistant (violation de FK `23503`, ou devis non rattaché au lead `P0002`) | `404` |
-| Conflit d'unicité (`23505`) | `409` |
+| Conflit d'unicité ou carte devenue obsolète (`23505`, `P0003`) | `409` |
+| Lead verrouillé par un autre commercial (`P0004`) | `409` |
 | Transition valide mais non autorisée depuis cette colonne | `422` |
 | Colonne légitime sans service enregistré, y compris une colonne terminale | `501` |
 | Erreur Postgres inattendue | `500` |
 
 Ces natures d'erreur sont distinctes. Le mapping des codes Postgres se fait dans `KanbanRepository.handleError`.
 
-Note : la fonction SQL ne vérifie pas explicitement qu'un lead a été mis à jour. Un identifiant inexistant fait échouer l'`INSERT` sur la clé étrangère, ce qui donne le `23503` traduit en `404`, tant que **toute transition écrit au moins une interaction**. Le contrat autorisant actuellement un tableau vide, cet invariant reste fragile.
+La fonction SQL lève explicitement `P0002` si le lead n'existe pas. L'existence ne dépend donc plus d'une violation indirecte de clé étrangère lors de l'insertion d'une interaction.
 
 ---
 
 ## 7. État actuel
 
-**11 transitions sur 14** sont implémentées côté backend.
+**14 transitions sur 15 déclarées** sont implémentées côté backend.
 
 | Colonne | Service | Transitions sortantes |
 |---|---|---|
@@ -190,10 +207,15 @@ Note : la fonction SQL ne vérifie pas explicitement qu'un lead a été mis à j
 | `en_qualification` | ✅ | 3/3 |
 | `devis_a_envoyer` | ✅ | 1/1 |
 | `a_recontacter` | ✅ | 2/2 |
-| `devis_envoyé` | ✅ | 1/2 |
+| `devis_envoyé` | ✅ | 2/2 |
 | `a_repondu` | ✅ | 3/3 |
-| `a_relancer` | ❌ | 0/2 |
+| `a_relancer` | ✅ | 2/3 |
 | `acquis`, `perdu` | — | terminaux, aucun service nécessaire |
+
+La seule transition déclarée mais non exposée par un service est
+`a_relancer → devis_envoyé`. Le cycle courant conserve volontairement le lead
+dans `a_relancer` après l'envoi d'une relance ; cette transition reste réservée
+à un futur besoin métier et ne doit pas être appelée par le frontend.
 
 ---
 
@@ -228,25 +250,53 @@ L'arbitrage sur la transaction a été tranché : `kanban_apply_transition` sait
 | `a_repondu → devis_a_envoyer` | `devis_status = 'refusé'` |
 | `a_repondu → perdu` | `devis_status = 'refusé'` |
 
-Cette intégration reste incomplète : `sent_at` n'est pas renseigné lors de l'envoi, et le passage à `payé` ne porte aucun horodatage. Surtout, `payé` ne signifie pas la même chose que `signé` ; la règle métier doit être arbitrée avec le parcours public et les KPI.
+`sent_at` est renseigné lors du premier passage à `envoyé` et n'est pas écrasé lors d'un renvoi. Le passage à `payé` ne porte encore aucun horodatage. Surtout, `payé` ne signifie pas la même chose que `signé` ; cette distinction doit rester cohérente avec le parcours public et les KPI.
 
-### Transitions et relances restantes
+### Transitions de relance
 
-Trois transitions n'ont pas encore de handler :
+Les transitions actives sont portées par les services de colonne standards :
 
-| Transition | Écriture supplémentaire probable |
+| Transition | Effet métier |
 |---|---|
-| `devis_envoyé → a_relancer` | `devis_status = 'a_relancer'`, création ou mise à jour d'une relance |
-| `a_relancer → devis_envoyé` | `devis_status = 'envoyé'`, clôture de la relance |
-| `a_relancer → perdu` | `devis_status = 'refusé'`, clôture de la relance |
+| `devis_envoyé → a_relancer` | déplace le lead, conserve le devis `envoyé` et trace le changement |
+| `a_relancer → a_repondu` | crée la réponse au devis et déplace le lead |
+| `a_relancer → perdu` | clôture le lead et refuse le devis |
 
-La table `relances` existe dans le schéma mais n'est utilisée par aucun code backend. La fonction SQL ne sait pas encore l'écrire. Cette extension doit rester atomique avec le mouvement du lead, le statut du devis et l'interaction d'audit.
+La table `relances` porte le cycle opérationnel (`scheduled`,
+`pending_approval`, `sending`, `sent`, `skipped`, `cancelled`). Elle n'ajoute
+aucune colonne Kanban et aucun statut documentaire.
 
 ### Réponse publique à un devis
 
-Le parcours public écrit aujourd'hui `devis_status = 'signé'` ou `'refusé'` directement dans le repository devis. Il ne déclenche ni `devis_envoyé → a_repondu`, ni interaction `reponse_devis`. Le lead et son devis peuvent donc diverger.
+Le refus public et la signature appellent maintenant l'orchestration Kanban
+commune. Selon la colonne courante, elle exécute
+`devis_envoyé → a_repondu` ou `a_relancer → a_repondu` et crée l'interaction
+`reponse_devis`. Des triggers SQL annulent immédiatement les échéances actives
+quand le devis devient `signé`, `refusé` ou `payé`, ou quand le lead atteint
+`a_repondu`, `acquis` ou `perdu`.
 
-Il faut décider si la réponse publique doit appeler une orchestration Kanban commune ou seulement enregistrer un événement ensuite traité par le commercial. Dans les deux cas, les transitions autorisées du devis doivent être explicites : le service protège les états `signé` et `refusé`, mais pas `payé`, et les écritures du repository ne conditionnent pas atomiquement l'`UPDATE` au statut lu. Les courses restent donc possibles.
+La validité juridique de la réponse publique reste prioritaire : si le Kanban
+est momentanément indisponible après une signature, le document signé reste
+valide et l'échec de synchronisation est journalisé.
+
+Une réponse détectée hors de la consultation publique peut être signalée par :
+
+```http
+POST /api/commercial/kanban/leads/:leadId/quote-response
+Authorization: Bearer <token commercial>
+Content-Type: application/json
+
+{
+  "quoteId": "uuid-du-devis",
+  "content": "Réponse reçue par e-mail : le client souhaite échanger."
+}
+```
+
+L'endpoint vérifie l'accès au lead et l'appartenance du devis, détecte la
+colonne source et appelle la transition adaptée. Il ne dépend pas du verrou de
+traitement, car un événement client externe doit rester enregistrable. Un
+second appel après passage à `a_repondu` répond avec `alreadyProcessed: true`
+et ne crée pas d'interaction en double.
 
 ### Tracer un appel sans déplacer la carte
 
@@ -256,9 +306,14 @@ Ce cas est aujourd'hui couvert par `POST /api/commercial/interactions`, qui ins�
 
 ### Couverture de tests
 
-Une spec couvre deux branches de `AReponduColumnService` : les passages vers `devis_a_envoyer` et `perdu`. La branche `acquis`, les autres services de colonne, le resolver et le repository ne sont pas couverts. `validateAs` est traversé par les deux cas nominaux, mais n'a pas de test dédié et ses chemins d'erreur ne sont pas couverts.
+Des specs couvrent les services `DevisEnvoyeColumnService` et
+`ARelancerColumnService`, l'orchestration des réponses au devis, ainsi que les
+parcours publics de refus et de signature. Elles vérifient notamment le choix de
+la transition selon la colonne source et l'idempotence d'une réponse dupliquée.
 
-Les prochains tests doivent aussi verrouiller les invariants absents aujourd'hui : projet inaccessible, identité de l'auteur, statut source différent, rejeu et concurrence.
+Les tests à compléter concernent encore les autres services de colonne, les
+accès inter-tenant sur chaque route, le resolver, le repository et les scénarios
+de concurrence réels contre Postgres.
 
 ---
 
@@ -272,6 +327,10 @@ Elle a été supprimée. Ce qui a disparu avec elle :
 - la règle « pas de rappel pour un lead jamais appelé » ;
 - le vocabulaire concurrent `LeadStatus`, dont la valeur `intéressé` a été remplacée par `Column.EN_QUALIFICATION`.
 
-Conséquence directe à connaître : **créer un devis ne déplace plus le lead**, et **un appel sans réponse ne bascule plus en « à recontacter »**. Ces comportements doivent être reportés dans des transitions kanban explicites si on les veut.
+Conséquence directe à connaître : les effets métier passent désormais par des
+transitions explicites. L'action « Créer un devis » déclenche
+`en_qualification → devis_a_envoyer`, tandis qu'un NRP, une messagerie ou un
+rappel planifié déclenche `en_qualification → a_recontacter` avec une seule
+interaction portant la date planifiée.
 
 La création de devis exige désormais un lead en `devis_a_envoyer` (`CommercialQuotesService`).

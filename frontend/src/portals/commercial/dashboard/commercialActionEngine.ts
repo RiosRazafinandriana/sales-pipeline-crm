@@ -11,6 +11,11 @@ import {
   getLeadCallOutcome,
   getReminderContext,
 } from "./commercialInteractionModel";
+import type { FollowUpTask } from "@/features/follow-ups/model/follow-up.types";
+import {
+  formatFollowUpDay,
+  getLeadFollowUpSummary,
+} from "@/features/follow-ups/model/follow-up.utils";
 
 function stableNumber(value: string): number {
   return [...value].reduce(
@@ -155,6 +160,7 @@ function getCustomString(lead: CommercialLead, ...keys: string[]): string {
 
 export function buildCommercialAction(
   lead: CommercialLead,
+  followUpTasks: FollowUpTask[] = [],
 ): CommercialAction | null {
   const project = getProjectContext(lead);
   const communicationStatus = getLeadCallOutcome(lead);
@@ -406,34 +412,118 @@ export function buildCommercialAction(
       });
 
     case "a_relancer": {
-      const followUpType =
-        getCustomString(lead, "type_relance", "follow_up_type") ||
-        `J+${[1, 3, 7][stableNumber(lead.id) % 3]}`;
+      const summary = getLeadFollowUpSummary(
+        followUpTasks,
+        lead.id,
+        lead.quote?.id,
+      );
+      const pending = summary.pending;
+      const next = summary.nextScheduled;
+
+      if (pending) {
+        const day = formatFollowUpDay(pending.delayDays);
+        const action = createAction(lead, {
+          category: "follow-up",
+          tone: "danger",
+          statusLabel: `RELANCE ${day}`,
+          label: `RELANCE ${day} À VALIDER`,
+          reason: `${pending.stepLabel} attend votre validation avant envoi`,
+          context: [
+            project,
+            lead.quote?.number ?? "Relance commerciale",
+          ],
+          primaryLabel: getCommercialLeadActionLabel(
+            CommercialLeadAction.ValidateFollowUp,
+          ),
+          primaryKind: "validate-follow-up",
+          secondaryActions: [
+            getCommercialLeadActionLabel(CommercialLeadAction.EditQuote),
+            getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
+            getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+          ],
+          priorityRank: 110,
+          preferredBucket: "overdue",
+          followUpId: pending.id,
+        });
+        return {
+          ...action,
+          bucket: getBucketFromDate(pending.scheduledAt),
+          deadlineLabel: formatDeadline(pending.scheduledAt),
+        };
+      }
+
+      if (next) {
+        const day = formatFollowUpDay(next.delayDays);
+        const action = createAction(lead, {
+          category: "follow-up",
+          tone: "info",
+          statusLabel: `RELANCE ${day}`,
+          label: `RELANCE ${day} PLANIFIÉE`,
+          reason: `${next.stepLabel} sera proposée à validation à son échéance`,
+          context: [project, lead.quote?.number ?? "Relance commerciale"],
+          primaryLabel: getCommercialLeadActionLabel(
+            CommercialLeadAction.ViewHistory,
+          ),
+          primaryKind: "view-history",
+          secondaryActions: [
+            getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+            getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
+            getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+          ],
+          priorityRank: 45,
+          preferredBucket: "upcoming",
+        });
+        return {
+          ...action,
+          bucket: getBucketFromDate(next.scheduledAt),
+          deadlineLabel: formatDeadline(next.scheduledAt),
+        };
+      }
+
+      if (summary.cycleComplete) {
+        return createAction(lead, {
+          category: "follow-up",
+          tone: "warning",
+          statusLabel: "SANS RÉPONSE",
+          label: "CYCLE DE RELANCE TERMINÉ",
+          reason: "Toutes les relances prévues ont été traitées sans réponse",
+          context: [project, "Décision commerciale requise"],
+          primaryLabel: getCommercialLeadActionLabel(
+            CommercialLeadAction.ViewHistory,
+          ),
+          primaryKind: "view-history",
+          secondaryActions: [
+            getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+            getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
+            getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+          ],
+          priorityRank: 65,
+          preferredBucket: "now",
+        });
+      }
 
       return createAction(lead, {
         category: "follow-up",
-        tone: "danger",
+        tone: "warning",
         statusLabel: "RELANCE",
-        label: `RELANCE ${followUpType.toUpperCase()} À VALIDER`,
-        reason: "Relance préparée automatiquement · validation humaine requise",
+        label: "SUIVI COMMERCIAL",
+        reason: "Aucune échéance automatique active pour ce lead",
         context: [
           project,
           lead.quote
             ? `${lead.quote.number}${lead.quote.amountTtc ? ` · ${formatMoney(lead.quote.amountTtc, lead.quote.currency)}` : ""}`
             : "Relance commerciale",
         ],
-        primaryLabel: getCommercialLeadActionLabel(
-          CommercialLeadAction.ValidateFollowUp,
-        ),
-        primaryKind: "validate-follow-up",
+        primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.ViewHistory),
+        primaryKind: "view-history",
         secondaryActions: [
           getCommercialLeadActionLabel(CommercialLeadAction.EditQuote),
           getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
           getCommercialLeadActionLabel(CommercialLeadAction.Cancel),
           getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
         ],
-        priorityRank: 70,
-        preferredBucket: "overdue",
+        priorityRank: 50,
+        preferredBucket: "now",
       });
     }
   }
@@ -441,11 +531,15 @@ export function buildCommercialAction(
 
 export function buildCommercialActions(
   leads: CommercialLead[],
+  followUpTasks: FollowUpTask[] = [],
 ): CommercialAction[] {
   return leads
-    .map(buildCommercialAction)
+    .map((lead) => buildCommercialAction(lead, followUpTasks))
     .filter((action): action is CommercialAction => Boolean(action))
     .sort((left, right) => {
+      if (Boolean(left.followUpId) !== Boolean(right.followUpId)) {
+        return left.followUpId ? -1 : 1;
+      }
       const bucketOrder: Record<ActionBucket, number> = {
         overdue: 0,
         now: 1,

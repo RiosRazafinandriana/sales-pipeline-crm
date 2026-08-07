@@ -10,6 +10,7 @@ export type PostableInteractionType = Exclude<
   | InteractionsType.RDV
   | InteractionsType.REPONSE_DEVIS
   | InteractionsType.CONSULTATION_DEVIS
+  | InteractionsType.RELANCE
 >;
 
 export abstract class BaseInteractionDto {

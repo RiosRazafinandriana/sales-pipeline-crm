@@ -3,6 +3,11 @@ import type {
   LeadBadge,
   LeadInteractionCounts,
 } from "./commercialDashboard.types";
+import type { FollowUpTask } from "@/features/follow-ups/model/follow-up.types";
+import {
+  formatFollowUpDay,
+  getLeadFollowUpSummary,
+} from "@/features/follow-ups/model/follow-up.utils";
 import {
   getLatestReminder,
   getLeadCallOutcome,
@@ -192,6 +197,66 @@ function quoteConsultationBadge(lead: CommercialLead): LeadBadge | null {
       ? `Le client a consulté le devis en ligne le ${viewedAtLabel}.`
       : "Le client a consulté le devis en ligne.",
   };
+}
+
+export function buildFollowUpTaskBadges(
+  lead: CommercialLead,
+  tasks: FollowUpTask[],
+): LeadBadge[] {
+  const summary = getLeadFollowUpSummary(tasks, lead.id, lead.quote?.id);
+  const badges: LeadBadge[] = [];
+
+  if (summary.pending) {
+    const day = formatFollowUpDay(summary.pending.delayDays);
+    badges.push({
+      id: `follow-up-pending-${summary.pending.id}`,
+      label: `Relance ${day} à valider`,
+      color: COLORS.amber,
+      source: "system",
+      description: `${summary.pending.stepLabel} nécessite une validation avant envoi.`,
+    });
+  }
+
+  if (summary.nextScheduled) {
+    const day = formatFollowUpDay(summary.nextScheduled.delayDays);
+    const date = new Intl.DateTimeFormat("fr-FR", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(new Date(summary.nextScheduled.scheduledAt));
+    badges.push({
+      id: `follow-up-scheduled-${summary.nextScheduled.id}`,
+      label: `Relance ${day} prévue`,
+      color: COLORS.cyan,
+      source: "system",
+      description: `Prochaine validation prévue le ${date}.`,
+    });
+  }
+
+  if (lead.leadStatus === "a_relancer" && summary.cycleComplete) {
+    badges.push({
+      id: "follow-up-cycle-complete",
+      label: "Cycle terminé sans réponse",
+      color: COLORS.red,
+      source: "system",
+      description:
+        "Toutes les étapes sont terminées. Une décision commerciale reste nécessaire.",
+    });
+  }
+
+  summary.sent.forEach((task) => {
+    const day = formatFollowUpDay(task.delayDays);
+    badges.push({
+      id: `follow-up-sent-${task.id}`,
+      label: `Relance ${day} envoyée`,
+      color: COLORS.green,
+      source: "system",
+      description: `${task.stepLabel} a été validée et envoyée.`,
+    });
+  });
+
+  return badges;
 }
 
 export function buildSystemBadges(

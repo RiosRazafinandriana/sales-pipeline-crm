@@ -7,7 +7,7 @@ import {
   Transition,
 } from 'src/domain';
 import { KanbanRepository } from 'src/kanban/kanban.repository';
-import { IColumnService } from '../column-service.interface';
+import { IColumnService, TransitionContext } from '../column-service.interface';
 import { validateAs } from '../payload.validator';
 import {
   a_recontacter_to_devis_a_envoyerDto,
@@ -21,18 +21,21 @@ export class ARecontacterColumnService implements IColumnService {
   async process(
     tag_transition: Transition,
     payload: any,
+    context: TransitionContext = {},
   ): Promise<{ success: boolean }> {
     switch (tag_transition) {
       case Transition.A_RECONTACTER_VERS_PERDU:
         return this.changeStatusToPerdu(
           await validateAs(a_recontacter_to_perduDto, payload),
           tag_transition,
+          context,
         );
 
       case Transition.A_RECONTACTER_VERS_DEVIS_A_ENVOYER:
         return this.changeStatusToDevisAEnvoyer(
           await validateAs(a_recontacter_to_devis_a_envoyerDto, payload),
           tag_transition,
+          context,
         );
     }
 
@@ -44,6 +47,7 @@ export class ARecontacterColumnService implements IColumnService {
   private async changeStatusToPerdu(
     dto: a_recontacter_to_perduDto,
     tag_transition: string,
+    context: TransitionContext,
   ) {
     await this.kanbanRepository.applyTransition({
       idLead: dto.idLead,
@@ -64,6 +68,9 @@ export class ARecontacterColumnService implements IColumnService {
           contenu: tag_transition,
         },
       ],
+      ...(context.expectedVersion === undefined
+        ? {}
+        : { expectedVersion: context.expectedVersion }),
     });
 
     return { success: true };
@@ -72,6 +79,7 @@ export class ARecontacterColumnService implements IColumnService {
   private async changeStatusToDevisAEnvoyer(
     dto: a_recontacter_to_devis_a_envoyerDto,
     tag_transition: string,
+    context: TransitionContext,
   ) {
     await this.kanbanRepository.applyTransition({
       idLead: dto.idLead,
@@ -92,6 +100,9 @@ export class ARecontacterColumnService implements IColumnService {
           contenu: tag_transition,
         },
       ],
+      ...(context.expectedVersion === undefined
+        ? {}
+        : { expectedVersion: context.expectedVersion }),
     });
 
     return { success: true };
