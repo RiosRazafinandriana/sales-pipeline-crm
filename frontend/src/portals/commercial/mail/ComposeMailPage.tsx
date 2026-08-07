@@ -21,22 +21,16 @@ import {
   useMailAccount,
   useSendMail,
 } from "@/features/mail-account/api/mailAccount.queries";
+import {
+  formatMailAttachmentSize,
+  getMailAttachmentIdentity,
+  getMailAttachmentSelectionError,
+  MAIL_ATTACHMENT_ACCEPT,
+  MAX_MAIL_ATTACHMENTS,
+} from "@/features/mail-account/lib/mailAttachments";
 import styles from "./ComposeMailPage.module.css";
 
 type ConnectedMailAccount = Extract<MailAccount, { connected: true }>;
-
-const MAX_ATTACHMENTS = 5;
-const MAX_ATTACHMENT_SIZE = 5 * 1024 * 1024;
-const MAX_ATTACHMENTS_TOTAL_SIZE = 20 * 1024 * 1024;
-const ALLOWED_ATTACHMENT_EXTENSIONS = [
-  ".pdf",
-  ".docx",
-  ".xlsx",
-  ".png",
-  ".jpg",
-  ".jpeg",
-];
-const ATTACHMENT_ACCEPT = ALLOWED_ATTACHMENT_EXTENSIONS.join(",");
 
 function isConnectedAccount(
   account: MailAccount | undefined,
@@ -51,57 +45,6 @@ function isUuid(value: string | null): value is string {
       value,
     ),
   );
-}
-
-function formatFileSize(size: number): string {
-  if (size === 0) {
-    return "0 Ko";
-  }
-
-  if (size < 1024 * 1024) {
-    return `${Math.max(1, Math.round(size / 1024))} Ko`;
-  }
-
-  return `${(size / (1024 * 1024)).toLocaleString("fr-FR", {
-    maximumFractionDigits: 1,
-  })} Mo`;
-}
-
-function getAttachmentSelectionError(files: File[]): string | null {
-  if (files.length > MAX_ATTACHMENTS) {
-    return `Vous pouvez joindre au maximum ${MAX_ATTACHMENTS} fichiers.`;
-  }
-
-  const oversizedFile = files.find((file) => file.size > MAX_ATTACHMENT_SIZE);
-  if (oversizedFile) {
-    return `Le fichier « ${oversizedFile.name} » dépasse la limite de 5 Mo.`;
-  }
-
-  const emptyFile = files.find((file) => file.size === 0);
-  if (emptyFile) {
-    return `Le fichier « ${emptyFile.name} » est vide.`;
-  }
-
-  const unsupportedFile = files.find((file) => {
-    const lowercaseName = file.name.toLowerCase();
-    return !ALLOWED_ATTACHMENT_EXTENSIONS.some((extension) =>
-      lowercaseName.endsWith(extension),
-    );
-  });
-  if (unsupportedFile) {
-    return `Le format du fichier « ${unsupportedFile.name} » n’est pas autorisé.`;
-  }
-
-  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
-  if (totalSize > MAX_ATTACHMENTS_TOTAL_SIZE) {
-    return "La taille totale des pièces jointes ne doit pas dépasser 20 Mo.";
-  }
-
-  return null;
-}
-
-function getFileIdentity(file: File): string {
-  return `${file.name}:${file.size}:${file.lastModified}`;
 }
 
 export default function ComposeMailPage() {
@@ -144,12 +87,14 @@ export default function ComposeMailPage() {
     const selectedFiles = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
 
-    const existingIdentities = new Set(attachments.map(getFileIdentity));
+    const existingIdentities = new Set(
+      attachments.map(getMailAttachmentIdentity),
+    );
     const newFiles = selectedFiles.filter(
-      (file) => !existingIdentities.has(getFileIdentity(file)),
+      (file) => !existingIdentities.has(getMailAttachmentIdentity(file)),
     );
     const nextAttachments = [...attachments, ...newFiles];
-    const selectionError = getAttachmentSelectionError(nextAttachments);
+    const selectionError = getMailAttachmentSelectionError(nextAttachments);
 
     if (selectionError) {
       setAttachmentError(selectionError);
@@ -318,7 +263,7 @@ export default function ComposeMailPage() {
                   <input
                     className={styles.fileInput}
                     type="file"
-                    accept={ATTACHMENT_ACCEPT}
+                    accept={MAIL_ATTACHMENT_ACCEPT}
                     multiple
                     disabled={sendMail.isPending}
                     onChange={selectAttachments}
@@ -329,13 +274,13 @@ export default function ComposeMailPage() {
               {attachments.length > 0 && (
                 <ul className={styles.attachmentList}>
                   {attachments.map((file) => (
-                    <li key={getFileIdentity(file)}>
+                    <li key={getMailAttachmentIdentity(file)}>
                       <span className={styles.attachmentIcon}>
                         <FileText size={16} aria-hidden="true" />
                       </span>
                       <span className={styles.attachmentIdentity}>
                         <strong>{file.name}</strong>
-                        <small>{formatFileSize(file.size)}</small>
+                        <small>{formatMailAttachmentSize(file.size)}</small>
                       </span>
                       <button
                         type="button"
@@ -352,9 +297,9 @@ export default function ComposeMailPage() {
               )}
 
               <span className={styles.attachmentSummary}>
-                {attachments.length} / {MAX_ATTACHMENTS} fichier
+                {attachments.length} / {MAX_MAIL_ATTACHMENTS} fichier
                 {attachments.length > 1 ? "s" : ""} ·{" "}
-                {formatFileSize(
+                {formatMailAttachmentSize(
                   attachments.reduce((sum, file) => sum + file.size, 0),
                 )}{" "}
                 / 20 Mo

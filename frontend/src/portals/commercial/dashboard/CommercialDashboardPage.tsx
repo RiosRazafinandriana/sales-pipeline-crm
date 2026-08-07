@@ -37,7 +37,6 @@ import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries"
 import {
   downloadQuoteDocument,
   getCommercialQuotePublicLink,
-  getQuoteDocumentFile,
 } from "@/features/quotes/api/quote.api";
 import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
 import { queryKeys } from "@/shared/api/queryKeys";
@@ -434,10 +433,25 @@ export default function CommercialDashboardPage() {
   }, [detailsLead]);
 
   const detailsAvailableActions = useMemo(
-    () =>
-      detailsLead
-        ? getAvailableCommercialLeadActions(detailsLead, detailsAction ?? null)
-        : [],
+    () => {
+      if (!detailsLead) return [];
+
+      const actions = getAvailableCommercialLeadActions(
+        detailsLead,
+        detailsAction ?? null,
+      );
+
+      if (
+        detailsLead.leadStatus === "a_relancer" &&
+        !actions.some((action) => action.id === CommercialLeadAction.MarkLost)
+      ) {
+        actions.push(
+          getCommercialLeadActionDefinition(CommercialLeadAction.MarkLost),
+        );
+      }
+
+      return actions;
+    },
     [detailsAction, detailsLead],
   );
 
@@ -864,17 +878,13 @@ export default function CommercialDashboardPage() {
       }
 
       if (result.email && !qaSimulation) {
-        const attachments: File[] = [];
-        if (lead.quote?.documentUrl) {
-          attachments.push(await getQuoteDocumentFile(lead.quote));
-        }
         await sendMail({
           to: result.email.to,
           subject: result.email.subject,
           body: result.email.body,
           htmlBody: result.email.htmlBody,
           qualifiedLeadId: lead.id,
-          attachments,
+          attachments: result.email.attachments,
         });
         emailSent = true;
       }

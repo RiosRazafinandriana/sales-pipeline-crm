@@ -167,6 +167,33 @@ function reminderBadge(lead: CommercialLead): LeadBadge | null {
   };
 }
 
+function quoteConsultationBadge(lead: CommercialLead): LeadBadge | null {
+  const consultation = lead.interactions.find(
+    (interaction) => interaction.type === "consultation_devis",
+  );
+  if (!consultation) return null;
+
+  const viewedAt = new Date(consultation.createdAt);
+  const viewedAtLabel = Number.isNaN(viewedAt.getTime())
+    ? undefined
+    : new Intl.DateTimeFormat("fr-FR", {
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(viewedAt);
+
+  return {
+    id: "system-quote-viewed",
+    label: "Devis consulté",
+    color: COLORS.green,
+    source: "system",
+    description: viewedAtLabel
+      ? `Le client a consulté le devis en ligne le ${viewedAtLabel}.`
+      : "Le client a consulté le devis en ligne.",
+  };
+}
+
 export function buildSystemBadges(
   lead: CommercialLead,
   callCounts?: LeadInteractionCounts,
@@ -175,6 +202,7 @@ export function buildSystemBadges(
   const communicationStatus = getLeadCallOutcome(lead);
   const appointment = appointmentBadge(lead);
   const reminder = reminderBadge(lead);
+  const quoteConsultation = quoteConsultationBadge(lead);
   const counts = callCounts ?? countCallOutcomes(lead);
 
   if (counts.nrp > 0) {
@@ -212,6 +240,7 @@ export function buildSystemBadges(
 
   if (reminder) badges.push(reminder);
   if (appointment) badges.push(appointment);
+  if (quoteConsultation) badges.push(quoteConsultation);
 
   return badges;
 }

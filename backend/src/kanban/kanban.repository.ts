@@ -92,6 +92,7 @@ const KANBAN_LEAD_SELECT = `
   interactions (
     id,
     appointment_id,
+    devis_id,
     type,
     auteur_type,
     contenu,

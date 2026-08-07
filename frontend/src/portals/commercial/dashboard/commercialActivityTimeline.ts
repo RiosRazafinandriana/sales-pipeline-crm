@@ -78,6 +78,20 @@ function interactionToActivity(
         createdAt: interaction.createdAt,
         metadata: context.length > 0 ? context : undefined,
       };
+    case "consultation_devis":
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "consultation",
+        title: "Devis consulté en ligne",
+        description:
+          interaction.content?.trim() ||
+          "Le client a ouvert le lien public de consultation du devis.",
+        createdAt: interaction.createdAt,
+        metadata: [
+          ...(interaction.quoteId ? ["Consultation sécurisée"] : []),
+          ...context,
+        ],
+      };
     case "changement_statut":
       return {
         id: `interaction-${interaction.id}`,

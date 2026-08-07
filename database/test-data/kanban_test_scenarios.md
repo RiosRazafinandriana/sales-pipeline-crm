@@ -34,8 +34,8 @@ Jeu de test basé sur les leads seedés dans `kanban_test_leads_seed.sql`.
 
 ## Lead 7 - Fetra Rakotomalala
 - Statut initial: `a_relancer`
-- Scénario: vérifier les actions disponibles dans le dialogue
-- Attendu: seulement les actions réellement supportées par cette colonne, pas de faux bouton héritée d'un ancien état
+- Scénario: ouvrir la fiche, puis choisir `Classer comme perdu`
+- Attendu: `a_relancer -> perdu`, devis de recette marqué `refusé`, une interaction de changement de statut et animation vers la colonne `Perdu`
 
 ## Lead 8 - Mira Razafimahery
 - Statut initial: `acquis`

@@ -137,6 +137,14 @@ export async function executeCommercialLeadAction(
         ),
       );
       return;
+    case CommercialLeadActionId.MoveToRelance:
+      await context.updateStatus(
+        lead,
+        "a_relancer",
+        lead.id.startsWith("qa-"),
+      );
+      context.showToast(`${lead.company} a été déplacé en relance.`);
+      return;
     case CommercialLeadActionId.ViewHistory:
       context.openDialog(
         lead,

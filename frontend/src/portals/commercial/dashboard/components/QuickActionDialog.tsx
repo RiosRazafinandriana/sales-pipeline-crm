@@ -7,6 +7,7 @@ import {
   FileText,
   Mail,
   MessageSquareText,
+  Paperclip,
   Phone,
   Search,
   Send,
@@ -14,8 +15,15 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import type { FormEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { useProject } from "@/app/providers/useProject";
+import {
+  formatMailAttachmentSize,
+  getMailAttachmentIdentity,
+  getMailAttachmentSelectionError,
+  MAIL_ATTACHMENT_ACCEPT,
+  MAX_MAIL_ATTACHMENTS,
+} from "@/features/mail-account/lib/mailAttachments";
 import { useMailTemplate } from "@/features/mail-templates/api/mailTemplate.queries";
 import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries";
 import type { CreateAppointmentInput } from "@/features/appointments/model/appointment.types";
@@ -28,6 +36,7 @@ import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl
 import type { CallOutcome } from "../commercialDashboard.api";
 import {
   canApplyCommercialKanbanTransition,
+  isValidKanbanEntityId,
   type CommercialTransitionPayload,
   type TransitionCommunicationStatus,
 } from "../commercialKanbanTransitions";
@@ -64,6 +73,7 @@ export interface QuickActionResult {
     subject: string;
     body: string;
     htmlBody?: string;
+    attachments: File[];
   };
 }
 
@@ -156,8 +166,10 @@ export function QuickActionDialog({
   const [message, setMessage] = useState(
     action.primaryKind === "validate-follow-up"
       ? `Bonjour ${lead.company},\n\nAvez-vous eu le temps de consulter notre proposition ? Je reste disponible pour répondre à vos questions.${consultationLine}\n\nBien cordialement,`
-      : `Bonjour ${lead.company},\n\nVous trouverez ci-joint notre proposition commerciale. Je reste à votre disposition pour en échanger.${consultationLine}\n\nBien cordialement,`,
+      : `Bonjour ${lead.company},\n\nVotre proposition commerciale est disponible via le lien sécurisé ci-dessous. Je reste à votre disposition pour en échanger.${consultationLine}\n\nBien cordialement,`,
   );
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const [useTemplate, setUseTemplate] = useState(true);
   const [templateValues, setTemplateValues] = useState<Record<string, string>>(
     {},
@@ -207,6 +219,7 @@ export function QuickActionDialog({
     "calendarConnected" in mailAccountQuery.data &&
     mailAccountQuery.data.calendarConnected,
   );
+  const hasValidQuoteId = isValidKanbanEntityId(lead.quote?.id);
 
   const reminderIso = useMemo(() => {
     const value = new Date(reminderAt);
@@ -225,6 +238,35 @@ export function QuickActionDialog({
     const value = new Date();
     value.setHours(value.getHours() + hours);
     setReminderAt(toLocalInputValue(value));
+  };
+
+  const selectAttachments = (event: ChangeEvent<HTMLInputElement>) => {
+    const selectedFiles = Array.from(event.currentTarget.files ?? []);
+    event.currentTarget.value = "";
+
+    const existingIdentities = new Set(
+      attachments.map(getMailAttachmentIdentity),
+    );
+    const newFiles = selectedFiles.filter(
+      (file) => !existingIdentities.has(getMailAttachmentIdentity(file)),
+    );
+    const nextAttachments = [...attachments, ...newFiles];
+    const selectionError = getMailAttachmentSelectionError(nextAttachments);
+
+    if (selectionError) {
+      setAttachmentError(selectionError);
+      return;
+    }
+
+    setAttachments(nextAttachments);
+    setAttachmentError(null);
+  };
+
+  const removeAttachment = (fileToRemove: File) => {
+    setAttachments((current) =>
+      current.filter((file) => file !== fileToRemove),
+    );
+    setAttachmentError(null);
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -357,6 +399,7 @@ export function QuickActionDialog({
             subject: effectiveSubject,
             body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
             htmlBody: templateActive ? renderedTemplate?.htmlBody : undefined,
+            attachments,
           },
         });
         return;
@@ -381,6 +424,7 @@ export function QuickActionDialog({
             subject: effectiveSubject,
             body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
             htmlBody: templateActive ? renderedTemplate?.htmlBody : undefined,
+            attachments,
           },
         });
         return;
@@ -853,18 +897,70 @@ export function QuickActionDialog({
                 </div>
               )}
 
-              {lead.quote && (
-                <div className={styles.attachmentRow}>
-                  <span>
-                    <FileText size={17} />
-                  </span>
+              <section className={styles.mailAttachmentsPanel}>
+                <header>
                   <div>
-                    <strong>{lead.quote.fileName}</strong>
+                    <strong>Pièces jointes</strong>
                     <small>
-                      {lead.quote.number} · PDF joint à la proposition
+                      Facultatif · aucun devis n’est joint automatiquement
                     </small>
                   </div>
-                  <Check size={16} />
+                  <label>
+                    <Paperclip size={14} />
+                    Ajouter
+                    <input
+                      type="file"
+                      accept={MAIL_ATTACHMENT_ACCEPT}
+                      multiple
+                      disabled={isPending}
+                      onChange={selectAttachments}
+                    />
+                  </label>
+                </header>
+
+                {attachments.length > 0 ? (
+                  <ul>
+                    {attachments.map((file) => (
+                      <li key={getMailAttachmentIdentity(file)}>
+                        <span>
+                          <FileText size={15} />
+                        </span>
+                        <div>
+                          <strong>{file.name}</strong>
+                          <small>{formatMailAttachmentSize(file.size)}</small>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          aria-label={`Retirer ${file.name}`}
+                          onClick={() => removeAttachment(file)}
+                        >
+                          <X size={14} />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>
+                    Le client consultera le devis depuis le lien sécurisé du
+                    message. Ajoutez ici uniquement les documents nécessaires.
+                  </p>
+                )}
+
+                <footer>
+                  {attachments.length} / {MAX_MAIL_ATTACHMENTS} fichier
+                  {attachments.length > 1 ? "s" : ""} ·{" "}
+                  {formatMailAttachmentSize(
+                    attachments.reduce((sum, file) => sum + file.size, 0),
+                  )}{" "}
+                  / 20 Mo
+                </footer>
+              </section>
+
+              {attachmentError && (
+                <div className={styles.dialogError} role="alert">
+                  <CircleAlert size={16} />
+                  {attachmentError}
                 </div>
               )}
 
@@ -922,7 +1018,7 @@ export function QuickActionDialog({
 
           {action.primaryKind === "mark-lost" && (
             <>
-              {lead.leadStatus === "a_repondu" ? (
+              {["a_repondu", "a_relancer"].includes(lead.leadStatus) ? (
                 <div className={styles.clientMessage}>
                   <span>
                     <FileText size={15} /> Refus du devis
@@ -961,15 +1057,25 @@ export function QuickActionDialog({
                   </div>
                 </fieldset>
               )}
-              <label className={styles.inputLabel}>
-                Motif ou note interne
-                <textarea
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Précisez pourquoi cette opportunité est clôturée…"
-                  rows={4}
-                />
-              </label>
+              {!["a_repondu", "a_relancer"].includes(lead.leadStatus) && (
+                <label className={styles.inputLabel}>
+                  Motif ou note interne
+                  <textarea
+                    value={notes}
+                    onChange={(event) => setNotes(event.target.value)}
+                    placeholder="Précisez pourquoi cette opportunité est clôturée…"
+                    rows={4}
+                  />
+                </label>
+              )}
+              {lead.leadStatus === "a_relancer" && !hasValidQuoteId && (
+                <div className={styles.dialogError} role="alert">
+                  <CircleAlert size={16} />
+                  Cette carte ne possède aucun devis actif. La transition ne
+                  peut pas refuser le devis associé. Vérifiez les données de ce
+                  lead avant de le classer comme perdu.
+                </div>
+              )}
             </>
           )}
 
@@ -1237,7 +1343,13 @@ export function QuickActionDialog({
               <button
                 type="submit"
                 className={styles.dialogPrimaryButton}
-                disabled={isPending || (useTemplate && templateQuery.isLoading)}
+                disabled={
+                  isPending ||
+                  (useTemplate && templateQuery.isLoading) ||
+                  (action.primaryKind === "mark-lost" &&
+                    lead.leadStatus === "a_relancer" &&
+                    !hasValidQuoteId)
+                }
               >
                 {isEmailDialog ? <Send size={15} /> : <Check size={15} />}
                 {isPending ? "Traitement…" : copy.submitLabel}

@@ -40,8 +40,17 @@ export class PublicQuotesService {
 
   async getQuoteByToken(token: string): Promise<PublicQuoteView> {
     const quote = await this.requireByToken(token);
-    await this.repository.markPublicViewed(quote.id, new Date().toISOString());
-    return this.toView(quote, token);
+    const viewedAt = new Date().toISOString();
+    const firstConsultation = await this.repository.markPublicViewed(
+      quote.id,
+      viewedAt,
+    );
+    return this.toView(
+      firstConsultation
+        ? { ...quote, public_viewed_at: viewedAt }
+        : quote,
+      token,
+    );
   }
 
   async download(token: string) {

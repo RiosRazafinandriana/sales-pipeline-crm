@@ -275,6 +275,23 @@ export interface UpdateLeadStatusResponse {
   message: string;
 }
 
+const QUOTE_KANBAN_TRANSITIONS = new Set([
+  "devis_a_envoyer - devis_envoyé",
+  "devis_envoyé - a_relancer",
+  "a_repondu - acquis",
+  "a_repondu - devis_a_envoyer",
+  "a_repondu - perdu",
+  "a_relancer - perdu",
+]);
+
+const CALL_KANBAN_TRANSITIONS = new Set([
+  "en_qualification - devis_a_envoyer",
+  "en_qualification - a_recontacter",
+  "en_qualification - perdu",
+  "a_recontacter - devis_a_envoyer",
+  "a_recontacter - perdu",
+]);
+
 export async function applyCommercialKanbanTransition(input: {
   column: string;
   transition: string;
@@ -287,24 +304,31 @@ export async function applyCommercialKanbanTransition(input: {
   recontactDate?: string;
   statutCommunication?: TransitionCommunicationStatus;
 }): Promise<UpdateLeadStatusResponse> {
+  const body: Record<string, unknown> = {
+    idLead: input.leadId,
+    idCommercial: input.commercialId,
+  };
+
+  if (QUOTE_KANBAN_TRANSITIONS.has(input.transition) && input.quoteId) {
+    body.idQuote = input.quoteId;
+  }
+
+  if (CALL_KANBAN_TRANSITIONS.has(input.transition)) {
+    if (input.noteAppel) body.noteAppel = input.noteAppel;
+    if (input.dureeAppel !== undefined) body.duree_appel = input.dureeAppel;
+    if (input.statutCommunication) {
+      body.statut_communication = input.statutCommunication;
+    }
+  }
+
+  if (input.transition === "en_qualification - a_recontacter") {
+    if (input.noteRappel) body.noteRappel = input.noteRappel;
+    if (input.recontactDate) body.recontactDate = input.recontactDate;
+  }
+
   const response = await apiClient.patch<UpdateLeadStatusResponse>(
     commercialApiConfig.kanbanTransitionPath(input.column, input.transition),
-    {
-      idLead: input.leadId,
-      idCommercial: input.commercialId,
-      ...(input.quoteId ? { idQuote: input.quoteId } : {}),
-      ...(input.noteAppel ? { noteAppel: input.noteAppel } : {}),
-      ...(input.noteRappel ? { noteRappel: input.noteRappel } : {}),
-      ...(input.dureeAppel !== undefined
-        ? { duree_appel: input.dureeAppel }
-        : {}),
-      ...(input.recontactDate
-        ? { recontactDate: input.recontactDate }
-        : {}),
-      ...(input.statutCommunication
-        ? { statut_communication: input.statutCommunication }
-        : {}),
-    },
+    body,
   );
   return response.data;
 }
