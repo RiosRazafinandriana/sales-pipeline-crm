@@ -3,7 +3,7 @@
 --
 -- Ce fichier a déjà divergé de la base réelle par le passé. Dernier alignement
 -- vérifié par introspection de la base Supabase le 2026-08-05, puis complété
--- avec les migrations applicatives jusqu'au 2026-08-07 : colonnes,
+-- et réorganisé le 2026-08-10 avec les migrations jusqu'au 2026-08-07 : colonnes,
 -- types, nullabilité, clés étrangères, index, contraintes, fonctions,
 -- triggers et buckets de stockage des 21 tables du schéma `public`.
 -- Non vérifié à ce jour : les politiques RLS et les GRANT.
@@ -51,11 +51,6 @@ CREATE TABLE IF NOT EXISTS "commercial_accounts" (
     "created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Mise à niveau idempotente pour les bases créées avant le rattachement des
--- commerciaux à leur client (migration 20260805_commercial_accounts_account_id).
-ALTER TABLE IF EXISTS "commercial_accounts"
-    ADD COLUMN IF NOT EXISTS "account_id" UUID REFERENCES "client_accounts"("id") ON DELETE CASCADE;
-
 CREATE TABLE IF NOT EXISTS "projects" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 	"account_id" UUID NOT NULL REFERENCES "client_accounts"("id") ON DELETE CASCADE,
@@ -94,15 +89,13 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"default_line_items" JSONB NOT NULL DEFAULT '[]'::jsonb,
 	"logo_path" TEXT,
 	"cover_image_path" TEXT,
+	"signature_strong_threshold_amount" NUMERIC NULL CHECK (
+		"signature_strong_threshold_amount" IS NULL OR "signature_strong_threshold_amount" >= 0
+	),
 	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
-
--- Mise à niveau idempotente pour les modèles créés avant l'ajout des médias.
-ALTER TABLE IF EXISTS "quote_templates"
-	ADD COLUMN IF NOT EXISTS "logo_path" TEXT,
-	ADD COLUMN IF NOT EXISTS "cover_image_path" TEXT;
 
 CREATE TABLE IF NOT EXISTS "mail_templates" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -118,10 +111,6 @@ CREATE TABLE IF NOT EXISTS "mail_templates" (
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 	CONSTRAINT mail_templates_project_kind_unique UNIQUE ("project_id", "template_kind")
 );
-
--- Mise à niveau idempotente pour les modèles e-mail créés avant les variables.
-ALTER TABLE IF EXISTS "mail_templates"
-	ADD COLUMN IF NOT EXISTS "variable_definitions" JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- automatisation injecte le project_id car un automatisation par projet
 CREATE TABLE IF NOT EXISTS "qualified_leads" (
@@ -144,16 +133,6 @@ CREATE TABLE IF NOT EXISTS "qualified_leads" (
 	"treatment_started_at" TIMESTAMP WITH TIME ZONE,
 	"treatment_expires_at" TIMESTAMP WITH TIME ZONE
 );
-
--- Mise à niveau idempotente pour les bases créées avant la collaboration
--- temps réel et le verrouillage partagé du traitement des leads.
-ALTER TABLE IF EXISTS "qualified_leads"
-	ADD COLUMN IF NOT EXISTS "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-	ADD COLUMN IF NOT EXISTS "version" BIGINT NOT NULL DEFAULT 1,
-	ADD COLUMN IF NOT EXISTS "treatment_commercial_id" UUID
-		REFERENCES "commercial_accounts"("id") ON DELETE SET NULL,
-	ADD COLUMN IF NOT EXISTS "treatment_started_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "treatment_expires_at" TIMESTAMPTZ;
 
 CREATE TABLE IF NOT EXISTS "appointments" (
 	"id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -239,27 +218,6 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
-ALTER TABLE IF EXISTS "interactions"
-	ADD COLUMN IF NOT EXISTS "appointment_id" UUID
-		REFERENCES "appointments"("id") ON DELETE SET NULL;
--- Mise à niveau idempotente pour les bases déjà créées avant les liens publics.
--- `CREATE TABLE IF NOT EXISTS` ne rajoute pas les colonnes à une table existante.
-ALTER TABLE IF EXISTS "devis"
-	ADD COLUMN IF NOT EXISTS "public_token_hash" TEXT,
-	ADD COLUMN IF NOT EXISTS "public_token_encrypted" TEXT,
-	ADD COLUMN IF NOT EXISTS "public_token_expires_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "public_viewed_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "public_accepted_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "public_rejected_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "public_rejection_reason" TEXT,
-	ADD COLUMN IF NOT EXISTS "signed_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "rejected_at" TIMESTAMPTZ,
-	ADD COLUMN IF NOT EXISTS "rejection_reason" TEXT;
-
-CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
-	ON "devis" ("public_token_hash")
-	WHERE "public_token_hash" IS NOT NULL;
-
 -- Signature électronique interne des devis (migration 20260805_quote_signature_evidence).
 -- Un processus par devis. `project_id` est dénormalisé : `devis` n'en porte pas,
 -- et joindre qualified_leads à chaque lecture d'une table de preuve serait coûteux.
@@ -334,10 +292,6 @@ CREATE TABLE IF NOT EXISTS "quote_signature_events" (
 --	"canal" TEXT, -- valeurs : gmail, whatsapp, ...
 --	"received_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW() 
 -- );
-CREATE UNIQUE INDEX IF NOT EXISTS "devis_public_token_hash_idx"
-	ON "devis" ("public_token_hash")
-	WHERE "public_token_hash" IS NOT NULL;
-
 -- CREATE TABLE IF NOT EXISTS "rdv" (
 --    "id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
 --    "qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
@@ -469,23 +423,6 @@ CREATE TABLE IF NOT EXISTS public.mail_accounts (
     CONSTRAINT unique_user_provider UNIQUE (user_id, provider)
 );
 
--- Mise à niveau idempotente pour les comptes créés avant le suivi de santé de
--- la connexion OAuth.
-ALTER TABLE IF EXISTS public.mail_accounts
-    ADD COLUMN IF NOT EXISTS connection_status TEXT NOT NULL DEFAULT 'connected',
-    ADD COLUMN IF NOT EXISTS last_verified_at TIMESTAMP WITH TIME ZONE,
-    ADD COLUMN IF NOT EXISTS last_error TEXT;
-
-ALTER TABLE IF EXISTS public.mail_accounts
-    ADD COLUMN IF NOT EXISTS granted_scopes TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
-
-ALTER TABLE IF EXISTS public.mail_accounts
-    DROP CONSTRAINT IF EXISTS mail_accounts_connection_status_check;
-
-ALTER TABLE IF EXISTS public.mail_accounts
-    ADD CONSTRAINT mail_accounts_connection_status_check
-    CHECK (connection_status IN ('connected', 'reconnect_required'));
-
 CREATE TABLE IF NOT EXISTS public.project_services (
     id UUID NOT NULL DEFAULT gen_random_uuid(),
     project_id UUID NOT NULL,
@@ -507,11 +444,6 @@ CREATE TABLE IF NOT EXISTS public.project_services (
         FOREIGN KEY (updated_by) REFERENCES public.users (id) ON DELETE SET NULL,
     CONSTRAINT project_services_unit_price_ht_check CHECK (unit_price_ht >= 0)
 );
-
-
-
-
-
 -- =============================================================================
 -- INDEX
 -- =============================================================================
@@ -1310,9 +1242,6 @@ FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_appointment_change();
 -- POLITIQUES RLS
 -- =============================================================================
 
-ALTER TABLE public.mail_accounts ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.appointments ENABLE ROW LEVEL SECURITY;
-
 DROP POLICY IF EXISTS "Service role full access" ON public.mail_accounts;
 CREATE POLICY "Service role full access" ON public.mail_accounts
     FOR ALL
@@ -1394,13 +1323,6 @@ ON CONFLICT (id) DO UPDATE SET
 -- =============================================================================
 -- NOTES
 -- =============================================================================
-
--- Seuil de durcissement de la signature, par projet. Au-delà de ce montant TTC :
--- mention manuscrite et appel de confirmation obligatoires, horodatage qualifié
--- forcé. NULL = pas de durcissement.
-ALTER TABLE public.quote_templates
-    ADD COLUMN IF NOT EXISTS signature_strong_threshold_amount NUMERIC NULL
-        CHECK (signature_strong_threshold_amount IS NULL OR signature_strong_threshold_amount >= 0);
 
 -- Tracés de signature. Bucket dédié plutôt que réutilisation de `quote-assets` :
 -- ce sont des pièces probatoires, dont la rétention et la suppression n'obéissent
