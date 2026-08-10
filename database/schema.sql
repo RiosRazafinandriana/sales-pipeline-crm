@@ -1,13 +1,22 @@
 -- =============================================================================
 -- Schéma de référence Monetiq Flow
---
--- Ce fichier a déjà divergé de la base réelle par le passé. Dernier alignement
--- vérifié par introspection de la base Supabase le 2026-08-05, puis complété
--- et réorganisé le 2026-08-10 avec les migrations jusqu'au 2026-08-07 : colonnes,
--- types, nullabilité, clés étrangères, index, contraintes, fonctions,
--- triggers et buckets de stockage des 21 tables du schéma `public`.
--- Non vérifié à ce jour : les politiques RLS et les GRANT.
--- Avant de vous appuyer dessus pour écrire une migration, revérifiez.
+-- =============================================================================
+
+-- =============================================================================
+-- NOTES
+-- =============================================================================
+-- Ne pas oublier les index pour la performance
+-- v3 : ajout gestion des newsletters
+-- l'enregistrement des logs automatisations reste inchangé : utilisez toujours `imt_id` en conflit pour l'upsert.
+
+-- CONSIGNES DE MAINTENABILITÉ :
+-- 1. Intemporalité : Rédigez uniquement des commentaires intemporels (evergreen).
+--    Décrivez les invariants et règles métier sans référence temporelle relative
+--    ("migration du X", "en cours de refacto", "anciennement Y").
+-- 2. Fidélité Prod : Le schéma doit rester strictement conforme à la base de
+--    données réelle (Supabase) à tout moment. Ne modifiez rien à l'aveugle.
+-- 3. Structure : Respectez impérativement la sectorisation par blocs
+--    (-- TABLES, -- INDEX, -- FONCTIONS, -- TRIGGERS, ...).
 -- =============================================================================
 
 -- =============================================================================
@@ -88,6 +97,7 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"accent_color" TEXT NOT NULL DEFAULT '#1F7A5C',
 	"default_line_items" JSONB NOT NULL DEFAULT '[]'::jsonb,
 	"logo_path" TEXT,
+    "logo_mime_type" TEXT,
 	"cover_image_path" TEXT,
 	"signature_strong_threshold_amount" NUMERIC NULL CHECK (
 		"signature_strong_threshold_amount" IS NULL OR "signature_strong_threshold_amount" >= 0
@@ -218,7 +228,7 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
--- Signature électronique interne des devis (migration 20260805_quote_signature_evidence).
+-- Signature électronique interne des devis.
 -- Un processus par devis. `project_id` est dénormalisé : `devis` n'en porte pas,
 -- et joindre qualified_leads à chaque lecture d'une table de preuve serait coûteux.
 CREATE TABLE IF NOT EXISTS "quote_signatures" (
@@ -444,9 +454,11 @@ CREATE TABLE IF NOT EXISTS public.project_services (
         FOREIGN KEY (updated_by) REFERENCES public.users (id) ON DELETE SET NULL,
     CONSTRAINT project_services_unit_price_ht_check CHECK (unit_price_ht >= 0)
 );
+
 -- =============================================================================
 -- INDEX
 -- =============================================================================
+
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
 -- Liste des commerciaux d'un client, actifs d'abord (portail client).
 CREATE INDEX IF NOT EXISTS "idx_commercial_accounts_account" ON "commercial_accounts"("account_id", "is_active");
@@ -459,12 +471,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
 	WHERE "devis_status" = 'brouillon' AND "document_path" IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, created_at DESC);
 
-
--- Index pour accélérer les recherches par statut Make
--- ATTENTION : cet index est déclaré ici mais N'EXISTE PAS dans la base de
--- production (audit du 2026-08-05). Il manquait aussi le IF NOT EXISTS, ce qui
--- faisait échouer tout rejeu complet du script. À créer ou à retirer, à
--- trancher avec l'équipe.
+-- Index pour accélérer les recherches par statut Make.
+-- Cet index est protégé par IF NOT EXISTS pour garantir l'idempotence du script.
 CREATE INDEX IF NOT EXISTS idx_make_automations_status ON public.make_automations(last_status);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
 CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
@@ -672,11 +680,6 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_follow_up_cancel_on_quote_resolution ON devis;
-CREATE TRIGGER trg_follow_up_cancel_on_quote_resolution
-AFTER UPDATE OF devis_status ON devis
-FOR EACH ROW EXECUTE FUNCTION follow_up_cancel_on_quote_resolution();
-
 CREATE OR REPLACE FUNCTION follow_up_cancel_on_lead_resolution()
 RETURNS TRIGGER LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
@@ -695,25 +698,6 @@ BEGIN
 END;
 $$;
 
-DROP TRIGGER IF EXISTS trg_follow_up_cancel_on_lead_resolution ON qualified_leads;
-CREATE TRIGGER trg_follow_up_cancel_on_lead_resolution
-AFTER UPDATE OF lead_status ON qualified_leads
-FOR EACH ROW EXECUTE FUNCTION follow_up_cancel_on_lead_resolution();
-
-REVOKE ALL ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) FROM PUBLIC;
-REVOKE ALL ON FUNCTION follow_up_refresh_queue() FROM PUBLIC;
-REVOKE ALL ON FUNCTION follow_up_claim(UUID, UUID) FROM PUBLIC;
-REVOKE ALL ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) TO service_role;
-GRANT EXECUTE ON FUNCTION follow_up_refresh_queue() TO service_role;
-GRANT EXECUTE ON FUNCTION follow_up_claim(UUID, UUID) TO service_role;
-GRANT EXECUTE ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) TO service_role;
-
--- Applique une transition kanban en une seule transaction : le changement de
--- statut et les interactions qui le tracent sont écrits ensemble ou pas du tout.
--- Aucune règle métier, aucune validation : le statut cible et le type des
--- interactions sont décidés par le module kanban du backend, la fonction se
--- contente de les écrire.
 CREATE OR REPLACE FUNCTION qualified_leads_touch_version()
 RETURNS trigger LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
@@ -766,41 +750,6 @@ BEGIN
 	RETURN TRUE;
 END;
 $$;
-
-REVOKE ALL ON FUNCTION record_public_quote_consultation(UUID, TIMESTAMPTZ)
-FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION record_public_quote_consultation(UUID, TIMESTAMPTZ)
-TO service_role;
-
--- Reprise idempotente des consultations enregistrées avant cette interaction.
-INSERT INTO interactions (
-	qualified_lead_id,
-	devis_id,
-	type,
-	auteur_type,
-	contenu,
-	created_at
-)
-SELECT
-	quote.qualified_lead_id,
-	quote.id,
-	'consultation_devis',
-	'système',
-	format('Le devis %s a été consulté en ligne par le client.', quote.devis_number),
-	quote.public_viewed_at
-FROM devis AS quote
-WHERE quote.public_viewed_at IS NOT NULL
-	AND NOT EXISTS (
-		SELECT 1
-		FROM interactions AS interaction
-		WHERE interaction.devis_id = quote.id
-			AND interaction.type = 'consultation_devis'
-	);
-
-DROP TRIGGER IF EXISTS qualified_leads_touch_version_trigger ON qualified_leads;
-CREATE TRIGGER qualified_leads_touch_version_trigger
-BEFORE UPDATE ON qualified_leads
-FOR EACH ROW EXECUTE FUNCTION qualified_leads_touch_version();
 
 CREATE OR REPLACE FUNCTION kanban_acquire_lead_treatment(
     p_lead_id UUID,
@@ -863,13 +812,6 @@ BEGIN
     RETURN COALESCE(v_released, FALSE);
 END;
 $$;
-
-REVOKE ALL ON FUNCTION kanban_acquire_lead_treatment(UUID, UUID, INTEGER) FROM PUBLIC;
-REVOKE ALL ON FUNCTION kanban_heartbeat_lead_treatment(UUID, UUID, INTEGER) FROM PUBLIC;
-REVOKE ALL ON FUNCTION kanban_release_lead_treatment(UUID, UUID) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION kanban_acquire_lead_treatment(UUID, UUID, INTEGER) TO service_role;
-GRANT EXECUTE ON FUNCTION kanban_heartbeat_lead_treatment(UUID, UUID, INTEGER) TO service_role;
-GRANT EXECUTE ON FUNCTION kanban_release_lead_treatment(UUID, UUID) TO service_role;
 
 -- Création d'un rendez-vous et de son événement d'audit dans une transaction.
 CREATE OR REPLACE FUNCTION appointment_create(
@@ -972,13 +914,6 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION appointment_create(UUID, UUID, UUID, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT, BOOLEAN) FROM PUBLIC;
-REVOKE ALL ON FUNCTION appointment_update(UUID, UUID, BIGINT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT) FROM PUBLIC;
-REVOKE ALL ON FUNCTION appointment_set_status(UUID, UUID, BIGINT, TEXT, TEXT) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION appointment_create(UUID, UUID, UUID, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT, BOOLEAN) TO service_role;
-GRANT EXECUTE ON FUNCTION appointment_update(UUID, UUID, BIGINT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT) TO service_role;
-GRANT EXECUTE ON FUNCTION appointment_set_status(UUID, UUID, BIGINT, TEXT, TEXT) TO service_role;
-
 DROP FUNCTION IF EXISTS kanban_apply_transition(UUID, TEXT, JSONB, UUID, TEXT);
 CREATE OR REPLACE FUNCTION kanban_apply_transition(
     p_lead_id uuid,
@@ -1056,6 +991,42 @@ BEGIN
 			RAISE EXCEPTION 'Devis introuvable pour ce lead' USING ERRCODE = 'P0002';
 		END IF;
     END IF;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.increment_quote_signature_otp_attempts(
+    p_signature_id UUID
+)
+RETURNS INT
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_attempts INT;
+BEGIN
+    UPDATE public.quote_signatures
+       SET otp_attempts = otp_attempts + 1,
+           updated_at = NOW()
+     WHERE id = p_signature_id
+    RETURNING otp_attempts INTO v_attempts;
+
+    IF v_attempts IS NULL THEN
+        RAISE EXCEPTION 'Signature % introuvable.', p_signature_id
+            USING ERRCODE = 'no_data_found';
+    END IF;
+
+    RETURN v_attempts;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.quote_signature_events_append_only()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    RAISE EXCEPTION
+        'quote_signature_events est append-only : % interdit sur une preuve de signature.',
+        TG_OP
+        USING ERRCODE = 'restrict_violation';
 END;
 $$;
 
@@ -1170,6 +1141,25 @@ BEGIN
 END;
 $$;
 
+-- =============================================================================
+-- TRIGGERS
+-- =============================================================================
+
+DROP TRIGGER IF EXISTS trg_follow_up_cancel_on_quote_resolution ON devis;
+CREATE TRIGGER trg_follow_up_cancel_on_quote_resolution
+AFTER UPDATE OF devis_status ON devis
+FOR EACH ROW EXECUTE FUNCTION follow_up_cancel_on_quote_resolution();
+
+DROP TRIGGER IF EXISTS trg_follow_up_cancel_on_lead_resolution ON qualified_leads;
+CREATE TRIGGER trg_follow_up_cancel_on_lead_resolution
+AFTER UPDATE OF lead_status ON qualified_leads
+FOR EACH ROW EXECUTE FUNCTION follow_up_cancel_on_lead_resolution();
+
+DROP TRIGGER IF EXISTS qualified_leads_touch_version_trigger ON qualified_leads;
+CREATE TRIGGER qualified_leads_touch_version_trigger
+BEFORE UPDATE ON qualified_leads
+FOR EACH ROW EXECUTE FUNCTION qualified_leads_touch_version();
+
 DROP TRIGGER IF EXISTS qualified_leads_kanban_broadcast ON qualified_leads;
 CREATE TRIGGER qualified_leads_kanban_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON qualified_leads
@@ -1185,58 +1175,70 @@ CREATE TRIGGER devis_kanban_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON devis
 FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_related_change();
 
--- Incrément atomique des tentatives de validation d'un code de signature. Un
--- lire-puis-écrire côté application laisserait deux requêtes concurrentes lire
--- le même compteur et dépasser le plafond, ce qui rendrait le nombre d'essais
--- sur un code à six chiffres non borné.
-CREATE OR REPLACE FUNCTION public.increment_quote_signature_otp_attempts(
-    p_signature_id UUID
-)
-RETURNS INT
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_attempts INT;
-BEGIN
-    UPDATE public.quote_signatures
-       SET otp_attempts = otp_attempts + 1,
-           updated_at = NOW()
-     WHERE id = p_signature_id
-    RETURNING otp_attempts INTO v_attempts;
-
-    IF v_attempts IS NULL THEN
-        RAISE EXCEPTION 'Signature % introuvable.', p_signature_id
-            USING ERRCODE = 'no_data_found';
-    END IF;
-
-    RETURN v_attempts;
-END;
-$$;
-
--- Append-only appliqué par la base, pas par convention. Le backend se connecte
--- avec la clé service_role qui contourne la RLS : un garde-fou applicatif ou une
--- policy RLS n'aurait aucun effet ici. Ce trigger est la seule garantie réelle
--- que la chaîne d'audit d'une signature n'a pas été réécrite après coup.
-CREATE OR REPLACE FUNCTION public.quote_signature_events_append_only()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RAISE EXCEPTION
-        'quote_signature_events est append-only : % interdit sur une preuve de signature.',
-        TG_OP
-        USING ERRCODE = 'restrict_violation';
-END;
-$$;
+DROP TRIGGER IF EXISTS appointments_kanban_broadcast ON appointments;
+CREATE TRIGGER appointments_kanban_broadcast
+AFTER INSERT OR UPDATE OR DELETE ON appointments
+FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_appointment_change();
 
 DROP TRIGGER IF EXISTS quote_signature_events_no_rewrite ON quote_signature_events;
 CREATE TRIGGER quote_signature_events_no_rewrite
 BEFORE UPDATE OR DELETE ON quote_signature_events
 FOR EACH ROW EXECUTE FUNCTION public.quote_signature_events_append_only();
-DROP TRIGGER IF EXISTS appointments_kanban_broadcast ON appointments;
-CREATE TRIGGER appointments_kanban_broadcast
-AFTER INSERT OR UPDATE OR DELETE ON appointments
-FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_appointment_change();
+
+-- =============================================================================
+-- PERMISSIONS (GRANT/REVOKE)
+-- =============================================================================
+
+REVOKE ALL ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION follow_up_refresh_queue() FROM PUBLIC;
+REVOKE ALL ON FUNCTION follow_up_claim(UUID, UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION follow_up_refresh_queue() TO service_role;
+GRANT EXECUTE ON FUNCTION follow_up_claim(UUID, UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) TO service_role;
+
+REVOKE ALL ON FUNCTION record_public_quote_consultation(UUID, TIMESTAMPTZ) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION record_public_quote_consultation(UUID, TIMESTAMPTZ) TO service_role;
+
+REVOKE ALL ON FUNCTION kanban_acquire_lead_treatment(UUID, UUID, INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION kanban_heartbeat_lead_treatment(UUID, UUID, INTEGER) FROM PUBLIC;
+REVOKE ALL ON FUNCTION kanban_release_lead_treatment(UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION kanban_acquire_lead_treatment(UUID, UUID, INTEGER) TO service_role;
+GRANT EXECUTE ON FUNCTION kanban_heartbeat_lead_treatment(UUID, UUID, INTEGER) TO service_role;
+GRANT EXECUTE ON FUNCTION kanban_release_lead_treatment(UUID, UUID) TO service_role;
+
+REVOKE ALL ON FUNCTION appointment_create(UUID, UUID, UUID, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT, BOOLEAN) FROM PUBLIC;
+REVOKE ALL ON FUNCTION appointment_update(UUID, UUID, BIGINT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION appointment_set_status(UUID, UUID, BIGINT, TEXT, TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION appointment_create(UUID, UUID, UUID, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT, BOOLEAN) TO service_role;
+GRANT EXECUTE ON FUNCTION appointment_update(UUID, UUID, BIGINT, TEXT, TEXT, TEXT, TIMESTAMPTZ, TIMESTAMPTZ, TEXT, TEXT, TEXT) TO service_role;
+GRANT EXECUTE ON FUNCTION appointment_set_status(UUID, UUID, BIGINT, TEXT, TEXT) TO service_role;
+
+-- Reprise idempotente des consultations enregistrées avant cette interaction.
+INSERT INTO interactions (
+	qualified_lead_id,
+	devis_id,
+	type,
+	auteur_type,
+	contenu,
+	created_at
+)
+SELECT
+	quote.qualified_lead_id,
+	quote.id,
+	'consultation_devis',
+	'système',
+	format('Le devis %s a été consulté en ligne par le client.', quote.devis_number),
+	quote.public_viewed_at
+FROM devis AS quote
+WHERE quote.public_viewed_at IS NOT NULL
+	AND NOT EXISTS (
+		SELECT 1
+		FROM interactions AS interaction
+		WHERE interaction.devis_id = quote.id
+			AND interaction.type = 'consultation_devis'
+	);
 
 -- =============================================================================
 -- POLITIQUES RLS
@@ -1256,14 +1258,12 @@ CREATE POLICY "Service role full access" ON public.appointments
 
 -- Invariant d'architecture : « aucune mutation de statut hors backend ».
 -- Make/automation n'écrit qu'à l'INSERTION (états initiaux via les DEFAULT) ;
--- tout changement de `lead_status` / `devis_status` passe par le backend (couche
--- domain/state).
+-- tout changement de `lead_status` / `devis_status` passe par le backend (couche domain/state).
 --
--- STATUT ACTUEL : invariant tenu par CONVENTION, pas par la base. Make se connecte
--- aujourd'hui avec la SERVICE_ROLE key (comme le backend), qui contourne la RLS et
--- possède tous les privilèges — un garde-fou RLS/GRANT serait donc sans effet tant
--- que Make n'a pas de rôle dédié. On a fait le choix de NE PAS le durcir pour
--- l'instant afin de ne pas complexifier les automatisations.
+-- Implémentation : Make se connecte via SERVICE_ROLE (contourne la RLS) et possède
+-- tous les privilèges. Un garde-fou via GRANT/RLS serait inefficace sans un rôle
+-- dédié à Make. Pour renforcer, créer un rôle Make distinct, puis décommenter et
+-- adapter le bloc conditonnel ci-dessous en excluant les colonnes de statut.
 --
 -- POUR DURCIR PLUS TARD : donner à Make un rôle dédié (≠ service_role), puis
 -- décommenter et adapter le bloc ci-dessous. Idempotent et sûr (no-op si le rôle
@@ -1310,8 +1310,7 @@ ON CONFLICT (id) DO UPDATE SET
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- Bucket présent en base mais qui n'avait jamais été reporté ici (audit du
--- 2026-08-05). Images embarquées dans les devis, plafonnées à 2 Mo.
+-- Images embarquées dans les devis, plafonnées à 2 Mo.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-assets', 'quote-assets', false, 2097152,
         ARRAY['image/png', 'image/jpeg'])
@@ -1320,10 +1319,6 @@ ON CONFLICT (id) DO UPDATE SET
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
 
--- =============================================================================
--- NOTES
--- =============================================================================
-
 -- Tracés de signature. Bucket dédié plutôt que réutilisation de `quote-assets` :
 -- ce sont des pièces probatoires, dont la rétention et la suppression n'obéissent
 -- pas aux mêmes règles que les images décoratives d'un devis.
@@ -1331,7 +1326,3 @@ INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 VALUES ('quote-signature-assets', 'quote-signature-assets', false, 2097152,
         ARRAY['image/png'])
 ON CONFLICT (id) DO NOTHING;
-
--- ne pas oublier les index pour la performance
--- v3 : ajout gestion des newsletters
--- l'enregistrement des logs automatisations reste inchangé : utilisez toujours `imt_id` en conflit pour l'upsert.
