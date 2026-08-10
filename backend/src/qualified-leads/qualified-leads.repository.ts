@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { SUPABASE_CLIENT } from "src/config/supabase.providers";
 import { SupabaseClient } from '@supabase/supabase-js';
+import { Column } from "src/domain";
 
 @Injectable()
 export class QualifiedLeadsRepository{
@@ -32,6 +33,7 @@ export class QualifiedLeadsRepository{
                 )
             `, { count: 'exact' })
             .eq('project_id', projectId)
+            .neq('lead_status', Column.PERDU)
 
         if (search) {
             const cleanSearch = search.trim().replace(/[,()]/g, ' ');

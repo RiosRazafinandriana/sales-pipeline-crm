@@ -62,7 +62,7 @@ CREATE TABLE IF NOT EXISTS "projects" (
 	"project_name" TEXT NOT NULL,
 	"project_slug" TEXT NOT NULL UNIQUE,
 	"status" TEXT DEFAULT 'active',
-	"custom_fields" JSONB,
+	"custom_fields" JSONB, -- bien réfléchir aux propriétés propres des leads du projet avant d'insérer un projet, format JSON avec clés de propriétés aux valeurs vides
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
