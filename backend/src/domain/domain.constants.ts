@@ -2,6 +2,7 @@
 // que peuvent prendre les colonnes d'état, quel que soit le module qui les lit.
 // Aucun module feature ne possède ce vocabulaire, il ne vit donc dans aucun.
 
+// strictement équivalent aux statuts des leads
 export enum Column {
   NOUVEAU = 'nouveau',
   EN_QUALIFICATION = 'en_qualification',

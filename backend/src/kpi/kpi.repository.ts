@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
-import { StatutDevis } from 'src/domain';
+import { Column, StatutDevis } from 'src/domain';
 
 // Lignes brutes de devis nécessaires au calcul des KPI, scopées à un projet.
 // `devis_status` est typé sur l'enum par commodité de lecture, mais la colonne
@@ -60,7 +60,7 @@ export class KpiRepository {
       .from('qualified_leads')
       .select('created_at')
       .eq('project_id', projectId)
-      .gte('created_at', sinceIso);
+      .gte('created_at', sinceIso) // greater than or equal
 
     if (error) {
       this.logger.error('Erreur lors de la requête leads KPI', error);
