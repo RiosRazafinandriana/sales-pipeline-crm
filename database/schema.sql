@@ -8,6 +8,7 @@
 -- Ne pas oublier les index pour la performance
 -- v3 : ajout gestion des newsletters
 -- l'enregistrement des logs automatisations reste inchangé : utilisez toujours `imt_id` en conflit pour l'upsert.
+-- éviter au max de rédiger des commentaires uniquement quand c'est nécessaire
 
 -- CONSIGNES DE MAINTENABILITÉ :
 -- 1. Intemporalité : Rédigez uniquement des commentaires intemporels (evergreen).
