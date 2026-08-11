@@ -53,6 +53,19 @@ export interface SignatureStateView {
   hasSignedDocument: boolean;
 }
 
+interface SealParams {
+  quote: PublicQuoteRecord;
+  signature: QuoteSignatureRecord;
+  signatureImage: Buffer;
+  sourceDocument: Buffer;
+  sourceSha256: string;
+  signedAt: Date;
+  consentText: string;
+  context: SignatureRequestContext;
+  /** Identifiant de l'admin, renseigné uniquement sur une reprise. */
+  regeneratedBy?: string;
+}
+
 @Injectable()
 export class SignatureService {
   private readonly logger = new Logger(SignatureService.name);
@@ -333,22 +346,33 @@ export class SignatureService {
   /**
    * Production des documents probatoires, après que la signature est acquise.
    *
-   * Toute cette phase est tolérante à l'échec : le consentement est déjà
-   * recueilli et journalisé, et faire échouer la requête à ce stade laisserait
-   * le signataire croire que sa signature n'a pas été prise en compte alors
-   * qu'elle l'est. Un incident est journalisé et les documents restent
-   * régénérables.
+   * Tolérante à l'échec, volontairement : le consentement est déjà recueilli et
+   * journalisé, et faire échouer la requête à ce stade laisserait le signataire
+   * croire que sa signature n'a pas été prise en compte alors qu'elle l'est.
+   *
+   * En contrepartie la signature reste au statut `signed` sans document, et cet
+   * état ne se rattrape pas tout seul : `confirm()` refuse de rejouer une
+   * signature déjà acquise. La reprise passe par `reseal()`, exposée sur
+   * `POST /api/admin/signatures/:signatureId/reseal` et réservée à l'admin.
+   * L'incident est journalisé avec le marqueur `SIGNATURE_SEAL_FAILED`, pour
+   * être vu tout de suite plutôt qu'à la réclamation du client.
    */
-  private async seal(params: {
-    quote: PublicQuoteRecord;
-    signature: QuoteSignatureRecord;
-    signatureImage: Buffer;
-    sourceDocument: Buffer;
-    sourceSha256: string;
-    signedAt: Date;
-    consentText: string;
-    context: SignatureRequestContext;
-  }): Promise<QuoteSignatureRecord> {
+  private async seal(params: SealParams): Promise<QuoteSignatureRecord> {
+    try {
+      return await this.sealDocuments(params);
+    } catch (error) {
+      this.logSealFailure(params, error);
+      return params.signature;
+    }
+  }
+
+  /**
+   * Même travail, mais l'échec remonte : la reprise administrateur doit pouvoir
+   * afficher ce qui a bloqué, là où le tunnel client doit rester silencieux.
+   */
+  private async sealDocuments(
+    params: SealParams,
+  ): Promise<QuoteSignatureRecord> {
     const { quote, signature, context } = params;
     const verificationUrl = this.verificationUrl(signature.id);
     const uploaded: string[] = [];
@@ -379,7 +403,16 @@ export class SignatureService {
         signatureId: signature.id,
         type: 'evidence_sealed',
         context,
-        payload: { signedDocumentSha256: signedSha256 },
+        // Une reprise administrateur est tracée comme telle : le journal doit
+        // dire que ces documents ont été produits après coup, par un tiers, et
+        // non dans la continuité du geste du signataire.
+        payload: params.regeneratedBy
+          ? {
+              signedDocumentSha256: signedSha256,
+              regenerated: true,
+              regeneratedBy: params.regeneratedBy,
+            }
+          : { signedDocumentSha256: signedSha256 },
       });
 
       const chain = await this.audit.verifyChain(signature.id);
@@ -437,14 +470,31 @@ export class SignatureService {
 
       return finalized;
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      this.logger.error(
-        `Scellement incomplet pour la signature ${signature.id}: ${reason}`,
-      );
+      // Les fichiers déjà déposés sont retirés : les laisser ferait échouer
+      // toute reprise ultérieure, `uploadDocument` refusant d'écraser.
       await this.repository.removeDocuments(uploaded);
-
-      return signature;
+      throw error;
     }
+  }
+
+  /**
+   * Journalise un scellement manqué sous une forme repérable par une alerte.
+   *
+   * Le marqueur `SIGNATURE_SEAL_FAILED` est stable et volontairement unique dans
+   * le code : c'est sur lui que se branche une règle de notification. Sans ce
+   * signal, l'incident ne se découvrait qu'au moment où le client réclamait des
+   * documents qu'il n'avait jamais reçus.
+   */
+  private logSealFailure(params: SealParams, error: unknown): void {
+    const { quote, signature } = params;
+
+    this.logger.error(
+      `SIGNATURE_SEAL_FAILED signature=${signature.id} devis=${quote.devis_number} ` +
+        `quoteId=${quote.id} signataire=${signature.signer_email ?? 'inconnu'} : ` +
+        "la signature est acquise mais aucun document n'a pu être produit. " +
+        `Reprise : POST /api/admin/signatures/${signature.id}/reseal`,
+      error instanceof Error ? error.stack : String(error),
+    );
   }
 
   private async notifySigned(
@@ -540,6 +590,115 @@ export class SignatureService {
       content: await this.repository.downloadDocument(path),
       filename: `devis-${quote.devis_number}-${kind === 'signed' ? 'signe' : 'preuve'}.pdf`,
     };
+  }
+
+  /**
+   * Reprise d'un scellement interrompu, réservée à l'admin.
+   *
+   * Ne rejoue rien du consentement : l'identité, la mention, le tracé et
+   * l'horodatage de signature sont relus tels qu'ils ont été figés, et seuls les
+   * documents sont reproduits. C'est pour cette raison qu'elle ne passe pas par
+   * `confirm()`, qui refuserait à juste titre de signer deux fois.
+   */
+  async reseal(
+    signatureId: string,
+    adminUserId: string,
+    context: SignatureRequestContext,
+  ): Promise<{ signedDocumentSha256: string; evidenceDocumentSha256: string }> {
+    const signature = await this.repository.findById(signatureId);
+    if (!signature) {
+      throw new NotFoundException('Signature introuvable.');
+    }
+
+    if (signature.status !== 'signed') {
+      throw new ConflictException(
+        "Ce processus n'a pas abouti à une signature : il n'y a rien à sceller.",
+      );
+    }
+
+    // Garde-fou central : ne jamais reproduire les documents d'une signature
+    // déjà scellée. Le trigger en base refuserait la réécriture, mais échouer
+    // ici évite de régénérer des PDF pour rien et de brouiller le journal.
+    if (signature.signed_document_path) {
+      throw new ConflictException(
+        'Cette signature est déjà scellée : ses documents ne se régénèrent pas.',
+      );
+    }
+
+    const missing = this.missingSealInputs(signature);
+    if (missing) {
+      throw new ConflictException(
+        `Reprise impossible : ${missing} manque sur cette signature.`,
+      );
+    }
+
+    const quote = await this.quotesRepository.findPublicQuoteById(
+      signature.devis_id,
+    );
+    if (!quote) {
+      throw new NotFoundException(
+        'Le devis de cette signature est introuvable.',
+      );
+    }
+
+    const sourceDocument = await this.repository.downloadDocument(
+      signature.source_document_path as string,
+    );
+    const sourceSha256 = sha256Hex(sourceDocument);
+
+    // Le devis archivé doit être exactement celui qui a été signé. S'il a changé
+    // depuis, le reproduire graverait sur l'attestation une empreinte que le
+    // document ne vérifie plus : mieux vaut refuser et traiter l'incident.
+    if (sourceSha256 !== signature.source_document_sha256) {
+      throw new ConflictException(
+        "Le devis archivé ne correspond plus à l'empreinte enregistrée lors de " +
+          'la signature : la reprise est refusée.',
+      );
+    }
+
+    const signatureImage = await this.repository.downloadSignatureImage(
+      signature.signature_image_path as string,
+    );
+
+    // Une tentative précédente a pu déposer un fichier avant d'échouer, sans
+    // parvenir à le retirer. La base ne référençant aucun document, ce qui
+    // traîne à ces emplacements est un orphelin, et `uploadDocument` refuse
+    // d'écraser.
+    await this.repository.removeDocuments([
+      `${quote.qualified_lead_id}/${quote.id}/signe.pdf`,
+      `${quote.qualified_lead_id}/${quote.id}/preuve.pdf`,
+    ]);
+
+    const finalized = await this.sealDocuments({
+      quote,
+      signature,
+      signatureImage,
+      sourceDocument,
+      sourceSha256,
+      signedAt: new Date(signature.signed_at as string),
+      consentText: signature.consent_text as string,
+      context,
+      regeneratedBy: adminUserId,
+    });
+
+    this.logger.log(
+      `Scellement repris pour la signature ${signature.id} (devis ${quote.devis_number}) par l'admin ${adminUserId}.`,
+    );
+
+    return {
+      signedDocumentSha256: finalized.signed_document_sha256 as string,
+      evidenceDocumentSha256: finalized.evidence_document_sha256 as string,
+    };
+  }
+
+  /** Nomme la première pièce manquante, pour un message d'erreur exploitable. */
+  private missingSealInputs(signature: QuoteSignatureRecord): string | null {
+    if (!signature.source_document_path) return 'le chemin du devis signé';
+    if (!signature.source_document_sha256) return "l'empreinte du devis signé";
+    if (!signature.signature_image_path) return 'le tracé de signature';
+    if (!signature.consent_text) return 'le texte du consentement';
+    if (!signature.signed_at) return "l'horodatage de signature";
+    return null;
   }
 
   /**

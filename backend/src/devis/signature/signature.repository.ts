@@ -239,6 +239,27 @@ export class SignatureRepository {
     }
   }
 
+  /**
+   * Relit le tracé archivé. Nécessaire à la régénération d'un scellement
+   * interrompu : le tracé n'est présent qu'en mémoire pendant `confirm()`, et
+   * une reprise ultérieure n'a plus que le fichier pour le retrouver.
+   */
+  async downloadSignatureImage(path: string): Promise<Buffer> {
+    const { data, error } = await this.supabase.storage
+      .from(SIGNATURE_ASSETS_BUCKET)
+      .download(path);
+
+    if (error || !data) {
+      this.fail(
+        'downloadSignatureImage',
+        `${path}: ${error?.message ?? 'contenu vide'}`,
+        "Le tracé de signature n'a pas pu être récupéré.",
+      );
+    }
+
+    return Buffer.from(await data.arrayBuffer());
+  }
+
   async uploadSignatureImage(path: string, content: Buffer): Promise<void> {
     const { error } = await this.supabase.storage
       .from(SIGNATURE_ASSETS_BUCKET)
