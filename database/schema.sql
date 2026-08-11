@@ -1053,6 +1053,9 @@ AS $$
 DECLARE
     v_column TEXT;
 BEGIN
+    -- Les chemins sont gelés au même titre que les empreintes : garder
+    -- l'empreinte intacte en faisant pointer le chemin sur un autre fichier
+    -- reviendrait au même résultat pour qui veut substituer un document.
     v_column := CASE
         WHEN OLD.source_document_sha256 IS NOT NULL
              AND NEW.source_document_sha256 IS DISTINCT FROM OLD.source_document_sha256
