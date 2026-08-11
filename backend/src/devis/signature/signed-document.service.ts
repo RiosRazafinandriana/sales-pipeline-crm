@@ -1,15 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+import {
+  PDFDocument,
+  StandardFonts,
+  rgb,
+  type PDFFont,
+  type PDFPage,
+} from 'pdf-lib';
+import {
+  SIGNATURE_BLOCK,
+  SIGNATURE_BLOCK_TOP,
+} from '../documents/document-layout';
 import { toWinAnsi, wrapText } from './pdf-text.util';
-
-const PAGE_WIDTH = 595.28;
-const PAGE_HEIGHT = 841.89;
-const MARGIN = 48;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
 const INK = rgb(0.05, 0.1, 0.08);
 const MUTED = rgb(0.42, 0.47, 0.44);
 const ACCENT = rgb(0.11, 0.55, 0.45);
+
+/** Retrait vertical depuis le haut de la zone réservée. */
+const PADDING = 10;
+const INNER_WIDTH = SIGNATURE_BLOCK.width;
 
 export interface SignedDocumentInput {
   sourceDocument: Buffer;
@@ -28,12 +37,23 @@ export interface SignedDocumentInput {
 }
 
 /**
- * Appose une page d'attestation à la fin du devis d'origine.
+ * Appose la signature dans la zone que le devis lui a réservée.
  *
- * Le document source n'est jamais modifié : ses pages sont recopiées telles
- * quelles, et l'attestation est ajoutée après. C'est ce qui permet d'affirmer
- * que l'empreinte du document présenté au signataire correspond bien à celle
- * consignée dans la preuve.
+ * Aucune page n'est ajoutée. Le devis pagine librement, un tableau de
+ * prestations long s'étalant sur autant de pages qu'il faut, mais la signature
+ * vient toujours en dernier : elle est dessinée sur la dernière page, à
+ * l'emplacement convenu dans `document-layout.ts`.
+ *
+ * Les pages sources sont recopiées sans être retouchées ailleurs que dans cette
+ * zone : le devis que le signataire a lu reste intégralement lisible dans le
+ * document signé, et son empreinte figure au dossier de preuve.
+ *
+ * Le bloc se limite à ce que le signataire a produit, la mention recopiée et le
+ * tracé. Tout le reste (identité, consentement, empreintes, adresse IP, journal
+ * d'audit, mention eIDAS) constitue le dossier de preuve, remis au signataire en
+ * même temps que ce document. Seule subsiste, en pied de bloc, la ligne qui
+ * porte l'identifiant et l'adresse de vérification, sans laquelle le porteur du
+ * PDF n'aurait aucun moyen de contrôler quoi que ce soit.
  */
 @Injectable()
 export class SignedDocumentService {
@@ -50,30 +70,48 @@ export class SignedDocumentService {
       bold: await document.embedFont(StandardFonts.HelveticaBold),
     };
 
-    await this.drawCertificatePage(document, fonts, input);
+    // La zone réservée est en bas de la dernière page : c'est là que le
+    // générateur du devis l'a placée, après les totaux et les conditions.
+    const target = pages[pages.length - 1];
+    if (!target) {
+      throw new Error('Le devis source ne contient aucune page à signer.');
+    }
+
+    await this.drawSignatureBlock(document, target, fonts, input);
 
     return Buffer.from(await document.save());
   }
 
-  private async drawCertificatePage(
+  private async drawSignatureBlock(
     document: PDFDocument,
+    page: PDFPage,
     fonts: { regular: PDFFont; bold: PDFFont },
     input: SignedDocumentInput,
   ): Promise<void> {
-    const page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-    let cursor = PAGE_HEIGHT - MARGIN;
+    // La zone est recouverte en blanc, cadre compris : elle n'est plus en
+    // attente, et le libellé posé à la création n'a plus lieu d'être.
+    page.drawRectangle({
+      x: SIGNATURE_BLOCK.x - 2,
+      y: SIGNATURE_BLOCK.bottom - 2,
+      width: SIGNATURE_BLOCK.width + 4,
+      height: SIGNATURE_BLOCK.height + 4,
+      color: rgb(1, 1, 1),
+    });
+
+    const left = SIGNATURE_BLOCK.x;
+    let cursor = SIGNATURE_BLOCK_TOP - PADDING;
 
     const write = (
       text: string,
       options: { font?: PDFFont; size?: number; color?: typeof INK } = {},
     ) => {
       const font = options.font ?? fonts.regular;
-      const size = options.size ?? 9.5;
+      const size = options.size ?? 9;
 
-      for (const line of wrapText(text, font, size, CONTENT_WIDTH)) {
-        cursor -= size + 3.5;
+      for (const line of wrapText(text, font, size, INNER_WIDTH)) {
+        cursor -= size + 3;
         page.drawText(line, {
-          x: MARGIN,
+          x: left,
           y: cursor,
           font,
           size,
@@ -82,107 +120,66 @@ export class SignedDocumentService {
       }
     };
 
-    const section = (title: string) => {
-      cursor -= 14;
-      write(title, { font: fonts.bold, size: 8, color: ACCENT });
-      cursor -= 2;
-    };
-
-    write('Attestation de signature électronique', {
+    write('MENTION RECOPIÉE PAR LE SIGNATAIRE', {
       font: fonts.bold,
-      size: 17,
+      size: 7.5,
+      color: ACCENT,
     });
-    write(`Devis ${input.quoteNumber}`, { size: 10.5, color: MUTED });
+    write(toWinAnsi(input.handwrittenMention), { size: 9 });
 
     cursor -= 8;
-    page.drawLine({
-      start: { x: MARGIN, y: cursor },
-      end: { x: PAGE_WIDTH - MARGIN, y: cursor },
-      thickness: 0.8,
+    write('SIGNATURE MANUSCRITE', {
+      font: fonts.bold,
+      size: 7.5,
       color: ACCENT,
     });
 
-    section('SIGNATAIRE');
-    write(`${input.signerFullName} · ${input.signerRole}`, {
-      font: fonts.bold,
-      size: 10.5,
-    });
-    write(input.signerEmail, { color: MUTED });
-
-    section('MENTION RECOPIÉE PAR LE SIGNATAIRE');
-    write(input.handwrittenMention, { size: 10 });
-
-    section('SIGNATURE MANUSCRITE');
-    await this.drawSignatureImage(document, page, input.signatureImage, () => {
-      const top = cursor - 6;
-      cursor -= 82;
-      return top;
+    await this.drawSignatureImage(document, page, input.signatureImage, {
+      x: left,
+      top: cursor - 4,
     });
 
-    section('CONSENTEMENT RECUEILLI');
-    write(input.consentText, { size: 8.5, color: MUTED });
-
-    section('ÉLÉMENTS DE PREUVE');
-    write(`Identifiant de signature : ${input.signatureId}`, { size: 8.5 });
-    write(`Horodatage (UTC) : ${input.signedAt.toISOString()}`, { size: 8.5 });
-    write(
-      `Horodatage (Europe/Paris) : ${new Intl.DateTimeFormat('fr-FR', {
-        dateStyle: 'full',
-        timeStyle: 'long',
-        timeZone: 'Europe/Paris',
-      }).format(input.signedAt)}`,
-      { size: 8.5 },
-    );
-    write(`Adresse IP du signataire : ${input.ip ?? 'non disponible'}`, {
-      size: 8.5,
-    });
-    // L'empreinte publiée est celle du document soumis au signataire, la seule
-    // qui puisse figurer ici : un document ne peut pas contenir son propre
-    // haché. Celle du document signé figure dans le dossier de preuve.
-    write('Empreinte SHA-256 du devis présenté au signataire :', { size: 8.5 });
-    write(input.sourceDocumentSha256, { font: fonts.bold, size: 8 });
-    // Ce document est classé par un client ordinaire : une suite de soixante-
-    // quatre caractères sans explication intrigue plus qu'elle ne rassure.
-    write(
-      "Cette empreinte identifie le document de façon unique. Elle permet de vérifier, à tout moment, qu'il n'a pas été modifié depuis la signature.",
-      { size: 7.5, color: MUTED },
-    );
-
-    section('VÉRIFICATION');
-    write(
-      "L'intégrité de ce document et de son journal d'audit peut être vérifiée à l'adresse suivante :",
-      { size: 8.5, color: MUTED },
-    );
-    write(input.verificationUrl, { font: fonts.bold, size: 8.5 });
-
-    cursor -= 16;
-    write(
+    // Seul repère conservé hors du bloc : sans lui, le porteur du document
+    // n'aurait aucun moyen d'atteindre la vérification. Tout le reste (identité,
+    // consentement, empreintes, adresse IP, journal) constitue le dossier de
+    // preuve, remis au signataire avec ce document.
+    page.drawText(
       toWinAnsi(
-        "Signature électronique simple au sens du règlement eIDAS (UE) n° 910/2014. Établie conformément aux articles 1366 et 1367 du Code civil : identification du signataire, intégrité du document et journal d'audit horodaté.",
+        `Signature électronique · ${input.signatureId} · ${input.verificationUrl}`,
       ),
-      { size: 7.5, color: MUTED },
+      {
+        x: left,
+        y: SIGNATURE_BLOCK.bottom - 1,
+        size: 6,
+        font: fonts.regular,
+        color: MUTED,
+      },
     );
   }
 
+  /**
+   * Le tracé est borné en hauteur comme en largeur : venu d'un canvas de
+   * navigateur, il arrive dans des dimensions imprévisibles et déborderait de la
+   * zone réservée, donc sur les conditions de vente juste au-dessus.
+   */
   private async drawSignatureImage(
     document: PDFDocument,
-    page: ReturnType<PDFDocument['addPage']>,
+    page: PDFPage,
     image: Buffer,
-    reserveSpace: () => number,
+    position: { x: number; top: number },
   ): Promise<void> {
     const embedded = await document.embedPng(image);
-    const maxWidth = 220;
-    const maxHeight = 70;
+    const maxWidth = SIGNATURE_BLOCK.width / 2 - PADDING * 2;
+    const maxHeight = 34;
     const scale = Math.min(
       maxWidth / embedded.width,
       maxHeight / embedded.height,
       1,
     );
-    const top = reserveSpace();
 
     page.drawImage(embedded, {
-      x: MARGIN,
-      y: top - embedded.height * scale,
+      x: position.x,
+      y: position.top - embedded.height * scale,
       width: embedded.width * scale,
       height: embedded.height * scale,
     });

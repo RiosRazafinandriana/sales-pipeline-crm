@@ -2,11 +2,18 @@ import { Injectable } from '@nestjs/common';
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
-
-const PAGE_WIDTH = 595.28;
-const PAGE_HEIGHT = 841.89;
-const MARGIN = 48;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+import {
+  CONTENT_FLOOR,
+  CONTENT_WIDTH,
+  FOOTER_RULE_Y,
+  MARGIN,
+  MAX_INTRODUCTION_LINES,
+  MAX_TERMS_LINES,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  SIGNATURE_BLOCK,
+  TOTALS_BLOCK_HEIGHT,
+} from './document-layout';
 
 export interface QuoteDocumentInput {
   quoteNumber: string;
@@ -65,32 +72,41 @@ export class QuoteDocumentService {
     y = this.drawSubject(page, fonts, input, y, accent);
     y = this.drawLineHeader(page, fonts, y, accent);
 
-    for (const item of input.lineItems) {
-      const descriptionLines = this.wrapText(
-        item.description,
-        fonts.regular,
-        9,
-        260,
-      );
-      const rowHeight = Math.max(32, descriptionLines.length * 12 + 14);
-
-      if (y - rowHeight < 175) {
+    // Le tableau des prestations pagine autant que nécessaire : un devis long
+    // s'étale sur plusieurs pages plutôt que d'être tronqué ou refusé.
+    for (const row of this.measureLineItems(input.lineItems, fonts.regular)) {
+      if (y - row.height < FOOTER_RULE_Y + 24) {
         page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
         y = this.drawContinuationHeader(page, fonts, input, accent);
         y = this.drawLineHeader(page, fonts, y, accent);
       }
 
-      this.drawLineItem(page, fonts, item, descriptionLines, y, rowHeight);
-      y -= rowHeight;
+      this.drawLineItem(
+        page,
+        fonts,
+        row.item,
+        row.descriptionLines,
+        y,
+        row.height,
+      );
+      y -= row.height;
     }
 
-    if (y < 300) {
+    // Totaux, conditions et signature vont ensemble sur la dernière page : les
+    // séparer laisserait le client signer une page qui ne porte pas le montant.
+    const closing =
+      TOTALS_BLOCK_HEIGHT +
+      this.termsHeight(input.terms, fonts.regular) +
+      CONTENT_FLOOR;
+
+    if (y - closing < 0) {
       page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
       y = this.drawContinuationHeader(page, fonts, input, accent);
     }
 
     y = this.drawTotals(page, fonts, input, y, accent);
     this.drawTermsAndFooter(page, fonts, input, y, accent);
+    this.drawSignatureZone(page, fonts, accent);
 
     document.setTitle(`Devis ${input.quoteNumber}`);
     document.setAuthor(input.template.issuerName);
@@ -99,6 +115,67 @@ export class QuoteDocumentService {
     document.setCreationDate(input.createdAt);
 
     return Buffer.from(await document.save());
+  }
+
+  /**
+   * Mesure chaque ligne avant tout tracé : la hauteur dépend du nombre de lignes
+   * de description, donc de la police, et ne peut pas être devinée en amont.
+   */
+  private measureLineItems(
+    items: QuoteLineItemDto[],
+    font: PDFFont,
+  ): Array<{
+    item: QuoteLineItemDto;
+    descriptionLines: string[];
+    height: number;
+  }> {
+    return items.map((item) => {
+      const descriptionLines = this.wrapText(item.description, font, 9, 260);
+      return {
+        item,
+        descriptionLines,
+        height: Math.max(32, descriptionLines.length * 12 + 14),
+      };
+    });
+  }
+
+  private termsHeight(terms: string, font: PDFFont): number {
+    if (!terms) return 0;
+
+    const lines = Math.min(
+      this.wrapText(terms, font, 8, CONTENT_WIDTH).length,
+      MAX_TERMS_LINES,
+    );
+
+    return 15 + lines * 11;
+  }
+
+  /**
+   * Emplacement où la signature viendra s'apposer. Dessiné dès la création :
+   * sur le devis non signé il annonce ce qui est attendu, et il garantit que le
+   * contenu n'a pas empiété sur la zone que le scellement va remplir.
+   */
+  private drawSignatureZone(
+    page: PDFPage,
+    fonts: FontSet,
+    accent: ReturnType<typeof rgb>,
+  ): void {
+    page.drawRectangle({
+      x: SIGNATURE_BLOCK.x,
+      y: SIGNATURE_BLOCK.bottom,
+      width: SIGNATURE_BLOCK.width,
+      height: SIGNATURE_BLOCK.height,
+      borderColor: rgb(0.82, 0.85, 0.84),
+      borderWidth: 0.8,
+    });
+
+    page.drawText('SIGNATURE DU CLIENT', {
+      x: SIGNATURE_BLOCK.x + 12,
+      y: SIGNATURE_BLOCK.bottom + SIGNATURE_BLOCK.height - 15,
+      size: 8,
+      font: fonts.bold,
+      color: accent,
+    });
   }
 
   private drawHeader(
@@ -274,7 +351,7 @@ export class QuoteDocumentService {
         9,
         CONTENT_WIDTH,
       );
-      introLines.slice(0, 6).forEach((line, index) => {
+      introLines.slice(0, MAX_INTRODUCTION_LINES).forEach((line, index) => {
         page.drawText(line, {
           x: MARGIN,
           y: nextY - 5 - index * 13,
@@ -283,7 +360,7 @@ export class QuoteDocumentService {
           color: rgb(0.32, 0.36, 0.35),
         });
       });
-      nextY -= Math.min(introLines.length, 6) * 13 + 12;
+      nextY -= Math.min(introLines.length, MAX_INTRODUCTION_LINES) * 13 + 12;
     }
 
     return nextY - 10;
@@ -472,7 +549,7 @@ export class QuoteDocumentService {
         color: accent,
       });
       const lines = this.wrapText(input.terms, fonts.regular, 8, CONTENT_WIDTH);
-      lines.slice(0, 7).forEach((line, index) => {
+      lines.slice(0, MAX_TERMS_LINES).forEach((line, index) => {
         page.drawText(line, {
           x: MARGIN,
           y: y - 15 - index * 11,
@@ -484,8 +561,8 @@ export class QuoteDocumentService {
     }
 
     page.drawLine({
-      start: { x: MARGIN, y: 48 },
-      end: { x: PAGE_WIDTH - MARGIN, y: 48 },
+      start: { x: MARGIN, y: FOOTER_RULE_Y },
+      end: { x: PAGE_WIDTH - MARGIN, y: FOOTER_RULE_Y },
       color: rgb(0.86, 0.88, 0.87),
       thickness: 0.6,
     });

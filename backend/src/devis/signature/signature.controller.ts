@@ -10,7 +10,11 @@ import {
 } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Response } from 'express';
+import { CurrentUser } from 'src/auth/current-user.decorator';
+import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { Public } from 'src/auth/public.decorator';
+import { Roles } from 'src/auth/roles.decorator';
+import { RolesGuard } from 'src/auth/roles.guard';
 import {
   CurrentRequestContext,
   type RequestContext,
@@ -114,10 +118,39 @@ export class SignatureController {
 export class SignatureVerificationController {
   constructor(private readonly service: SignatureService) {}
 
+  // Quota resserré depuis que la vérification relit les documents archivés pour
+  // recalculer leur empreinte : chaque appel télécharge deux PDF depuis le
+  // stockage, ce qui en ferait sinon un levier d'amplification sur une route
+  // publique. Douze contrôles par minute restent largement au-delà de l'usage
+  // réel, qui est de consulter la page une fois.
   @Get(':signatureId/verify')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
   async verify(@Param('signatureId', ParseUUIDPipe) signatureId: string) {
     const data = await this.service.verify(signatureId);
+    return { success: true, data };
+  }
+}
+
+/**
+ * Reprise d'un scellement interrompu.
+ *
+ * Réservée à l'admin : elle produit des pièces probatoires en dehors du geste
+ * du signataire, ce qui n'a rien d'une opération courante et doit rester
+ * attribuable. Le journal d'audit en garde trace, marquée comme régénération.
+ */
+@Roles('admin')
+@UseGuards(RolesGuard)
+@Controller('api/admin/signatures')
+export class SignatureAdminController {
+  constructor(private readonly service: SignatureService) {}
+
+  @Post(':signatureId/reseal')
+  async reseal(
+    @Param('signatureId', ParseUUIDPipe) signatureId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @CurrentRequestContext() context: RequestContext,
+  ) {
+    const data = await this.service.reseal(signatureId, user.id, context);
     return { success: true, data };
   }
 }

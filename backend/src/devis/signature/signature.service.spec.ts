@@ -151,6 +151,11 @@ class Harness {
         if (!content) throw new Error(`Document absent: ${path}`);
         return Promise.resolve(content);
       },
+      downloadSignatureImage: (path: string) => {
+        const content = this.storage.get(path);
+        if (!content) throw new Error(`Tracé absent: ${path}`);
+        return Promise.resolve(content);
+      },
       uploadDocument: (path: string, content: Buffer) => {
         // Reproduit `upsert: false` : une double signature doit échouer.
         if (this.storage.has(path)) throw new Error(`Collision: ${path}`);
@@ -204,6 +209,7 @@ class Harness {
         this.quote = { ...this.quote, devis_status: StatutDevis.SIGNE };
         return Promise.resolve();
       },
+      findPublicQuoteById: () => Promise.resolve(this.quote),
     } as unknown as CommercialQuotesRepository;
 
     const mailer = {
@@ -240,8 +246,9 @@ describe('Tunnel de signature, de bout en bout', () => {
     sourcePdf = await buildSourceQuotePdf();
   });
 
-  async function runNominalFlow() {
+  async function runNominalFlow(prepare?: (harness: Harness) => void) {
     const harness = new Harness(sourcePdf);
+    prepare?.(harness);
     const service = harness.build();
 
     await service.getState(TOKEN, CONTEXT);
@@ -325,6 +332,44 @@ describe('Tunnel de signature, de bout en bout', () => {
     expect(verdict.signerFullName).toBe('Camille Roux');
   });
 
+  it('relit les documents archivés et confirme leur intégrité', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signatureId = (harness.signature as QuoteSignatureRecord).id;
+
+    await expect(service.verify(signatureId)).resolves.toMatchObject({
+      sourceDocumentIntegrity: 'intact',
+      signedDocumentIntegrity: 'intact',
+    });
+  });
+
+  it('détecte un devis signé remplacé dans le stockage', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signatureId = (harness.signature as QuoteSignatureRecord).id;
+
+    // Scénario : quelqu'un substitue le PDF archivé sans toucher à la base.
+    // L'empreinte enregistrée ne décrit plus le fichier, la page doit le dire.
+    harness.storage.set(
+      'lead-1/devis-1/signe.pdf',
+      Buffer.from('un tout autre document'),
+    );
+
+    await expect(service.verify(signatureId)).resolves.toMatchObject({
+      signedDocumentIntegrity: 'altered',
+      chainValid: true,
+    });
+  });
+
+  it('signale un document archivé devenu introuvable', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signatureId = (harness.signature as QuoteSignatureRecord).id;
+
+    harness.storage.delete('lead-1/devis-1/signe.pdf');
+
+    await expect(service.verify(signatureId)).resolves.toMatchObject({
+      signedDocumentIntegrity: 'missing',
+    });
+  });
+
   it('détecte une réécriture du journal, comme le ferait une altération en base', async () => {
     const { harness, service } = await runNominalFlow();
     const signatureId = (harness.signature as QuoteSignatureRecord).id;
@@ -367,14 +412,33 @@ describe('Tunnel de signature, de bout en bout', () => {
     );
   });
 
+  it('publie les deux empreintes distinctes sur la vérification publique', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signature = harness.signature as QuoteSignatureRecord;
+
+    const verdict = await service.verify(signature.id);
+
+    expect(verdict.sourceDocumentSha256).toBe(
+      createHash('sha256').update(sourcePdf).digest('hex'),
+    );
+    expect(verdict.signedDocumentSha256).toBe(
+      createHash('sha256')
+        .update(harness.storage.get('lead-1/devis-1/signe.pdf') as Buffer)
+        .digest('hex'),
+    );
+    // N'en publier qu'une conduisait le lecteur à comparer son PDF à
+    // l'empreinte du devis nu, puis à conclure à tort à une altération.
+    expect(verdict.sourceDocumentSha256).not.toBe(verdict.signedDocumentSha256);
+  });
+
   it('conserve le devis d’origine dans le document signé', async () => {
     const { harness } = await runNominalFlow();
     const signed = await PDFDocument.load(
       harness.storage.get('lead-1/devis-1/signe.pdf') as Buffer,
     );
 
-    // La page du devis, plus la page d'attestation.
-    expect(signed.getPageCount()).toBe(2);
+    // La signature s'appose sur le devis : le nombre de pages ne bouge pas.
+    expect(signed.getPageCount()).toBe(1);
   });
 
   it('bascule le devis en signé côté CRM', async () => {
@@ -382,6 +446,120 @@ describe('Tunnel de signature, de bout en bout', () => {
 
     expect(harness.quote.devis_status).toBe(StatutDevis.SIGNE);
     expect(harness.acceptedAt).not.toBeNull();
+  });
+
+  describe('reprise d’un scellement interrompu', () => {
+    const ADMIN_ID = 'admin-1';
+    const SIGNED_PATH = 'lead-1/devis-1/signe.pdf';
+
+    /**
+     * Un fichier déjà présent à l'emplacement du devis signé fait échouer le
+     * dépôt, `uploadDocument` refusant d'écraser. C'est le scénario réel d'un
+     * scellement interrompu : la signature est acquise, les documents non.
+     */
+    function runFlowWithFailedSeal() {
+      return runNominalFlow((harness) => {
+        harness.storage.set(SIGNED_PATH, Buffer.from('depot orphelin'));
+      });
+    }
+
+    it('laisse la signature acquise mais dépourvue de documents', async () => {
+      const { harness, service, state } = await runFlowWithFailedSeal();
+      const signature = harness.signature as QuoteSignatureRecord;
+
+      expect(state.status).toBe('signed');
+      expect(state.hasSignedDocument).toBe(false);
+      expect(signature.signed_document_path).toBeNull();
+      expect(signature.source_document_sha256).not.toBeNull();
+
+      // Le devis d'origine, lui, reste intact et vérifiable.
+      await expect(service.verify(signature.id)).resolves.toMatchObject({
+        sourceDocumentIntegrity: 'intact',
+        signedDocumentIntegrity: 'not_sealed',
+      });
+    });
+
+    it('reproduit les deux documents et les remet au signataire', async () => {
+      const { harness, service } = await runFlowWithFailedSeal();
+      const signature = harness.signature as QuoteSignatureRecord;
+
+      const result = await service.reseal(signature.id, ADMIN_ID, CONTEXT);
+
+      expect(result.signedDocumentSha256).toHaveLength(64);
+      expect(result.evidenceDocumentSha256).toHaveLength(64);
+      expect(harness.storage.has(SIGNED_PATH)).toBe(true);
+      expect(harness.storage.has('lead-1/devis-1/preuve.pdf')).toBe(true);
+
+      const notification = harness.mails.at(-1);
+      expect(notification?.to).toBe('camille@example.test');
+      expect(notification?.attachments).toHaveLength(2);
+    });
+
+    it('scelle sur l’empreinte figée à la signature, pas sur un recalcul', async () => {
+      const { harness, service } = await runFlowWithFailedSeal();
+      const signature = harness.signature as QuoteSignatureRecord;
+      const sourceSha256 = signature.source_document_sha256;
+
+      await service.reseal(signature.id, ADMIN_ID, CONTEXT);
+
+      const resealed = harness.signature as QuoteSignatureRecord;
+      expect(resealed.source_document_sha256).toBe(sourceSha256);
+      expect(resealed.signed_document_sha256).toBe(
+        createHash('sha256')
+          .update(harness.storage.get(SIGNED_PATH) as Buffer)
+          .digest('hex'),
+      );
+    });
+
+    it('marque la reprise dans le journal d’audit', async () => {
+      const { harness, service } = await runFlowWithFailedSeal();
+      const signature = harness.signature as QuoteSignatureRecord;
+
+      await service.reseal(signature.id, ADMIN_ID, CONTEXT);
+
+      const sealed = harness.events.filter((e) => e.type === 'evidence_sealed');
+      expect(sealed).toHaveLength(1);
+      expect(sealed[0].payload).toMatchObject({
+        regenerated: true,
+        regeneratedBy: ADMIN_ID,
+      });
+    });
+
+    it('laisse la chaîne d’audit vérifiable après la reprise', async () => {
+      const { harness, service } = await runFlowWithFailedSeal();
+      const signature = harness.signature as QuoteSignatureRecord;
+
+      await service.reseal(signature.id, ADMIN_ID, CONTEXT);
+
+      await expect(service.verify(signature.id)).resolves.toMatchObject({
+        chainValid: true,
+      });
+    });
+
+    it('refuse de régénérer les documents d’une signature déjà scellée', async () => {
+      const { harness, service } = await runNominalFlow();
+      const signature = harness.signature as QuoteSignatureRecord;
+
+      await expect(
+        service.reseal(signature.id, ADMIN_ID, CONTEXT),
+      ).rejects.toThrow(/déjà scellée/);
+    });
+
+    it('refuse la reprise si le devis archivé a changé depuis la signature', async () => {
+      const { harness, service } = await runFlowWithFailedSeal();
+      const signature = harness.signature as QuoteSignatureRecord;
+
+      // Le devis est remplacé dans le stockage : l'empreinte figée à la
+      // signature ne décrit plus le fichier qu'on s'apprête à sceller.
+      harness.storage.set(
+        'lead-1/devis-1/devis.pdf',
+        Buffer.from('un autre devis'),
+      );
+
+      await expect(
+        service.reseal(signature.id, ADMIN_ID, CONTEXT),
+      ).rejects.toThrow(/ne correspond plus/);
+    });
   });
 
   describe('refus des parcours incomplets', () => {

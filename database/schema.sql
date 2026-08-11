@@ -1042,6 +1042,53 @@ BEGIN
 END;
 $$;
 
+-- Écriture unique sur les colonnes probatoires : une colonne encore NULL peut
+-- être renseignée, une colonne déjà renseignée ne change plus. Le scellement se
+-- faisant en deux UPDATE dont le second a lieu alors que le statut vaut déjà
+-- 'signed', une règle indexée sur le statut bloquerait les signatures légitimes.
+CREATE OR REPLACE FUNCTION public.quote_signatures_freeze_evidence()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_column TEXT;
+BEGIN
+    -- Les chemins sont gelés au même titre que les empreintes : garder
+    -- l'empreinte intacte en faisant pointer le chemin sur un autre fichier
+    -- reviendrait au même résultat pour qui veut substituer un document.
+    v_column := CASE
+        WHEN OLD.source_document_sha256 IS NOT NULL
+             AND NEW.source_document_sha256 IS DISTINCT FROM OLD.source_document_sha256
+            THEN 'source_document_sha256'
+        WHEN OLD.source_document_path IS NOT NULL
+             AND NEW.source_document_path IS DISTINCT FROM OLD.source_document_path
+            THEN 'source_document_path'
+        WHEN OLD.signed_document_sha256 IS NOT NULL
+             AND NEW.signed_document_sha256 IS DISTINCT FROM OLD.signed_document_sha256
+            THEN 'signed_document_sha256'
+        WHEN OLD.signed_document_path IS NOT NULL
+             AND NEW.signed_document_path IS DISTINCT FROM OLD.signed_document_path
+            THEN 'signed_document_path'
+        WHEN OLD.evidence_document_sha256 IS NOT NULL
+             AND NEW.evidence_document_sha256 IS DISTINCT FROM OLD.evidence_document_sha256
+            THEN 'evidence_document_sha256'
+        WHEN OLD.evidence_document_path IS NOT NULL
+             AND NEW.evidence_document_path IS DISTINCT FROM OLD.evidence_document_path
+            THEN 'evidence_document_path'
+        ELSE NULL
+    END;
+
+    IF v_column IS NOT NULL THEN
+        RAISE EXCEPTION
+            'quote_signatures.% est scellee : une piece probatoire ne se reecrit pas (signature %).',
+            v_column, OLD.id
+            USING ERRCODE = 'restrict_violation';
+    END IF;
+
+    RETURN NEW;
+END;
+$$;
+
 -- Les mutations sont publiées dans un canal Supabase privé. Le backend est le
 -- seul abonné à ce canal et retransmet ensuite les événements via SSE aux
 -- commerciaux autorisés sur le projet.
@@ -1196,6 +1243,11 @@ DROP TRIGGER IF EXISTS quote_signature_events_no_rewrite ON quote_signature_even
 CREATE TRIGGER quote_signature_events_no_rewrite
 BEFORE UPDATE OR DELETE ON quote_signature_events
 FOR EACH ROW EXECUTE FUNCTION public.quote_signature_events_append_only();
+
+DROP TRIGGER IF EXISTS quote_signatures_evidence_no_rewrite ON quote_signatures;
+CREATE TRIGGER quote_signatures_evidence_no_rewrite
+BEFORE UPDATE ON quote_signatures
+FOR EACH ROW EXECUTE FUNCTION public.quote_signatures_freeze_evidence();
 
 -- =============================================================================
 -- PERMISSIONS (GRANT/REVOKE)

@@ -1,8 +1,33 @@
 import { createHash } from 'node:crypto';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { QuoteDocumentService } from '../documents/quote-document.service';
+import type { QuoteTemplateView } from '../templates/quote-template.service';
 import { EvidenceDocumentService } from './evidence-document.service';
 import type { SignatureEventRecord } from './signature-audit.repository';
 import { SignedDocumentService } from './signed-document.service';
+
+const QUOTE_TEMPLATE: QuoteTemplateView = {
+  id: 'template-id',
+  projectId: 'project-id',
+  name: 'Modèle principal',
+  issuerName: 'XR Technologie',
+  issuerAddress: '1 rue de Paris\n75000 Paris',
+  issuerEmail: 'contact@example.com',
+  issuerPhone: '+33 1 02 03 04 05',
+  issuerRegistration: 'SIRET 123 456 789',
+  defaultSubject: 'Proposition',
+  defaultIntroduction: '',
+  defaultTerms: '',
+  footerText: 'Merci pour votre confiance.',
+  currency: 'EUR',
+  defaultTaxRate: 20,
+  validityDays: 30,
+  accentColor: '#1F7A5C',
+  defaultLineItems: [],
+  logoUrl: null,
+  coverImageUrl: null,
+  updatedAt: new Date().toISOString(),
+};
 
 /** Un devis source minimal de deux pages, pour vérifier qu'elles sont conservées. */
 async function buildSourceQuote(): Promise<Buffer> {
@@ -51,13 +76,83 @@ describe('SignedDocumentService', () => {
     verificationUrl: 'https://app.test/devis/verification/4d1f6a5e',
   };
 
-  it('conserve les pages du devis et ajoute une page d’attestation', async () => {
+  it('signe sans ajouter de page au devis', async () => {
     const source = await buildSourceQuote();
 
     const signed = await service.generate({ ...input, sourceDocument: source });
     const reopened = await PDFDocument.load(signed);
 
-    expect(reopened.getPageCount()).toBe(3);
+    // La signature s'appose dans la zone réservée du devis : elle n'ajoute plus
+    // de page d'attestation.
+    expect(reopened.getPageCount()).toBe(2);
+    expect(reopened.getPageCount()).toBe(
+      (await PDFDocument.load(source)).getPageCount(),
+    );
+  });
+
+  it('signe un devis long sans changer sa pagination', async () => {
+    // Un devis de prestations peut courir sur plusieurs pages : la signature
+    // reste en dernier et n'en ajoute aucune.
+    const source = await PDFDocument.create();
+    const font = await source.embedFont(StandardFonts.Helvetica);
+    for (let index = 1; index <= 4; index += 1) {
+      source
+        .addPage([595.28, 841.89])
+        .drawText(`Page ${index}`, { x: 48, y: 780, font, size: 12 });
+    }
+
+    const signed = await service.generate({
+      ...input,
+      sourceDocument: Buffer.from(await source.save()),
+    });
+
+    expect((await PDFDocument.load(signed)).getPageCount()).toBe(4);
+  });
+
+  it('appose la signature sur un vrai devis, quel que soit son nombre de lignes', async () => {
+    // Vérification de bout en bout du contrat de mise en page : le générateur
+    // réserve la zone en bas de la dernière page, le scellement la remplit.
+    // Si le contenu débordait sur cette zone, ou si la dernière page changeait,
+    // c'est ici que ça se verrait.
+    const quotes = new QuoteDocumentService();
+
+    for (const lineCount of [1, 12, 25, 40]) {
+      const lineItems = Array.from({ length: lineCount }, (_, index) => ({
+        description: `Prestation ${index + 1} : accompagnement et suivi`,
+        quantity: 1,
+        unitPriceHt: 950,
+      }));
+      const subtotalHt = lineItems.length * 950;
+
+      const source = await quotes.generate({
+        quoteNumber: 'DEV-2026-A1B2C3D4',
+        createdAt: SIGNED_AT,
+        validUntil: SIGNED_AT,
+        customer: {
+          name: 'Camille Roux',
+          email: 'camille@example.test',
+          phone: '+33 6 12 34 45 12',
+        },
+        subject: 'Accompagnement',
+        introduction: '',
+        terms: 'Acompte de 30 % à la commande.',
+        lineItems,
+        taxRate: 20,
+        subtotalHt,
+        taxAmount: subtotalHt * 0.2,
+        totalTtc: subtotalHt * 1.2,
+        template: QUOTE_TEMPLATE,
+      });
+
+      const signed = await service.generate({
+        ...input,
+        sourceDocument: source,
+      });
+
+      expect((await PDFDocument.load(signed)).getPageCount()).toBe(
+        (await PDFDocument.load(source)).getPageCount(),
+      );
+    }
   });
 
   it('produit un PDF valide et non vide', async () => {

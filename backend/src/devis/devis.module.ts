@@ -17,6 +17,7 @@ import { PublicQuotesController } from './public/public-quotes.controller';
 import { PublicQuotesService } from './public/public-quotes.service';
 import { PublicQuoteTokenResolver } from './public/public-quote-token.resolver';
 import {
+  SignatureAdminController,
   SignatureController,
   SignatureVerificationController,
 } from './signature/signature.controller';
@@ -48,6 +49,7 @@ import { KanbanModule } from 'src/kanban/kanban.module';
     PublicQuotesController,
     SignatureController,
     SignatureVerificationController,
+    SignatureAdminController,
   ],
   providers: [
     DevisService,
