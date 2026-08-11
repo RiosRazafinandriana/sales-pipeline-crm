@@ -71,7 +71,17 @@ export interface CreateSignatureInput {
   status?: QuoteSignatureStatus;
 }
 
-/** Sous-ensemble modifiable : `devis_id` et `project_id` ne changent jamais. */
+/**
+ * Sous-ensemble modifiable : `devis_id` et `project_id` ne changent jamais.
+ *
+ * Les six colonnes probatoires (`source_*`, `signed_*`, `evidence_*`) restent
+ * volontairement présentes ici : `confirm()` renseigne la première et `seal()`
+ * les suivantes, ces écritures initiales sont légitimes. Ce que le type ne peut
+ * pas exprimer, c'est qu'elles sont à écriture unique ; c'est le trigger
+ * `quote_signatures_evidence_no_rewrite` qui l'impose, et lui seul le peut,
+ * puisque la clé service_role contourne la RLS. Une seconde écriture avec une
+ * valeur différente lève une `restrict_violation` côté base.
+ */
 export type SignaturePatch = Partial<
   Omit<QuoteSignatureRecord, 'id' | 'devis_id' | 'project_id' | 'created_at'>
 >;
