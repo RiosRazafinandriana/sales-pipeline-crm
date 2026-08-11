@@ -14,10 +14,16 @@
 -- 1. Intemporalité : Rédigez uniquement des commentaires intemporels (evergreen).
 --    Décrivez les invariants et règles métier sans référence temporelle relative
 --    ("migration du X", "en cours de refacto", "anciennement Y").
+
 -- 2. Fidélité Prod : Le schéma doit rester strictement conforme à la base de
 --    données réelle (Supabase) à tout moment. Ne modifiez rien à l'aveugle.
+
 -- 3. Structure : Respectez impérativement la sectorisation par blocs
 --    (-- TABLES, -- INDEX, -- FONCTIONS, -- TRIGGERS, ...).
+
+-- 4. Logique Métier & Fonctions : Déportez la logique métier dans le backend.
+--    Les fonctions SQL doivent strictement se limiter à l'orchestration
+--    transactionnelle et à l'intégrité globale.
 -- =============================================================================
 
 -- =============================================================================
