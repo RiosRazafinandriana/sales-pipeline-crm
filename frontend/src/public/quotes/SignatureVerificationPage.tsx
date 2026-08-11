@@ -103,19 +103,37 @@ export default function SignatureVerificationPage() {
               <dd>{result.timestampAuthority}</dd>
             </div>
           )}
+          {result.sourceDocumentSha256 && (
+            <div className={styles.wide}>
+              <dt>Empreinte du devis présenté au signataire</dt>
+              <dd className={styles.hash}>{result.sourceDocumentSha256}</dd>
+              <p className={styles.hint}>
+                C’est celle imprimée sur la page d’attestation de votre PDF.
+              </p>
+            </div>
+          )}
           {result.signedDocumentSha256 && (
             <div className={styles.wide}>
-              <dt>Empreinte SHA-256 du document signé</dt>
+              <dt>Empreinte du document signé final</dt>
               <dd className={styles.hash}>{result.signedDocumentSha256}</dd>
+              <p className={styles.hint}>
+                C’est celle du fichier que vous avez téléchargé, attestation
+                incluse.
+              </p>
             </div>
           )}
         </dl>
 
         <p className={styles.legal}>
           <ShieldCheck size={14} />
-          Comparez l’empreinte ci-dessus à celle du document en votre
-          possession : si elle diffère, le document a été modifié après
-          signature.
+          Ces deux empreintes sont différentes, et c’est normal : celle imprimée
+          sur la page d’attestation porte sur le devis <strong>avant</strong>{" "}
+          fusion avec cette page, un document ne pouvant pas contenir sa propre
+          empreinte. Elle ne peut donc jamais être identique à celle du PDF
+          final. Pour contrôler le fichier en votre possession, calculez son
+          empreinte SHA-256 et comparez-la à celle du{" "}
+          <strong>document signé final</strong> : si elle diffère, le document a
+          été modifié après signature.
         </p>
       </div>
     </main>

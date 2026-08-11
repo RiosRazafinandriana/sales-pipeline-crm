@@ -367,6 +367,25 @@ describe('Tunnel de signature, de bout en bout', () => {
     );
   });
 
+  it('publie les deux empreintes distinctes sur la vérification publique', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signature = harness.signature as QuoteSignatureRecord;
+
+    const verdict = await service.verify(signature.id);
+
+    expect(verdict.sourceDocumentSha256).toBe(
+      createHash('sha256').update(sourcePdf).digest('hex'),
+    );
+    expect(verdict.signedDocumentSha256).toBe(
+      createHash('sha256')
+        .update(harness.storage.get('lead-1/devis-1/signe.pdf') as Buffer)
+        .digest('hex'),
+    );
+    // N'en publier qu'une conduisait le lecteur à comparer son PDF à
+    // l'empreinte du devis nu, puis à conclure à tort à une altération.
+    expect(verdict.sourceDocumentSha256).not.toBe(verdict.signedDocumentSha256);
+  });
+
   it('conserve le devis d’origine dans le document signé', async () => {
     const { harness } = await runNominalFlow();
     const signed = await PDFDocument.load(

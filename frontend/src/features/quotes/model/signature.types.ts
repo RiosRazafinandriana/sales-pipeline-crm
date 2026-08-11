@@ -30,6 +30,9 @@ export type SignatureVerification = {
   status: QuoteSignatureStatus;
   signedAt: string | null;
   signerFullName: string | null;
+  /** Devis seul, avant fusion : c'est l'empreinte imprimée sur l'attestation. */
+  sourceDocumentSha256: string | null;
+  /** Devis + attestation, soit le fichier réellement téléchargé. */
   signedDocumentSha256: string | null;
   chainValid: boolean;
   eventCount: number;

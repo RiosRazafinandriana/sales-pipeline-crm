@@ -552,6 +552,7 @@ export class SignatureService {
     status: QuoteSignatureRecord['status'];
     signedAt: string | null;
     signerFullName: string | null;
+    sourceDocumentSha256: string | null;
     signedDocumentSha256: string | null;
     chainValid: boolean;
     eventCount: number;
@@ -572,6 +573,13 @@ export class SignatureService {
       // de rapprocher le document de son signataire sans divulguer ses
       // coordonnées à qui détient l'identifiant.
       signerFullName: signature.signer_full_name,
+      // Les deux empreintes sont exposées parce qu'elles répondent à deux
+      // questions différentes, et que n'en publier qu'une prête à confusion :
+      // celle imprimée sur l'attestation est celle du devis *avant* fusion,
+      // seule possible sur un document qui ne peut pas contenir son propre
+      // haché. Le lecteur qui compare le PDF qu'il détient à la seule empreinte
+      // du document signé conclurait à tort à une altération.
+      sourceDocumentSha256: signature.source_document_sha256,
       signedDocumentSha256: signature.signed_document_sha256,
       chainValid: chain.valid,
       eventCount: chain.eventCount,
