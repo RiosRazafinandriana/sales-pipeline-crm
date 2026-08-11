@@ -399,8 +399,8 @@ describe('Tunnel de signature, de bout en bout', () => {
       harness.storage.get('lead-1/devis-1/signe.pdf') as Buffer,
     );
 
-    // La page du devis, plus la page d'attestation.
-    expect(signed.getPageCount()).toBe(2);
+    // La signature s'appose sur le devis : le nombre de pages ne bouge pas.
+    expect(signed.getPageCount()).toBe(1);
   });
 
   it('bascule le devis en signé côté CRM', async () => {

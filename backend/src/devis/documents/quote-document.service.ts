@@ -1,12 +1,20 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
-
-const PAGE_WIDTH = 595.28;
-const PAGE_HEIGHT = 841.89;
-const MARGIN = 48;
-const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
+import {
+  CONTENT_FLOOR,
+  CONTENT_WIDTH,
+  FOOTER_RULE_Y,
+  LINE_HEADER_HEIGHT,
+  MARGIN,
+  MAX_INTRODUCTION_LINES,
+  MAX_TERMS_LINES,
+  PAGE_HEIGHT,
+  PAGE_WIDTH,
+  SIGNATURE_BLOCK,
+  TOTALS_BLOCK_HEIGHT,
+} from './document-layout';
 
 export interface QuoteDocumentInput {
   quoteNumber: string;
@@ -58,39 +66,35 @@ export class QuoteDocumentService {
       });
     }
 
-    let page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+    const page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     let y = this.drawHeader(page, fonts, input, accent, logo);
 
     y = this.drawCustomerAndMetadata(page, fonts, input, y, accent);
     y = this.drawSubject(page, fonts, input, y, accent);
+
+    // Une seule page de contenu : le devis qui déborde est refusé plutôt que
+    // paginé. Le contrôle a lieu avant le tracé des lignes, pour que le message
+    // porte sur ce que le commercial peut corriger.
+    const rows = this.measureLineItems(input.lineItems, fonts.regular);
+    this.assertFitsOnOnePage(rows, input, fonts.regular, y);
+
     y = this.drawLineHeader(page, fonts, y, accent);
 
-    for (const item of input.lineItems) {
-      const descriptionLines = this.wrapText(
-        item.description,
-        fonts.regular,
-        9,
-        260,
+    for (const row of rows) {
+      this.drawLineItem(
+        page,
+        fonts,
+        row.item,
+        row.descriptionLines,
+        y,
+        row.height,
       );
-      const rowHeight = Math.max(32, descriptionLines.length * 12 + 14);
-
-      if (y - rowHeight < 175) {
-        page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-        y = this.drawContinuationHeader(page, fonts, input, accent);
-        y = this.drawLineHeader(page, fonts, y, accent);
-      }
-
-      this.drawLineItem(page, fonts, item, descriptionLines, y, rowHeight);
-      y -= rowHeight;
-    }
-
-    if (y < 300) {
-      page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-      y = this.drawContinuationHeader(page, fonts, input, accent);
+      y -= row.height;
     }
 
     y = this.drawTotals(page, fonts, input, y, accent);
     this.drawTermsAndFooter(page, fonts, input, y, accent);
+    this.drawSignatureZone(page, fonts, accent);
 
     document.setTitle(`Devis ${input.quoteNumber}`);
     document.setAuthor(input.template.issuerName);
@@ -99,6 +103,106 @@ export class QuoteDocumentService {
     document.setCreationDate(input.createdAt);
 
     return Buffer.from(await document.save());
+  }
+
+  /**
+   * Mesure chaque ligne avant tout tracé : la hauteur dépend du nombre de lignes
+   * de description, donc de la police, et ne peut pas être devinée en amont.
+   */
+  private measureLineItems(
+    items: QuoteLineItemDto[],
+    font: PDFFont,
+  ): Array<{
+    item: QuoteLineItemDto;
+    descriptionLines: string[];
+    height: number;
+  }> {
+    return items.map((item) => {
+      const descriptionLines = this.wrapText(item.description, font, 9, 260);
+      return {
+        item,
+        descriptionLines,
+        height: Math.max(32, descriptionLines.length * 12 + 14),
+      };
+    });
+  }
+
+  /**
+   * Refuse un devis qui ne tient pas sur une page.
+   *
+   * Tronquer les lignes serait pire que refuser : le total resterait juste
+   * tandis que le détail deviendrait faux, et le client signerait un document
+   * qui ne dit pas ce qu'il facture.
+   */
+  private assertFitsOnOnePage(
+    rows: ReadonlyArray<{ height: number }>,
+    input: QuoteDocumentInput,
+    font: PDFFont,
+    contentTop: number,
+  ): void {
+    const available =
+      contentTop -
+      CONTENT_FLOOR -
+      LINE_HEADER_HEIGHT -
+      TOTALS_BLOCK_HEIGHT -
+      this.termsHeight(input.terms, font);
+
+    const required = rows.reduce((total, row) => total + row.height, 0);
+    if (required <= available) return;
+
+    let fitting = 0;
+    let consumed = 0;
+    for (const row of rows) {
+      if (consumed + row.height > available) break;
+      consumed += row.height;
+      fitting += 1;
+    }
+
+    throw new BadRequestException(
+      `Ce devis ne tient pas sur une seule page : ${rows.length} lignes ` +
+        `demandées, ${fitting} au maximum avec cet objet et ces conditions. ` +
+        'Regroupez des prestations, raccourcissez les descriptions, ou allégez ' +
+        "l'introduction et les conditions.",
+    );
+  }
+
+  private termsHeight(terms: string, font: PDFFont): number {
+    if (!terms) return 0;
+
+    const lines = Math.min(
+      this.wrapText(terms, font, 8, CONTENT_WIDTH).length,
+      MAX_TERMS_LINES,
+    );
+
+    return 15 + lines * 11;
+  }
+
+  /**
+   * Emplacement où la signature viendra s'apposer. Dessiné dès la création :
+   * sur le devis non signé il annonce ce qui est attendu, et il garantit que le
+   * contenu n'a pas empiété sur la zone que le scellement va remplir.
+   */
+  private drawSignatureZone(
+    page: PDFPage,
+    fonts: FontSet,
+    accent: ReturnType<typeof rgb>,
+  ): void {
+    page.drawRectangle({
+      x: SIGNATURE_BLOCK.x,
+      y: SIGNATURE_BLOCK.bottom,
+      width: SIGNATURE_BLOCK.width,
+      height: SIGNATURE_BLOCK.height,
+      borderColor: rgb(0.82, 0.85, 0.84),
+      borderWidth: 0.8,
+    });
+
+    page.drawText('SIGNATURE DU CLIENT', {
+      x: SIGNATURE_BLOCK.x + 12,
+      y: SIGNATURE_BLOCK.bottom + SIGNATURE_BLOCK.height - 15,
+      size: 8,
+      font: fonts.bold,
+      color: accent,
+    });
   }
 
   private drawHeader(
@@ -274,7 +378,7 @@ export class QuoteDocumentService {
         9,
         CONTENT_WIDTH,
       );
-      introLines.slice(0, 6).forEach((line, index) => {
+      introLines.slice(0, MAX_INTRODUCTION_LINES).forEach((line, index) => {
         page.drawText(line, {
           x: MARGIN,
           y: nextY - 5 - index * 13,
@@ -283,7 +387,7 @@ export class QuoteDocumentService {
           color: rgb(0.32, 0.36, 0.35),
         });
       });
-      nextY -= Math.min(introLines.length, 6) * 13 + 12;
+      nextY -= Math.min(introLines.length, MAX_INTRODUCTION_LINES) * 13 + 12;
     }
 
     return nextY - 10;
@@ -472,7 +576,7 @@ export class QuoteDocumentService {
         color: accent,
       });
       const lines = this.wrapText(input.terms, fonts.regular, 8, CONTENT_WIDTH);
-      lines.slice(0, 7).forEach((line, index) => {
+      lines.slice(0, MAX_TERMS_LINES).forEach((line, index) => {
         page.drawText(line, {
           x: MARGIN,
           y: y - 15 - index * 11,
@@ -484,8 +588,8 @@ export class QuoteDocumentService {
     }
 
     page.drawLine({
-      start: { x: MARGIN, y: 48 },
-      end: { x: PAGE_WIDTH - MARGIN, y: 48 },
+      start: { x: MARGIN, y: FOOTER_RULE_Y },
+      end: { x: PAGE_WIDTH - MARGIN, y: FOOTER_RULE_Y },
       color: rgb(0.86, 0.88, 0.87),
       thickness: 0.6,
     });
@@ -508,36 +612,6 @@ export class QuoteDocumentService {
       font: fonts.bold,
       color: rgb(0.45, 0.48, 0.47),
     });
-  }
-
-  private drawContinuationHeader(
-    page: PDFPage,
-    fonts: FontSet,
-    input: QuoteDocumentInput,
-    accent: ReturnType<typeof rgb>,
-  ): number {
-    page.drawRectangle({
-      x: 0,
-      y: PAGE_HEIGHT - 8,
-      width: PAGE_WIDTH,
-      height: 8,
-      color: accent,
-    });
-    page.drawText(this.clean(input.template.issuerName), {
-      x: MARGIN,
-      y: PAGE_HEIGHT - 43,
-      size: 11,
-      font: fonts.bold,
-      color: rgb(0.1, 0.14, 0.13),
-    });
-    page.drawText(`Devis ${this.clean(input.quoteNumber)} - suite`, {
-      x: PAGE_WIDTH - MARGIN - 150,
-      y: PAGE_HEIGHT - 43,
-      size: 9,
-      font: fonts.bold,
-      color: accent,
-    });
-    return PAGE_HEIGHT - 70;
   }
 
   private drawLabelValue(

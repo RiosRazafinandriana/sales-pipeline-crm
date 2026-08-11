@@ -51,13 +51,18 @@ describe('SignedDocumentService', () => {
     verificationUrl: 'https://app.test/devis/verification/4d1f6a5e',
   };
 
-  it('conserve les pages du devis et ajoute une page d’attestation', async () => {
+  it('signe sans ajouter de page au devis', async () => {
     const source = await buildSourceQuote();
 
     const signed = await service.generate({ ...input, sourceDocument: source });
     const reopened = await PDFDocument.load(signed);
 
-    expect(reopened.getPageCount()).toBe(3);
+    // Le client exige un devis d'une seule page de contenu : la signature
+    // s'appose dans la zone réservée, elle n'ajoute plus d'attestation.
+    expect(reopened.getPageCount()).toBe(2);
+    expect(reopened.getPageCount()).toBe(
+      (await PDFDocument.load(source)).getPageCount(),
+    );
   });
 
   it('produit un PDF valide et non vide', async () => {
