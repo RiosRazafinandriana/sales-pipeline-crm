@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
@@ -6,7 +6,6 @@ import {
   CONTENT_FLOOR,
   CONTENT_WIDTH,
   FOOTER_RULE_Y,
-  LINE_HEADER_HEIGHT,
   MARGIN,
   MAX_INTRODUCTION_LINES,
   MAX_TERMS_LINES,
@@ -66,21 +65,22 @@ export class QuoteDocumentService {
       });
     }
 
-    const page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+    let page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
     let y = this.drawHeader(page, fonts, input, accent, logo);
 
     y = this.drawCustomerAndMetadata(page, fonts, input, y, accent);
     y = this.drawSubject(page, fonts, input, y, accent);
-
-    // Une seule page de contenu : le devis qui déborde est refusé plutôt que
-    // paginé. Le contrôle a lieu avant le tracé des lignes, pour que le message
-    // porte sur ce que le commercial peut corriger.
-    const rows = this.measureLineItems(input.lineItems, fonts.regular);
-    this.assertFitsOnOnePage(rows, input, fonts.regular, y);
-
     y = this.drawLineHeader(page, fonts, y, accent);
 
-    for (const row of rows) {
+    // Le tableau des prestations pagine autant que nécessaire : un devis long
+    // s'étale sur plusieurs pages plutôt que d'être tronqué ou refusé.
+    for (const row of this.measureLineItems(input.lineItems, fonts.regular)) {
+      if (y - row.height < FOOTER_RULE_Y + 24) {
+        page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+        y = this.drawContinuationHeader(page, fonts, input, accent);
+        y = this.drawLineHeader(page, fonts, y, accent);
+      }
+
       this.drawLineItem(
         page,
         fonts,
@@ -90,6 +90,18 @@ export class QuoteDocumentService {
         row.height,
       );
       y -= row.height;
+    }
+
+    // Totaux, conditions et signature vont ensemble sur la dernière page : les
+    // séparer laisserait le client signer une page qui ne porte pas le montant.
+    const closing =
+      TOTALS_BLOCK_HEIGHT +
+      this.termsHeight(input.terms, fonts.regular) +
+      CONTENT_FLOOR;
+
+    if (y - closing < 0) {
+      page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+      y = this.drawContinuationHeader(page, fonts, input, accent);
     }
 
     y = this.drawTotals(page, fonts, input, y, accent);
@@ -125,45 +137,6 @@ export class QuoteDocumentService {
         height: Math.max(32, descriptionLines.length * 12 + 14),
       };
     });
-  }
-
-  /**
-   * Refuse un devis qui ne tient pas sur une page.
-   *
-   * Tronquer les lignes serait pire que refuser : le total resterait juste
-   * tandis que le détail deviendrait faux, et le client signerait un document
-   * qui ne dit pas ce qu'il facture.
-   */
-  private assertFitsOnOnePage(
-    rows: ReadonlyArray<{ height: number }>,
-    input: QuoteDocumentInput,
-    font: PDFFont,
-    contentTop: number,
-  ): void {
-    const available =
-      contentTop -
-      CONTENT_FLOOR -
-      LINE_HEADER_HEIGHT -
-      TOTALS_BLOCK_HEIGHT -
-      this.termsHeight(input.terms, font);
-
-    const required = rows.reduce((total, row) => total + row.height, 0);
-    if (required <= available) return;
-
-    let fitting = 0;
-    let consumed = 0;
-    for (const row of rows) {
-      if (consumed + row.height > available) break;
-      consumed += row.height;
-      fitting += 1;
-    }
-
-    throw new BadRequestException(
-      `Ce devis ne tient pas sur une seule page : ${rows.length} lignes ` +
-        `demandées, ${fitting} au maximum avec cet objet et ces conditions. ` +
-        'Regroupez des prestations, raccourcissez les descriptions, ou allégez ' +
-        "l'introduction et les conditions.",
-    );
   }
 
   private termsHeight(terms: string, font: PDFFont): number {
@@ -612,6 +585,36 @@ export class QuoteDocumentService {
       font: fonts.bold,
       color: rgb(0.45, 0.48, 0.47),
     });
+  }
+
+  private drawContinuationHeader(
+    page: PDFPage,
+    fonts: FontSet,
+    input: QuoteDocumentInput,
+    accent: ReturnType<typeof rgb>,
+  ): number {
+    page.drawRectangle({
+      x: 0,
+      y: PAGE_HEIGHT - 8,
+      width: PAGE_WIDTH,
+      height: 8,
+      color: accent,
+    });
+    page.drawText(this.clean(input.template.issuerName), {
+      x: MARGIN,
+      y: PAGE_HEIGHT - 43,
+      size: 11,
+      font: fonts.bold,
+      color: rgb(0.1, 0.14, 0.13),
+    });
+    page.drawText(`Devis ${this.clean(input.quoteNumber)} - suite`, {
+      x: PAGE_WIDTH - MARGIN - 150,
+      y: PAGE_HEIGHT - 43,
+      size: 9,
+      font: fonts.bold,
+      color: accent,
+    });
+    return PAGE_HEIGHT - 70;
   }
 
   private drawLabelValue(

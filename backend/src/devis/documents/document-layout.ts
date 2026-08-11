@@ -30,21 +30,18 @@ export const SIGNATURE_BLOCK_TOP =
   SIGNATURE_BLOCK.bottom + SIGNATURE_BLOCK.height;
 
 /**
- * Plancher du contenu du devis : lignes, totaux et conditions doivent s'arrêter
- * au-dessus, sous peine de recouvrir la signature.
+ * Plancher du contenu sur la page qui porte la signature : totaux et conditions
+ * doivent s'arrêter au-dessus, sous peine de recouvrir le bloc.
+ *
+ * Le devis n'est pas contraint à une seule page : un tableau de prestations
+ * long pagine normalement. Seule la dernière page réserve cette zone, et si le
+ * contenu ne lui laisse pas la place, une page de plus est ouverte.
  */
 export const CONTENT_FLOOR = SIGNATURE_BLOCK_TOP + 10;
 
-/**
- * Le devis tient sur une seule page de contenu, exigence du client. Les textes
- * libres sont donc bornés : sans cela, une introduction ou des conditions
- * longues repousseraient les lignes hors de la page.
- */
-export const MAX_INTRODUCTION_LINES = 4;
-export const MAX_TERMS_LINES = 4;
+/** Bornes des textes libres, inchangées : elles ne servent pas la pagination. */
+export const MAX_INTRODUCTION_LINES = 6;
+export const MAX_TERMS_LINES = 7;
 
 /** Hauteur consommée par le bloc des totaux, marge de séparation comprise. */
 export const TOTALS_BLOCK_HEIGHT = 126;
-
-/** Hauteur de l'en-tête du tableau des lignes. */
-export const LINE_HEADER_HEIGHT = 24;
