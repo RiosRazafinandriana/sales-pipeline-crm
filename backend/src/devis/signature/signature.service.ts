@@ -53,6 +53,15 @@ export interface SignatureStateView {
   hasSignedDocument: boolean;
 }
 
+/**
+ * Verdict d'intégrité d'un des documents archivés.
+ *
+ * Trois états au lieu d'un booléen : un fichier introuvable n'est pas un fichier
+ * altéré, et les confondre priverait le lecteur de l'information la plus utile
+ * pour comprendre ce qui s'est passé.
+ */
+export type DocumentIntegrity = 'intact' | 'altered' | 'missing' | 'not_sealed';
+
 interface SealParams {
   quote: PublicQuoteRecord;
   signature: QuoteSignatureRecord;
@@ -691,6 +700,32 @@ export class SignatureService {
     };
   }
 
+  /**
+   * Relit le fichier archivé et recalcule son empreinte.
+   *
+   * C'est ce qui distingue une vérification d'un simple affichage : jusqu'ici la
+   * page publiait l'empreinte enregistrée en base sans jamais ouvrir le
+   * document. Un fichier remplacé dans le stockage passait donc inaperçu, la
+   * page continuant d'afficher l'ancienne valeur et un verdict favorable.
+   *
+   * L'échec de lecture ne remonte pas : un document introuvable est une réponse
+   * en soi, et la transformer en erreur 500 priverait le lecteur du verdict sur
+   * le reste du dossier.
+   */
+  private async checkDocumentIntegrity(
+    path: string | null,
+    expectedSha256: string | null,
+  ): Promise<DocumentIntegrity> {
+    if (!path || !expectedSha256) return 'not_sealed';
+
+    try {
+      const content = await this.repository.downloadDocument(path);
+      return sha256Hex(content) === expectedSha256 ? 'intact' : 'altered';
+    } catch {
+      return 'missing';
+    }
+  }
+
   /** Nomme la première pièce manquante, pour un message d'erreur exploitable. */
   private missingSealInputs(signature: QuoteSignatureRecord): string | null {
     if (!signature.source_document_path) return 'le chemin du devis signé';
@@ -713,6 +748,8 @@ export class SignatureService {
     signerFullName: string | null;
     sourceDocumentSha256: string | null;
     signedDocumentSha256: string | null;
+    sourceDocumentIntegrity: DocumentIntegrity;
+    signedDocumentIntegrity: DocumentIntegrity;
     chainValid: boolean;
     eventCount: number;
     timestampAuthority: string | null;
@@ -722,7 +759,18 @@ export class SignatureService {
       throw new NotFoundException('Signature introuvable.');
     }
 
-    const chain = await this.audit.verifyChain(signature.id);
+    const [chain, sourceDocumentIntegrity, signedDocumentIntegrity] =
+      await Promise.all([
+        this.audit.verifyChain(signature.id),
+        this.checkDocumentIntegrity(
+          signature.source_document_path,
+          signature.source_document_sha256,
+        ),
+        this.checkDocumentIntegrity(
+          signature.signed_document_path,
+          signature.signed_document_sha256,
+        ),
+      ]);
 
     return {
       signatureId: signature.id,
@@ -740,6 +788,8 @@ export class SignatureService {
       // du document signé conclurait à tort à une altération.
       sourceDocumentSha256: signature.source_document_sha256,
       signedDocumentSha256: signature.signed_document_sha256,
+      sourceDocumentIntegrity,
+      signedDocumentIntegrity,
       chainValid: chain.valid,
       eventCount: chain.eventCount,
       timestampAuthority: signature.tsa_authority,

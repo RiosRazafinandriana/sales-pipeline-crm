@@ -25,15 +25,25 @@ export type QuoteSignatureState = {
   hasSignedDocument: boolean;
 };
 
+/** Miroir de `DocumentIntegrity` côté backend. */
+export type DocumentIntegrity =
+  | "intact"
+  | "altered"
+  | "missing"
+  | "not_sealed";
+
 export type SignatureVerification = {
   signatureId: string;
   status: QuoteSignatureStatus;
   signedAt: string | null;
   signerFullName: string | null;
-  /** Devis seul, avant fusion : c'est l'empreinte imprimée sur l'attestation. */
+  /** Devis seul, avant apposition de la signature. */
   sourceDocumentSha256: string | null;
-  /** Devis + attestation, soit le fichier réellement téléchargé. */
+  /** Devis signé, soit le fichier réellement téléchargé. */
   signedDocumentSha256: string | null;
+  /** Verdict obtenu en relisant le fichier archivé et en le rehachant. */
+  sourceDocumentIntegrity: DocumentIntegrity;
+  signedDocumentIntegrity: DocumentIntegrity;
   chainValid: boolean;
   eventCount: number;
   timestampAuthority: string | null;

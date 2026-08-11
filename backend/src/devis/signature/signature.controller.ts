@@ -118,8 +118,13 @@ export class SignatureController {
 export class SignatureVerificationController {
   constructor(private readonly service: SignatureService) {}
 
+  // Quota resserré depuis que la vérification relit les documents archivés pour
+  // recalculer leur empreinte : chaque appel télécharge deux PDF depuis le
+  // stockage, ce qui en ferait sinon un levier d'amplification sur une route
+  // publique. Douze contrôles par minute restent largement au-delà de l'usage
+  // réel, qui est de consulter la page une fois.
   @Get(':signatureId/verify')
-  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Throttle({ default: { limit: 12, ttl: 60_000 } })
   async verify(@Param('signatureId', ParseUUIDPipe) signatureId: string) {
     const data = await this.service.verify(signatureId);
     return { success: true, data };

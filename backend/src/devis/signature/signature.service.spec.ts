@@ -332,6 +332,44 @@ describe('Tunnel de signature, de bout en bout', () => {
     expect(verdict.signerFullName).toBe('Camille Roux');
   });
 
+  it('relit les documents archivés et confirme leur intégrité', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signatureId = (harness.signature as QuoteSignatureRecord).id;
+
+    await expect(service.verify(signatureId)).resolves.toMatchObject({
+      sourceDocumentIntegrity: 'intact',
+      signedDocumentIntegrity: 'intact',
+    });
+  });
+
+  it('détecte un devis signé remplacé dans le stockage', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signatureId = (harness.signature as QuoteSignatureRecord).id;
+
+    // Scénario : quelqu'un substitue le PDF archivé sans toucher à la base.
+    // L'empreinte enregistrée ne décrit plus le fichier, la page doit le dire.
+    harness.storage.set(
+      'lead-1/devis-1/signe.pdf',
+      Buffer.from('un tout autre document'),
+    );
+
+    await expect(service.verify(signatureId)).resolves.toMatchObject({
+      signedDocumentIntegrity: 'altered',
+      chainValid: true,
+    });
+  });
+
+  it('signale un document archivé devenu introuvable', async () => {
+    const { harness, service } = await runNominalFlow();
+    const signatureId = (harness.signature as QuoteSignatureRecord).id;
+
+    harness.storage.delete('lead-1/devis-1/signe.pdf');
+
+    await expect(service.verify(signatureId)).resolves.toMatchObject({
+      signedDocumentIntegrity: 'missing',
+    });
+  });
+
   it('détecte une réécriture du journal, comme le ferait une altération en base', async () => {
     const { harness, service } = await runNominalFlow();
     const signatureId = (harness.signature as QuoteSignatureRecord).id;
@@ -426,13 +464,19 @@ describe('Tunnel de signature, de bout en bout', () => {
     }
 
     it('laisse la signature acquise mais dépourvue de documents', async () => {
-      const { harness, state } = await runFlowWithFailedSeal();
+      const { harness, service, state } = await runFlowWithFailedSeal();
       const signature = harness.signature as QuoteSignatureRecord;
 
       expect(state.status).toBe('signed');
       expect(state.hasSignedDocument).toBe(false);
       expect(signature.signed_document_path).toBeNull();
       expect(signature.source_document_sha256).not.toBeNull();
+
+      // Le devis d'origine, lui, reste intact et vérifiable.
+      await expect(service.verify(signature.id)).resolves.toMatchObject({
+        sourceDocumentIntegrity: 'intact',
+        signedDocumentIntegrity: 'not_sealed',
+      });
     });
 
     it('reproduit les deux documents et les remet au signataire', async () => {
