@@ -117,10 +117,15 @@ export class AppointmentsRepository {
     parameters: Record<string, unknown>,
   ): Promise<AppointmentRecord> {
     const rawResult: unknown = await this.supabase.rpc(name, parameters);
+
     const { data, error } = rawResult as QueryResult<AppointmentRecord>;
+
     if (error?.code === 'P0002') throw new NotFoundException(error.message);
+
     if (error?.code === 'P0003') throw new ConflictException(error.message);
+
     if (error) throw new InternalServerErrorException(error.message);
+    
     return data;
   }
 }

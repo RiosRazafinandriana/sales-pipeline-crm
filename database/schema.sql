@@ -592,6 +592,7 @@ $$;
 
 -- Matérialise les étapes des devis envoyés, ouvre celles arrivées à échéance
 -- et annule les suivantes dès qu'une réponse termine le cycle.
+-- Gère les relances (notamment leur création) en mode cron BDD
 CREATE OR REPLACE FUNCTION follow_up_refresh_queue()
 RETURNS TABLE (follow_up_id UUID, lead_id UUID, quote_id UUID)
 LANGUAGE plpgsql SET search_path = public AS $$
