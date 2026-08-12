@@ -5,5 +5,13 @@ import { ProjectServicesController } from './project-services.controller';
 import { ProjectServicesRepository } from './project-services.repository';
 import { ProjectServicesService } from './project-services.service';
 
-@Module({ imports: [SupabaseModule, ProjectsModule], controllers: [ProjectServicesController], providers: [ProjectServicesRepository, ProjectServicesService], exports: [ProjectServicesService] })
+@Module({
+  imports: [SupabaseModule, ProjectsModule],
+  controllers: [ProjectServicesController],
+  providers: [
+    ProjectServicesRepository,
+    ProjectServicesService,
+  ],
+  exports: [ProjectServicesService],
+})
 export class ProjectServicesModule {}
