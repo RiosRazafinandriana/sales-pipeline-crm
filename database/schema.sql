@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS "commercial_projects" (
 
 CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	"project_id" UUID NOT NULL UNIQUE REFERENCES "projects"("id") ON DELETE CASCADE,
+	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
 	"name" TEXT NOT NULL,
 	"issuer_name" TEXT NOT NULL,
 	"issuer_address" TEXT NOT NULL,
@@ -96,6 +96,8 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"default_tax_rate" NUMERIC NOT NULL DEFAULT 20 CHECK ("default_tax_rate" BETWEEN 0 AND 100),
 	"validity_days" INTEGER NOT NULL DEFAULT 30 CHECK ("validity_days" BETWEEN 1 AND 365),
 	"accent_color" TEXT NOT NULL DEFAULT '#1F7A5C',
+	"is_default" BOOLEAN NOT NULL DEFAULT FALSE,
+	"design" JSONB,
 	"default_line_items" JSONB NOT NULL DEFAULT '[]'::jsonb,
 	"logo_path" TEXT,
     "logo_mime_type" TEXT,
@@ -107,6 +109,11 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS quote_templates_one_default_per_project
+	ON quote_templates(project_id) WHERE is_default = TRUE;
+CREATE UNIQUE INDEX IF NOT EXISTS quote_templates_project_name_unique
+	ON quote_templates(project_id, lower(name));
 
 CREATE TABLE IF NOT EXISTS "mail_templates" (
 	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
@@ -203,11 +210,13 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"rejection_reason" TEXT,
 	"line_items" JSONB,
 	"template_snapshot" JSONB,
+	"quote_template_id" UUID REFERENCES "quote_templates"("id") ON DELETE SET NULL,
     "offer_name" TEXT,
     "introduction" TEXT,
     "terms" TEXT,
     "validity_days" INT,
 	"updated_at" TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW() ,
+	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -430,8 +439,31 @@ CREATE TABLE IF NOT EXISTS public.mail_accounts (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
 
-    -- Un utilisateur ne peut avoir qu'un seul compte par provider
-    CONSTRAINT unique_user_provider UNIQUE (user_id, provider)
+    -- Une même adresse ne peut être connectée qu'une fois par fournisseur.
+    CONSTRAINT unique_user_provider_email UNIQUE (user_id, provider, email)
+);
+
+CREATE TABLE IF NOT EXISTS public.mail_account_assignments (
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    usage TEXT NOT NULL CHECK (
+        usage IN ('general', 'quotes', 'follow_ups', 'calendar')
+    ),
+    mail_account_id UUID NOT NULL REFERENCES public.mail_accounts(id) ON DELETE CASCADE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    PRIMARY KEY (user_id, usage)
+);
+
+CREATE TABLE IF NOT EXISTS public.project_mail_account_assignments (
+    project_id UUID NOT NULL REFERENCES public.projects(id) ON DELETE CASCADE,
+    usage TEXT NOT NULL CHECK (
+        usage IN ('general', 'quotes', 'follow_ups', 'calendar')
+    ),
+    mail_account_id UUID NOT NULL REFERENCES public.mail_accounts(id) ON DELETE CASCADE,
+    configured_by UUID REFERENCES public.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    PRIMARY KEY (project_id, usage)
 );
 
 CREATE TABLE IF NOT EXISTS public.project_services (
@@ -509,6 +541,10 @@ CREATE INDEX IF NOT EXISTS idx_interaction_lead_created ON interactions(qualifie
 CREATE INDEX IF NOT EXISTS idx_interaction_type ON interactions(type);
 CREATE INDEX IF NOT EXISTS idx_project_services_project_active
 	ON public.project_services (project_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_mail_account_assignments_account
+	ON public.mail_account_assignments(mail_account_id);
+CREATE INDEX IF NOT EXISTS idx_project_mail_accounts_account
+	ON public.project_mail_account_assignments(mail_account_id);
 CREATE INDEX IF NOT EXISTS idx_appointments_project_start
 	ON public.appointments(project_id, start_at);
 CREATE INDEX IF NOT EXISTS idx_appointments_lead_start
@@ -539,8 +575,24 @@ CREATE INDEX IF NOT EXISTS idx_quote_signature_events_signature
 -- FONCTIONS
 -- =============================================================================
 
--- Remplace atomiquement le plan d'un projet. Les relances déjà envoyées sont
--- conservées ; seules les occurrences encore ouvertes sont recalculées.
+-- Garantit atomiquement qu'un seul modèle de devis est le modèle par défaut.
+CREATE OR REPLACE FUNCTION quote_template_set_default(
+  p_project_id UUID,
+  p_template_id UUID
+) RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM quote_templates
+    WHERE id = p_template_id AND project_id = p_project_id
+  ) THEN
+    RAISE EXCEPTION 'Template introuvable pour ce projet';
+  END IF;
+  UPDATE quote_templates
+  SET is_default = (id = p_template_id), updated_at = NOW()
+  WHERE project_id = p_project_id;
+END;
+$$;
+
 CREATE OR REPLACE FUNCTION follow_up_replace_policy(
     p_project_id UUID,
     p_is_active BOOLEAN,
@@ -1254,10 +1306,12 @@ FOR EACH ROW EXECUTE FUNCTION public.quote_signatures_freeze_evidence();
 -- =============================================================================
 
 REVOKE ALL ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) FROM PUBLIC;
+REVOKE ALL ON FUNCTION quote_template_set_default(UUID, UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION follow_up_refresh_queue() FROM PUBLIC;
 REVOKE ALL ON FUNCTION follow_up_claim(UUID, UUID) FROM PUBLIC;
 REVOKE ALL ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION follow_up_replace_policy(UUID, BOOLEAN, TIME, TEXT, JSONB, UUID) TO service_role;
+GRANT EXECUTE ON FUNCTION quote_template_set_default(UUID, UUID) TO service_role;
 GRANT EXECUTE ON FUNCTION follow_up_refresh_queue() TO service_role;
 GRANT EXECUTE ON FUNCTION follow_up_claim(UUID, UUID) TO service_role;
 GRANT EXECUTE ON FUNCTION follow_up_mark_sent(UUID, UUID, TEXT, TEXT) TO service_role;
@@ -1311,6 +1365,20 @@ WHERE quote.public_viewed_at IS NOT NULL
 DROP POLICY IF EXISTS "Service role full access" ON public.mail_accounts;
 CREATE POLICY "Service role full access" ON public.mail_accounts
     FOR ALL
+    USING (true)
+    WITH CHECK (true);
+
+ALTER TABLE public.mail_account_assignments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Service role full access" ON public.mail_account_assignments;
+CREATE POLICY "Service role full access" ON public.mail_account_assignments
+    FOR ALL TO service_role
+    USING (true)
+    WITH CHECK (true);
+
+ALTER TABLE public.project_mail_account_assignments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Service role full access" ON public.project_mail_account_assignments;
+CREATE POLICY "Service role full access" ON public.project_mail_account_assignments
+    FOR ALL TO service_role
     USING (true)
     WITH CHECK (true);
 

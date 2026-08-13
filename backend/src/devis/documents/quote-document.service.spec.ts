@@ -107,4 +107,68 @@ describe('QuoteDocumentService', () => {
       Buffer,
     );
   });
+
+  it('respecte le nombre de pages du modèle visuel personnalisé', async () => {
+    const input = quoteWith(1);
+    const designedTemplate: QuoteTemplateView = {
+      ...template,
+      design: {
+        version: 1,
+        pages: [1, 2].map((pageNumber) => ({
+          id: `00000000-0000-4000-8000-00000000000${pageNumber}`,
+          name: `Page ${pageNumber}`,
+          elements: [
+            {
+              id: `10000000-0000-4000-8000-00000000000${pageNumber}`,
+              parentId: `30000000-0000-4000-8000-00000000000${pageNumber}`,
+              kind: 'heading',
+              x: 55,
+              y: 55,
+              width: 684,
+              height: 80,
+              content:
+                pageNumber === 1
+                  ? 'DEVIS {{quote_number}}'
+                  : 'Conditions {{client_name}}',
+              level: 1,
+              style: { color: '#1F7A5C', fontSize: 30 },
+            },
+            {
+              id: `20000000-0000-4000-8000-00000000000${pageNumber}`,
+              kind: 'line',
+              x: 55,
+              y: 170,
+              width: 300,
+              height: 80,
+              style: {
+                borderColor: '#C0392B',
+                borderWidth: 4,
+                lineDirection: pageNumber === 1 ? 'ascending' : 'descending',
+              },
+            },
+            {
+              id: `30000000-0000-4000-8000-00000000000${pageNumber}`,
+              kind: 'container',
+              x: 35,
+              y: 35,
+              width: 720,
+              height: 250,
+              style: {
+                backgroundColor: '#F8FAF9',
+                borderColor: '#9EAEA5',
+                borderWidth: 1,
+              },
+            },
+          ],
+        })),
+      },
+    };
+
+    const parsed = await PDFDocument.load(
+      await service.generate({ ...input, template: designedTemplate }),
+    );
+
+    expect(parsed.getPageCount()).toBe(2);
+    expect(parsed.getTitle()).toBe('Devis DEV-2026-ABCDEF12');
+  });
 });

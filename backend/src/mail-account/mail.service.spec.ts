@@ -2,6 +2,7 @@ import { PreconditionFailedException } from '@nestjs/common';
 import type { JwtService } from '@nestjs/jwt';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import type { InteractionsService } from 'src/interactions/interactions.service';
+import type { ProjectsService } from 'src/projects/projects.service';
 import type { SendMailDto } from './dto/send-mail.dto';
 import type { MailAccountRow, MailRepository } from './mail.repository';
 import { MailService } from './mail.service';
@@ -22,14 +23,23 @@ const account: MailAccountRow = {
 
 describe('MailService', () => {
   const repository = {
-    findAccountByUserAndProvider: jest.fn(),
+    findAccountForUsage: jest.fn(),
+    findAccountForProjectUsage: jest.fn(),
+    listAccountsByUser: jest.fn(),
+    listAssignments: jest.fn(),
+    unassignUsage: jest.fn(),
     updateConnectionHealth: jest.fn(),
   };
   const interactionsService = { create: jest.fn() };
+  const projectsService = {
+    requireAccessibleProject: jest.fn(),
+    requireOwnedProject: jest.fn(),
+  };
   const service = new MailService(
     repository as unknown as MailRepository,
     {} as JwtService,
     interactionsService as unknown as InteractionsService,
+    projectsService as unknown as ProjectsService,
   );
   const user: AuthenticatedUser = {
     id: account.user_id,
@@ -38,19 +48,23 @@ describe('MailService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    repository.findAccountForProjectUsage.mockResolvedValue(null);
+    repository.listAccountsByUser.mockResolvedValue([]);
+    repository.listAssignments.mockResolvedValue({});
   });
 
   it('returns disconnected when no Gmail account is stored', async () => {
-    repository.findAccountByUserAndProvider.mockResolvedValue(null);
+    repository.findAccountForUsage.mockResolvedValue(null);
 
     await expect(service.getAccount(user.id)).resolves.toEqual({
       connected: false,
       status: 'disconnected',
+      calendarConnected: false,
     });
   });
 
   it('exposes a stored invalid grant as reconnect required', async () => {
-    repository.findAccountByUserAndProvider.mockResolvedValue(account);
+    repository.findAccountForUsage.mockResolvedValue(account);
 
     await expect(service.getAccount(user.id)).resolves.toMatchObject({
       connected: false,
@@ -61,7 +75,7 @@ describe('MailService', () => {
   });
 
   it('blocks an email before sending when reconnection is required', async () => {
-    repository.findAccountByUserAndProvider.mockResolvedValue(account);
+    repository.findAccountForUsage.mockResolvedValue(account);
     const dto: SendMailDto = {
       to: 'lead@example.com',
       subject: 'Votre devis',
@@ -74,6 +88,59 @@ describe('MailService', () => {
     expect(interactionsService.create).not.toHaveBeenCalled();
   });
 
+  it('selects the account assigned to quote delivery', async () => {
+    repository.findAccountForUsage.mockResolvedValue(account);
+
+    await expect(
+      service.sendMail(user, {
+        usage: 'quotes',
+        to: 'lead@example.com',
+        subject: 'Votre devis',
+        body: 'Bonjour',
+      }),
+    ).rejects.toBeInstanceOf(PreconditionFailedException);
+
+    expect(repository.findAccountForUsage).toHaveBeenCalledWith(
+      user.id,
+      'quotes',
+    );
+  });
+
+  it('removes a personal usage assignment when it is toggled off', async () => {
+    await expect(service.unassignUsage(user.id, 'follow_ups')).resolves.toMatchObject({
+      assignments: { follow_ups: null },
+    });
+
+    expect(repository.unassignUsage).toHaveBeenCalledWith(
+      user.id,
+      'follow_ups',
+    );
+  });
+
+  it('selects the shared project account before the personal account', async () => {
+    repository.findAccountForProjectUsage.mockResolvedValue(account);
+    repository.findAccountForUsage.mockResolvedValue(null);
+
+    await expect(
+      service.sendMail(user, {
+        usage: 'follow_ups',
+        projectId: 'd55942e2-7122-4232-9317-830fffc53b9d',
+        to: 'lead@example.com',
+        subject: 'Votre devis',
+        body: 'Bonjour',
+      }),
+    ).rejects.toBeInstanceOf(PreconditionFailedException);
+
+    expect(projectsService.requireAccessibleProject).toHaveBeenCalledWith(
+      user.id,
+      'd55942e2-7122-4232-9317-830fffc53b9d',
+    );
+    expect(repository.findAccountForProjectUsage).toHaveBeenCalledWith(
+      'd55942e2-7122-4232-9317-830fffc53b9d',
+      'follow_ups',
+    );
+  });
+
   it('persists reconnect required when Google rejects the refresh token', async () => {
     const previousEncryptionKey = process.env.MAIL_TOKEN_ENCRYPTION_KEY;
     process.env.MAIL_TOKEN_ENCRYPTION_KEY =
@@ -84,7 +151,7 @@ describe('MailService', () => {
       connection_status: 'connected',
       last_error: null,
     };
-    repository.findAccountByUserAndProvider.mockResolvedValue(connectedAccount);
+    repository.findAccountForUsage.mockResolvedValue(connectedAccount);
     const oauthClient = {
       setCredentials: jest.fn(),
       getAccessToken: jest.fn().mockRejectedValue(new Error('invalid_grant')),
@@ -107,8 +174,7 @@ describe('MailService', () => {
         }),
       ).rejects.toBeInstanceOf(PreconditionFailedException);
       expect(repository.updateConnectionHealth).toHaveBeenCalledWith(
-        connectedAccount.user_id,
-        'GMAIL',
+        connectedAccount.id,
         'reconnect_required',
         'invalid_grant',
       );

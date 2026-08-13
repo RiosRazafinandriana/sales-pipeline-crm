@@ -4,6 +4,8 @@ import {
   Check,
   CircleAlert,
   Clock3,
+  Copy,
+  ExternalLink,
   FileText,
   Mail,
   MessageSquareText,
@@ -69,6 +71,7 @@ export interface QuickActionResult {
     recontactDate?: string;
   };
   email?: {
+    usage: "quotes" | "follow_ups";
     to: string;
     subject: string;
     body: string;
@@ -110,6 +113,34 @@ function defaultReminder(): string {
   return toLocalInputValue(value);
 }
 
+const AUTOMATIC_VARIABLE_SOURCES: Record<string, string> = {
+  client_name: "Fiche du client",
+  client_email: "Fiche du client",
+  client_phone: "Fiche du client",
+  quote_number: "Devis sélectionné",
+  public_url: "Lien sécurisé",
+  quote_url: "Lien sécurisé",
+  issuer_name: "Projet actif",
+  issuer_email: "Compte d’envoi",
+};
+
+const MAIL_VARIABLE_LABELS: Record<string, string> = {
+  client_name: "Nom du client",
+  client_email: "E-mail du client",
+  client_phone: "Téléphone du client",
+  quote_number: "Numéro du devis",
+  public_url: "Lien du devis en ligne",
+  quote_url: "Lien du devis en ligne",
+  issuer_name: "Nom de l’expéditeur",
+  issuer_email: "E-mail de l’expéditeur",
+};
+
+function getMailVariableLabel(variable: { key: string; label: string }): string {
+  const label = variable.label.trim();
+  if (label && label !== variable.key) return label;
+  return MAIL_VARIABLE_LABELS[variable.key] ?? variable.key.replaceAll("_", " ");
+}
+
 export function QuickActionDialog({
   lead,
   action,
@@ -129,7 +160,7 @@ export function QuickActionDialog({
     isEmailDialog ? currentProject?.id : undefined,
     templateKind,
   );
-  const mailAccountQuery = useMailAccount();
+  const mailAccountQuery = useMailAccount(currentProject?.id);
   const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
   const consultationLine = publicQuoteShareUrl
     ? `\n\nVous pouvez consulter et signer le devis en ligne :\n${publicQuoteShareUrl}`
@@ -163,6 +194,9 @@ export function QuickActionDialog({
       ? `Suite à notre proposition ${lead.quote?.number ?? ""}`.trim()
       : `Votre proposition commerciale ${lead.quote?.number ?? ""}`.trim(),
   );
+  const [templateSubjectOverride, setTemplateSubjectOverride] = useState<
+    string | null
+  >(null);
   const [message, setMessage] = useState(
     action.primaryKind === "validate-follow-up"
       ? `Bonjour ${lead.company},\n\nAvez-vous eu le temps de consulter notre proposition ? Je reste disponible pour répondre à vos questions.${consultationLine}\n\nBien cordialement,`
@@ -177,7 +211,12 @@ export function QuickActionDialog({
   const [templateValidationError, setTemplateValidationError] = useState<
     string | null
   >(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  const [invalidTemplateKeys, setInvalidTemplateKeys] = useState<string[]>([]);
+  const [previewOpen, setPreviewOpen] = useState(isEmailDialog);
+  const [previewMode, setPreviewMode] = useState<"quote" | "email">(
+    action.primaryKind === "send-quote" && lead.quote?.id ? "quote" : "email",
+  );
+  const [quoteLinkCopied, setQuoteLinkCopied] = useState(false);
   const [appointmentType, setAppointmentType] = useState<AppointmentType>(
     lead.customFields.appointment_type === "rdv_decouverte" ||
       lead.customFields.type_rdv === "rdv_decouverte"
@@ -204,16 +243,45 @@ export function QuickActionDialog({
     () => (mailTemplate ? getUsedMailTemplateVariables(mailTemplate) : []),
     [mailTemplate],
   );
+  const automaticTemplateValues = useMemo<Record<string, string>>(() => {
+    const senderEmail = mailAccountQuery.data && "email" in mailAccountQuery.data
+      ? mailAccountQuery.data.email
+      : "";
+    const projectName = currentProject?.name?.trim() ?? "";
+    const values = {
+      client_name: lead.company,
+      client_email: lead.email,
+      client_phone: lead.phone,
+      quote_number: lead.quote?.number ?? "",
+      public_url: publicQuoteShareUrl ?? "",
+      quote_url: publicQuoteShareUrl ?? "",
+      issuer_name: projectName || senderEmail || "Équipe commerciale",
+      issuer_email: senderEmail,
+    };
+    return Object.fromEntries(
+      Object.entries(values).filter(([, value]) => value.trim().length > 0),
+    );
+  }, [currentProject?.name, lead, mailAccountQuery.data, publicQuoteShareUrl]);
+  const resolvedTemplateValues = useMemo(
+    () => ({ ...automaticTemplateValues, ...templateValues }),
+    [automaticTemplateValues, templateValues],
+  );
   const renderedTemplate = useMemo(
     () =>
       mailTemplate
-        ? renderMailTemplate(mailTemplate, templateValues)
+        ? renderMailTemplate(mailTemplate, resolvedTemplateValues)
         : undefined,
-    [mailTemplate, templateValues],
+    [mailTemplate, resolvedTemplateValues],
   );
   const effectiveSubject = templateActive
-    ? (renderedTemplate?.subject ?? "")
+    ? (templateSubjectOverride ?? renderedTemplate?.subject ?? "")
     : subject;
+  const filledVariableCount = templateVariables.filter((variable) => {
+    const value = resolvedTemplateValues[variable.key]
+      ?? variable.defaultValue
+      ?? "";
+    return value.trim().length > 0;
+  }).length;
   const googleCalendarConnected = Boolean(
     mailAccountQuery.data &&
     "calendarConnected" in mailAccountQuery.data &&
@@ -269,9 +337,51 @@ export function QuickActionDialog({
     setAttachmentError(null);
   };
 
+  const validateTemplateBeforeSend = (): boolean => {
+    if (!templateActive || !renderedTemplate) return true;
+    const missingKeys = Array.from(new Set([
+      ...renderedTemplate.missingVariables.map((variable) => variable.key),
+      ...renderedTemplate.unresolvedKeys,
+    ]));
+    if (missingKeys.length === 0) return true;
+
+    const labels = missingKeys.map((key) => {
+      const variable = templateVariables.find((item) => item.key === key);
+      return variable ? getMailVariableLabel(variable) : MAIL_VARIABLE_LABELS[key] ?? key;
+    });
+    setInvalidTemplateKeys(missingKeys);
+    setTemplateValidationError(
+      `${labels.length > 1 ? "Champs obligatoires à renseigner" : "Champ obligatoire à renseigner"} : ${labels.join(", ")}.`,
+    );
+    window.setTimeout(() => {
+      const firstKey = missingKeys[0];
+      const field = document.querySelector<HTMLElement>(
+        `[data-mail-variable="${firstKey}"] input, [data-mail-variable="${firstKey}"] textarea`,
+      );
+      field?.scrollIntoView({ behavior: "smooth", block: "center" });
+      field?.focus({ preventScroll: true });
+    }, 0);
+    return false;
+  };
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (isPending) return;
+    if (isPending || missingShareLink) return;
+
+    if (isEmailDialog) {
+      if (!recipient.trim()) {
+        setTemplateValidationError("Renseignez l’adresse e-mail du destinataire.");
+        return;
+      }
+      if (!effectiveSubject.trim()) {
+        setTemplateValidationError("Renseignez l’objet de l’e-mail.");
+        return;
+      }
+      if (!templateActive && !message.trim()) {
+        setTemplateValidationError("Rédigez le message avant l’envoi.");
+        return;
+      }
+    }
 
     switch (action.primaryKind) {
       case "take-lead":
@@ -379,22 +489,13 @@ export function QuickActionDialog({
       }
 
       case "send-quote":
-        if (templateActive && renderedTemplate) {
-          if (
-            renderedTemplate.missingVariables.length > 0 ||
-            renderedTemplate.unresolvedKeys.length > 0
-          ) {
-            setTemplateValidationError(
-              "Renseignez toutes les variables obligatoires avant l’envoi.",
-            );
-            return;
-          }
-        }
+        if (!validateTemplateBeforeSend()) return;
         await onComplete({
           status: "devis_envoyé",
           transitionPayload: { quoteId: lead.quote?.id },
           toast: `Le devis ${lead.quote?.number ?? ""} a été envoyé.`.trim(),
           email: {
+            usage: "quotes",
             to: recipient,
             subject: effectiveSubject,
             body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
@@ -405,21 +506,12 @@ export function QuickActionDialog({
         return;
 
       case "validate-follow-up":
-        if (templateActive && renderedTemplate) {
-          if (
-            renderedTemplate.missingVariables.length > 0 ||
-            renderedTemplate.unresolvedKeys.length > 0
-          ) {
-            setTemplateValidationError(
-              "Renseignez toutes les variables obligatoires avant l’envoi.",
-            );
-            return;
-          }
-        }
+        if (!validateTemplateBeforeSend()) return;
         await onComplete({
           toast:
             "La relance a été validée et envoyée. La carte reste à relancer.",
           email: {
+            usage: "follow_ups",
             to: recipient,
             subject: effectiveSubject,
             body: templateActive ? (renderedTemplate?.textBody ?? "") : message,
@@ -547,6 +639,7 @@ export function QuickActionDialog({
       />
       <section
         className={styles.quickDialog}
+        data-preview={previewOpen && isEmailDialog}
         role="dialog"
         aria-modal="true"
         aria-labelledby="quick-action-title"
@@ -585,7 +678,11 @@ export function QuickActionDialog({
           <span className={styles.dialogScore}>{lead.score}/100</span>
         </div>
 
-        <form className={styles.quickDialogForm} onSubmit={submit}>
+        <form
+          className={styles.quickDialogForm}
+          onSubmit={submit}
+          noValidate={isEmailDialog}
+        >
           {action.primaryKind === "take-lead" && (
             <div className={styles.confirmationPanel}>
               <Sparkles size={19} />
@@ -774,7 +871,9 @@ export function QuickActionDialog({
                       checked={useTemplate}
                       onChange={(event) => {
                         setUseTemplate(event.target.checked);
+                        setTemplateSubjectOverride(null);
                         setTemplateValidationError(null);
+                        setInvalidTemplateKeys([]);
                       }}
                     />
                     <span aria-hidden="true" />
@@ -798,10 +897,13 @@ export function QuickActionDialog({
                   <input
                     value={effectiveSubject}
                     onChange={(event) => {
-                      setSubject(event.target.value);
+                      if (templateActive) {
+                        setTemplateSubjectOverride(event.target.value);
+                      } else {
+                        setSubject(event.target.value);
+                      }
                       setTemplateValidationError(null);
                     }}
-                    readOnly={templateActive}
                     required
                   />
                 </label>
@@ -818,17 +920,73 @@ export function QuickActionDialog({
                 )}
               </div>
 
+              {previewOpen && (
+                <section className={styles.sendPreview} aria-label="Contrôle visuel avant envoi">
+                  <header>
+                    <div>
+                      <span>Contrôle avant envoi</span>
+                      <strong>Aperçu actualisé automatiquement</strong>
+                    </div>
+                    <div className={styles.sendPreviewTabs} role="tablist" aria-label="Type d’aperçu">
+                      {lead.quote?.id && (
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={previewMode === "quote"}
+                          data-active={previewMode === "quote"}
+                          onClick={() => setPreviewMode("quote")}
+                        >
+                          <FileText size={14} /> Devis
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={previewMode === "email"}
+                        data-active={previewMode === "email"}
+                        onClick={() => setPreviewMode("email")}
+                      >
+                        <Mail size={14} /> E-mail
+                      </button>
+                    </div>
+                  </header>
+
+                  {previewMode === "quote" && lead.quote?.id ? (
+                    <iframe
+                      className={styles.quotePreviewFrame}
+                      title={`Aperçu du devis ${lead.quote.number}`}
+                      src={`/commercial/devis/${lead.quote.id}/preview`}
+                    />
+                  ) : (
+                    <div className={styles.emailPreview}>
+                      <span>Aperçu du message</span>
+                      <strong>{effectiveSubject}</strong>
+                      {templateActive ? (
+                        <iframe
+                          title="Aperçu de l’e-mail"
+                          srcDoc={renderedTemplate?.htmlBody ?? ""}
+                          sandbox=""
+                        />
+                      ) : (
+                        <p>{message}</p>
+                      )}
+                    </div>
+                  )}
+                </section>
+              )}
+
               {templateActive && (
                 <section className={styles.mailVariablesPanel}>
                   <header>
                     <div>
-                      <strong>Personnaliser le message</strong>
+                      <strong>Variables du message</strong>
                       <small>
-                        Ces valeurs remplacent les variables uniquement pour cet
-                        envoi.
+                        Vérifiez les données préremplies ou adaptez-les pour cet envoi.
                       </small>
                     </div>
-                    <span>{templateVariables.length} champ(s)</span>
+                    <span data-complete={filledVariableCount === templateVariables.length}>
+                      <Check size={12} /> {filledVariableCount}/{templateVariables.length} remplies
+                    </span>
                   </header>
 
                   {templateVariables.length === 0 ? (
@@ -840,14 +998,33 @@ export function QuickActionDialog({
                     <div className={styles.mailVariablesGrid}>
                       {templateVariables.map((variable) => {
                         const value =
-                          templateValues[variable.key] ??
+                          resolvedTemplateValues[variable.key] ??
                           variable.defaultValue ??
                           "";
+                        const wasCustomized = Object.prototype.hasOwnProperty.call(
+                          templateValues,
+                          variable.key,
+                        );
+                        const isAutomatic = !wasCustomized
+                          && Object.prototype.hasOwnProperty.call(
+                            automaticTemplateValues,
+                            variable.key,
+                          );
+                        const source = isAutomatic
+                          ? (AUTOMATIC_VARIABLE_SOURCES[variable.key] ?? "Donnée automatique")
+                          : wasCustomized
+                            ? "Modifiée pour cet envoi"
+                            : variable.defaultValue
+                              ? "Valeur du modèle"
+                              : "À renseigner";
                         const updateValue = (nextValue: string) => {
                           setTemplateValues((current) => ({
                             ...current,
                             [variable.key]: nextValue,
                           }));
+                          setInvalidTemplateKeys((current) =>
+                            current.filter((key) => key !== variable.key),
+                          );
                           setTemplateValidationError(null);
                         };
 
@@ -855,11 +1032,20 @@ export function QuickActionDialog({
                           <label
                             key={variable.key}
                             className={styles.mailVariableField}
+                            data-mail-variable={variable.key}
+                            data-invalid={invalidTemplateKeys.includes(variable.key)}
                           >
                             <span>
-                              <strong>{variable.label}</strong>
+                              <strong>{getMailVariableLabel(variable)}</strong>
                               <code>{`{{${variable.key}}}`}</code>
-                              {variable.required && <em>Obligatoire</em>}
+                              <em data-ready={value.trim().length > 0}>
+                                {value.trim().length > 0 ? <Check size={10} /> : null}
+                                {value.trim().length > 0
+                                  ? "Remplie"
+                                  : variable.required
+                                    ? "Obligatoire"
+                                    : "Facultative"}
+                              </em>
                             </span>
                             {variable.type === "textarea" ? (
                               <textarea
@@ -868,8 +1054,9 @@ export function QuickActionDialog({
                                   updateValue(event.target.value)
                                 }
                                 rows={3}
-                                required={variable.required}
-                                placeholder={`Renseigner ${variable.label.toLowerCase()}`}
+                                aria-required={variable.required}
+                                aria-invalid={invalidTemplateKeys.includes(variable.key)}
+                                placeholder={`Renseigner ${getMailVariableLabel(variable).toLowerCase()}`}
                               />
                             ) : (
                               <input
@@ -878,10 +1065,14 @@ export function QuickActionDialog({
                                 onChange={(event) =>
                                   updateValue(event.target.value)
                                 }
-                                required={variable.required}
-                                placeholder={`Renseigner ${variable.label.toLowerCase()}`}
+                                aria-required={variable.required}
+                                aria-invalid={invalidTemplateKeys.includes(variable.key)}
+                                placeholder={`Renseigner ${getMailVariableLabel(variable).toLowerCase()}`}
                               />
                             )}
+                            <small className={styles.mailVariableSource} data-automatic={isAutomatic}>
+                              {source}
+                            </small>
                           </label>
                         );
                       })}
@@ -895,6 +1086,51 @@ export function QuickActionDialog({
                   <CircleAlert size={16} />
                   {templateValidationError}
                 </div>
+              )}
+
+              {isQuoteEmail && (
+                <section className={styles.quoteSharePanel}>
+                  <header>
+                    <span><ExternalLink size={15} /></span>
+                    <div>
+                      <strong>Lien du devis en ligne</strong>
+                      <small>Ce lien sécurisé est automatiquement inclus dans le message.</small>
+                    </div>
+                  </header>
+                  {publicQuoteShareUrl ? (
+                    <div className={styles.quoteShareRow}>
+                      <input
+                        aria-label="Lien public du devis"
+                        readOnly
+                        value={publicQuoteShareUrl}
+                        onFocus={(event) => event.target.select()}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(publicQuoteShareUrl).then(() => {
+                            setQuoteLinkCopied(true);
+                            window.setTimeout(() => setQuoteLinkCopied(false), 1800);
+                          });
+                        }}
+                      >
+                        {quoteLinkCopied ? <Check size={14} /> : <Copy size={14} />}
+                        {quoteLinkCopied ? "Copié" : "Copier"}
+                      </button>
+                      {lead.quote?.id && (
+                        <a
+                          href={`/commercial/devis/${lead.quote.id}/preview`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <ExternalLink size={14} /> Prévisualiser
+                        </a>
+                      )}
+                    </div>
+                  ) : (
+                    <p>Le lien sécurisé est en cours de préparation.</p>
+                  )}
+                </section>
               )}
 
               <section className={styles.mailAttachmentsPanel}>
@@ -964,21 +1200,6 @@ export function QuickActionDialog({
                 </div>
               )}
 
-              {previewOpen && (
-                <div className={styles.emailPreview}>
-                  <span>Aperçu du message</span>
-                  <strong>{effectiveSubject}</strong>
-                  {templateActive ? (
-                    <iframe
-                      title="Aperçu de l’e-mail"
-                      srcDoc={renderedTemplate?.htmlBody ?? ""}
-                      sandbox=""
-                    />
-                  ) : (
-                    <p>{message}</p>
-                  )}
-                </div>
-              )}
             </>
           )}
 
@@ -1345,6 +1566,7 @@ export function QuickActionDialog({
                 className={styles.dialogPrimaryButton}
                 disabled={
                   isPending ||
+                  missingShareLink ||
                   (useTemplate && templateQuery.isLoading) ||
                   (action.primaryKind === "mark-lost" &&
                     lead.leadStatus === "a_relancer" &&

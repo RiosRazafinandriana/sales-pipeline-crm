@@ -50,12 +50,19 @@ function PolicyEditor({ projectId }: { projectId: string }) {
 
   useEffect(() => {
     if (!policy.data) return;
-    setDraft({
+    let cancelled = false;
+    const nextDraft = {
       isActive: policy.data.isActive,
       sendTime: policy.data.sendTime,
       timezone: policy.data.timezone,
       steps: policy.data.steps,
+    };
+    queueMicrotask(() => {
+      if (!cancelled) setDraft(nextDraft);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [policy.data]);
 
   const updateStep = (

@@ -1,8 +1,8 @@
 import { Navigate } from "react-router-dom";
 import { PermissionGuard } from "@/app/guards/PermissionGuard";
+import { lazyRouteElement } from "@/app/router/lazyRouteElement";
 import { AdminLayout } from "@/layouts/AdminLayout/AdminLayout";
 import { ROLES } from "@/shared/constants/roles";
-import AdminDashboardPage from "./dashboard/AdminDashboardPage";
 
 export const adminRoutes = {
   path: "/admin",
@@ -13,6 +13,9 @@ export const adminRoutes = {
   ),
   children: [
     { index: true, element: <Navigate to="/admin/dashboard" replace /> },
-    { path: "dashboard", element: <AdminDashboardPage /> },
+    {
+      path: "dashboard",
+      element: lazyRouteElement(() => import("./dashboard/AdminDashboardPage")),
+    },
   ],
 };

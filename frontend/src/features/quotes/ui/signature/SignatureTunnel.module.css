@@ -56,7 +56,7 @@
 
 .steps {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin: 0;
   padding: 0;
@@ -146,19 +146,6 @@
 .textarea:focus {
   border-color: rgba(75, 213, 178, 0.66);
   box-shadow: 0 0 0 3px rgba(36, 169, 141, 0.12);
-}
-
-.otpInput {
-  font-size: 1.2rem;
-  font-weight: 800;
-  letter-spacing: 0.42em;
-  text-align: center;
-}
-
-.hint {
-  color: #8d9c93;
-  font-size: 0.68rem;
-  line-height: 1.45;
 }
 
 /* Mention de téléchargement facultatif, volontairement en retrait par rapport

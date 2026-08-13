@@ -136,7 +136,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
   [CommercialLeadAction.EditAppointment]: {
     id: CommercialLeadAction.EditAppointment,
     label: "Modifier le rendez-vous",
-    aliases: ["modifier le rendez-vous", "modifier le rdv", "modifier"],
+    aliases: ["modifier le rendez-vous", "modifier le rdv"],
     surfaces: ["details", "menu"],
     backendKey: "lead.appointment.edit",
     requiresLock: true,
@@ -223,7 +223,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
   [CommercialLeadAction.EditQuote]: {
     id: CommercialLeadAction.EditQuote,
     label: "Modifier le devis",
-    aliases: ["modifier le devis", "modifier"],
+    aliases: ["modifier le devis", "éditer le devis", "editer le devis"],
     surfaces: ["details", "menu"],
     backendKey: "quote.edit",
     requiresQuote: true,
@@ -333,14 +333,24 @@ export function resolveCommercialLeadAction(
 ): CommercialLeadAction | null {
   const normalized = normalizeActionLabel(label);
   const definitions = Object.values(COMMERCIAL_LEAD_ACTIONS);
-
-  return (
-    definitions.find((definition) =>
-      definition.aliases.some((alias) =>
-        normalized.includes(normalizeActionLabel(alias)),
-      ),
-    )?.id ?? null
+  const exactMatch = definitions.find((definition) =>
+    [definition.label, ...definition.aliases].some(
+      (candidate) => normalizeActionLabel(candidate) === normalized,
+    ),
   );
+  if (exactMatch) return exactMatch.id;
+
+  // Certaines actions reçues du backend ajoutent un contexte au libellé.
+  // On choisit alors l'alias le plus spécifique au lieu du premier trouvé :
+  // « modifier le devis » ne doit jamais être capturé par « modifier ».
+  const partialMatches = definitions.flatMap((definition) =>
+    [definition.label, ...definition.aliases]
+      .map(normalizeActionLabel)
+      .filter((candidate) => normalized.includes(candidate))
+      .map((candidate) => ({ id: definition.id, length: candidate.length })),
+  );
+  partialMatches.sort((left, right) => right.length - left.length);
+  return partialMatches[0]?.id ?? null;
 }
 
 export function getCommercialLeadActionDefinition(

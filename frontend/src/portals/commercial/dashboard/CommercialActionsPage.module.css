@@ -1356,6 +1356,10 @@
   animation: dialogIn var(--duration-slow) var(--ease-emphasized);
 }
 
+.quickDialog[data-preview="true"] {
+  width: min(940px, calc(100vw - 32px));
+}
+
 .quickDialogHeader {
   display: flex;
   align-items: flex-start;
@@ -1753,7 +1757,9 @@
 }
 
 .mailVariablesPanel {
-  overflow: hidden;
+  display: grid;
+  flex: 0 0 auto;
+  overflow: visible;
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-md);
   background: var(--bg-card);
@@ -1787,12 +1793,21 @@
 
 .mailVariablesPanel > header > span {
   flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 4px 7px;
   color: var(--brand-green-light);
   border: 1px solid var(--accent-border);
   border-radius: 999px;
   font-size: 9px;
   font-weight: 700;
+}
+
+.mailVariablesPanel > header > span[data-complete="true"] {
+  color: var(--status-success);
+  border-color: var(--success-border);
+  background: var(--success-soft);
 }
 
 .mailVariablesGrid {
@@ -1806,6 +1821,10 @@
   display: grid;
   align-content: start;
   gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
 }
 
 .mailVariableField:has(textarea) {
@@ -1842,6 +1861,13 @@
   text-transform: uppercase;
 }
 
+.mailVariableField em[data-ready="true"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--status-success);
+}
+
 .mailVariableField input,
 .mailVariableField textarea {
   width: 100%;
@@ -1871,6 +1897,26 @@
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.mailVariableField[data-invalid="true"] input,
+.mailVariableField[data-invalid="true"] textarea {
+  border-color: var(--status-danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.mailVariableField[data-invalid="true"] strong,
+.mailVariableField[data-invalid="true"] em {
+  color: var(--status-danger);
+}
+
+.mailVariableSource {
+  color: var(--text-muted);
+  font-size: 9px;
+}
+
+.mailVariableSource[data-automatic="true"] {
+  color: var(--brand-green-light);
+}
+
 .mailVariablesEmpty {
   display: flex;
   align-items: center;
@@ -1893,6 +1939,83 @@
   background:
     linear-gradient(135deg, var(--accent-soft), transparent 70%),
     var(--bg-surface);
+}
+
+.quoteSharePanel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-md);
+  background: var(--success-soft);
+}
+
+.quoteSharePanel > header {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.quoteSharePanel > header > span {
+  width: 31px;
+  height: 31px;
+  display: grid;
+  flex: 0 0 31px;
+  place-items: center;
+  color: var(--brand-green-light);
+  border-radius: var(--radius-xs);
+  background: var(--accent-soft);
+}
+
+.quoteSharePanel > header > div {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.quoteSharePanel strong { color: var(--text-primary); font-size: 10px; }
+.quoteSharePanel small, .quoteSharePanel > p { color: var(--text-muted); font-size: 9px; }
+.quoteSharePanel > p { margin: 0; }
+
+.quoteShareRow {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 7px;
+}
+
+.quoteShareRow input {
+  min-width: 0;
+  padding: 8px 9px;
+  color: var(--text-secondary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xs);
+  outline: 0;
+  background: var(--bg-card);
+  font-size: 9px;
+}
+
+.quoteShareRow button,
+.quoteShareRow a {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  color: var(--brand-green-light);
+  cursor: pointer;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-xs);
+  background: var(--bg-card);
+  font-size: 9px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 640px) {
+  .quoteShareRow { grid-template-columns: 1fr 1fr; }
+  .quoteShareRow input { grid-column: 1 / -1; }
 }
 
 .mailAttachmentsPanel > header {
@@ -2036,6 +2159,80 @@
   justify-self: end;
 }
 
+.sendPreview {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+}
+
+.sendPreview > header {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--accent-soft);
+}
+
+.sendPreview > header > div:first-child {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+}
+
+.sendPreview > header span {
+  color: var(--brand-green-light);
+  font-size: 8px;
+  font-weight: 750;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.sendPreview > header strong {
+  color: var(--text-primary);
+  font-size: 11px;
+}
+
+.sendPreviewTabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+}
+
+.sendPreviewTabs button {
+  min-height: 29px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.sendPreviewTabs button[data-active="true"] {
+  color: var(--brand-green-light);
+  background: var(--accent-soft);
+}
+
+.quotePreviewFrame {
+  width: 100%;
+  height: min(470px, 55dvh);
+  border: 0;
+  background: var(--bg-app);
+}
+
 .emailPreview {
   display: grid;
   gap: 7px;
@@ -2043,6 +2240,11 @@
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
   background: var(--bg-surface);
+}
+
+.sendPreview > .emailPreview {
+  border: 0;
+  border-radius: 0;
 }
 
 .emailPreview > span {
@@ -2212,6 +2414,9 @@
 }
 
 .quickDialogFooter {
+  position: sticky;
+  z-index: 5;
+  bottom: -17px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -2220,6 +2425,7 @@
   padding: 11px 18px;
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-surface);
+  box-shadow: 0 -10px 22px color-mix(in srgb, var(--bg-app) 55%, transparent);
 }
 
 .secondaryButton,
@@ -4124,6 +4330,28 @@ button.leadBadge:hover {
     border-bottom: 0;
     border-left: 0;
     border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  }
+
+  .quickDialog[data-preview="true"] {
+    width: 100%;
+  }
+
+  .sendPreview > header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .sendPreviewTabs {
+    width: 100%;
+  }
+
+  .sendPreviewTabs button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .quotePreviewFrame {
+    height: 380px;
   }
 
   .quickDialogHeader {

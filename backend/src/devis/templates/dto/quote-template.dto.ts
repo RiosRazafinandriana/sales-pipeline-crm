@@ -13,9 +13,11 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { QuoteLineItemDto } from '../../shared/dto/quote-line-item.dto';
+import { QuoteDesignDto } from './quote-design.dto';
 
 export class UpdateQuoteTemplateDto {
   @IsString()
@@ -29,16 +31,15 @@ export class UpdateQuoteTemplateDto {
   issuerName!: string;
 
   @IsString()
-  @IsNotEmpty()
   @MaxLength(500)
   issuerAddress!: string;
 
+  @ValidateIf((_, value: unknown) => value !== '')
   @IsEmail()
   @MaxLength(200)
   issuerEmail!: string;
 
   @IsString()
-  @IsNotEmpty()
   @MaxLength(60)
   issuerPhone!: string;
 
@@ -93,4 +94,9 @@ export class UpdateQuoteTemplateDto {
   @ValidateNested({ each: true })
   @Type(() => QuoteLineItemDto)
   defaultLineItems!: QuoteLineItemDto[];
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => QuoteDesignDto)
+  design?: QuoteDesignDto;
 }

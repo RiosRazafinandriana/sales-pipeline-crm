@@ -84,6 +84,13 @@ export const queryKeys = {
 
   mailAccount: {
     current: ["mail-account", "current"] as const,
+    list: ["mail-account", "list"] as const,
+    effective: (projectId: string) =>
+      ["projects", projectId, "mail-accounts", "effective"] as const,
+    effectiveCurrent: (projectId: string) =>
+      ["projects", projectId, "mail-account", "effective"] as const,
+    project: (projectId: string) =>
+      ["projects", projectId, "mail-account", "shared"] as const,
   },
 
   mailTemplates: {

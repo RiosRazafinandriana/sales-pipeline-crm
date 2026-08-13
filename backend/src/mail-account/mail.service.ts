@@ -14,10 +14,11 @@ import * as nodemailer from 'nodemailer';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import { Canal, InteractionsType, StatutMessage } from 'src/domain';
 import { InteractionsService } from 'src/interactions/interactions.service';
+import { ProjectsService } from 'src/projects/projects.service';
 import { SendMailDto } from './dto/send-mail.dto';
 import type { MailAttachment } from './mail-attachment.util';
 import { MailRepository } from './mail.repository';
-import type { MailAccountRow } from './mail.repository';
+import type { MailAccountRow, MailAccountUsage } from './mail.repository';
 import { decrypt, encrypt } from './utils/crypto.util';
 
 const GOOGLE_PROVIDER = 'GMAIL' as const;
@@ -28,6 +29,11 @@ const RECONNECT_REQUIRED_MESSAGE =
   'La connexion Gmail a expiré. Reconnectez votre compte Google dans les paramètres e-mail.';
 const GOOGLE_HTTPS_AGENT = new HttpsAgent({ family: 4, keepAlive: true });
 
+type MailOAuthContext = {
+  projectId?: string;
+  destination: 'commercial' | 'client';
+};
+
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
@@ -36,11 +42,23 @@ export class MailService {
     private readonly mailRepository: MailRepository,
     private readonly jwtService: JwtService,
     private readonly interactionsService: InteractionsService,
+    private readonly projectsService: ProjectsService,
   ) {}
 
-  async getGoogleAuthUrl(userId: string): Promise<string> {
+  async getGoogleAuthUrl(
+    userId: string,
+    context: MailOAuthContext = { destination: 'commercial' },
+  ): Promise<string> {
+    if (context.projectId) {
+      await this.projectsService.requireOwnedProject(userId, context.projectId);
+    }
     const state = await this.jwtService.signAsync(
-      { sub: userId, purpose: OAUTH_STATE_PURPOSE },
+      {
+        sub: userId,
+        purpose: OAUTH_STATE_PURPOSE,
+        projectId: context.projectId,
+        destination: context.destination,
+      },
       {
         secret: this.getOAuthStateSecret(),
         expiresIn: 10 * 60,
@@ -49,7 +67,7 @@ export class MailService {
 
     return this.createOAuthClient().generateAuthUrl({
       access_type: 'offline',
-      prompt: 'consent',
+      prompt: 'consent select_account',
       scope: [
         'https://www.googleapis.com/auth/gmail.send',
         'https://www.googleapis.com/auth/userinfo.email',
@@ -60,12 +78,7 @@ export class MailService {
   }
 
   async handleGoogleCallback(code: string, state: string) {
-    const payload = await this.jwtService.verifyAsync<{
-      sub?: string;
-      purpose?: string;
-    }>(state, {
-      secret: this.getOAuthStateSecret(),
-    });
+    const payload = await this.verifyOAuthState(state);
 
     if (!payload.sub || payload.purpose !== OAUTH_STATE_PURPOSE) {
       throw new BadRequestException('État OAuth Google invalide.');
@@ -91,30 +104,82 @@ export class MailService {
       );
     }
 
-    return this.mailRepository.upsertMailAccount({
+    const account = await this.mailRepository.upsertMailAccount({
       userId: payload.sub,
       provider: GOOGLE_PROVIDER,
       email: userEmail,
       encryptedRefreshToken: encrypt(tokens.refresh_token),
       grantedScopes: (tokens.scope ?? '').split(' ').filter(Boolean),
     });
+    const usages = [
+      'general',
+      'quotes',
+      'follow_ups',
+      ...(account.granted_scopes?.includes(GOOGLE_CALENDAR_SCOPE)
+        ? (['calendar'] as const)
+        : []),
+    ] as const;
+    if (payload.projectId) {
+      await this.projectsService.requireOwnedProject(
+        payload.sub,
+        payload.projectId,
+      );
+      await this.mailRepository.assignMissingProjectUsages(
+        payload.projectId,
+        account.id,
+        usages,
+        payload.sub,
+      );
+    } else {
+      await this.mailRepository.assignMissingUsages(
+        payload.sub,
+        account.id,
+        usages,
+      );
+    }
+    return {
+      account,
+      context: {
+        projectId: payload.projectId,
+        destination:
+          payload.destination === 'client'
+            ? ('client' as const)
+            : ('commercial' as const),
+      },
+    };
   }
 
-  async getAccount(userId: string) {
-    const account = await this.mailRepository.findAccountByUserAndProvider(
-      userId,
-      GOOGLE_PROVIDER,
+  async getOAuthContext(state: string): Promise<MailOAuthContext> {
+    const payload = await this.verifyOAuthState(state);
+    return {
+      projectId: payload.projectId,
+      destination: payload.destination === 'client' ? 'client' : 'commercial',
+    };
+  }
+
+  async getAccount(userId: string, projectId?: string) {
+    const [account, calendarAccount] = await Promise.all([
+      this.resolveAccount(userId, 'general', projectId),
+      this.resolveAccount(userId, 'calendar', projectId),
+    ]);
+    const calendarConnected = Boolean(
+      calendarAccount?.connection_status === 'connected' &&
+      (calendarAccount.granted_scopes ?? []).includes(GOOGLE_CALENDAR_SCOPE),
     );
 
     if (!account) {
       return {
         connected: false as const,
         status: 'disconnected' as const,
+        calendarConnected,
       };
     }
 
     if (account.connection_status === 'reconnect_required') {
-      return this.toReconnectRequiredAccount(account);
+      return {
+        ...this.toReconnectRequiredAccount(account),
+        calendarConnected,
+      };
     }
 
     if (!this.isHealthCheckFresh(account.last_verified_at)) {
@@ -124,7 +189,10 @@ export class MailService {
         account.last_error = null;
       } catch (error) {
         if (error instanceof PreconditionFailedException) {
-          return this.toReconnectRequiredAccount(account);
+          return {
+            ...this.toReconnectRequiredAccount(account),
+            calendarConnected,
+          };
         }
 
         this.logger.warn(
@@ -145,10 +213,184 @@ export class MailService {
       connectedAt: account.updated_at,
       lastVerifiedAt: account.last_verified_at,
       verificationError: account.last_error,
-      calendarConnected: (account.granted_scopes ?? []).includes(
-        GOOGLE_CALENDAR_SCOPE,
+      calendarConnected,
+    };
+  }
+
+  async getAccounts(userId: string, projectId?: string) {
+    if (projectId) {
+      await this.projectsService.requireAccessibleProject(userId, projectId);
+    }
+    const [personalAccounts, personalAssignments, projectAssignments] =
+      await Promise.all([
+        this.mailRepository.listAccountsByUser(userId),
+        this.mailRepository.listAssignments(userId),
+        projectId
+          ? this.mailRepository.listProjectAssignments(projectId)
+          : Promise.resolve({}),
+      ]);
+
+    const sharedAccounts = await Promise.all(
+      [...new Set(Object.values(projectAssignments).filter(Boolean))].map(
+        (accountId) => this.mailRepository.findAccountById(accountId as string),
+      ),
+    );
+    const accounts = [
+      ...personalAccounts,
+      ...sharedAccounts.filter(Boolean),
+    ].filter(
+      (account, index, all) =>
+        account &&
+        all.findIndex((candidate) => candidate?.id === account.id) === index,
+    ) as MailAccountRow[];
+    const assignments = Object.fromEntries(
+      (['general', 'quotes', 'follow_ups', 'calendar'] as const).map(
+        (usage) => {
+          const sharedId = projectAssignments[usage];
+          const shared = accounts.find((account) => account.id === sharedId);
+          const personalId = personalAssignments[usage];
+          const resolvedId =
+            (shared?.connection_status === 'connected'
+              ? shared.id
+              : undefined) ??
+            personalId ??
+            sharedId ??
+            null;
+          return [usage, resolvedId];
+        },
+      ),
+    ) as Record<MailAccountUsage, string | null>;
+
+    return {
+      accounts: accounts.map((account) => ({
+        id: account.id,
+        connected: account.connection_status === 'connected',
+        status: account.connection_status,
+        provider: account.provider,
+        email: account.email,
+        connectedAt: account.updated_at,
+        lastVerifiedAt: account.last_verified_at,
+        verificationError: account.last_error,
+        calendarConnected: (account.granted_scopes ?? []).includes(
+          GOOGLE_CALENDAR_SCOPE,
+        ),
+        scope: personalAccounts.some((item) => item.id === account.id)
+          ? ('personal' as const)
+          : ('project' as const),
+        usages: (
+          Object.entries(assignments) as Array<
+            [MailAccountUsage, string | null]
+          >
+        )
+          .filter(([, accountId]) => accountId === account.id)
+          .map(([usage]) => usage),
+      })),
+      assignments,
+      projectAssignments: Object.fromEntries(
+        (['general', 'quotes', 'follow_ups', 'calendar'] as const).map(
+          (usage) => [usage, projectAssignments[usage] ?? null],
+        ),
+      ),
+      assignmentSources: Object.fromEntries(
+        (['general', 'quotes', 'follow_ups', 'calendar'] as const).map(
+          (usage) => [
+            usage,
+            assignments[usage] &&
+            projectAssignments[usage] === assignments[usage]
+              ? 'project'
+              : assignments[usage]
+                ? 'personal'
+                : null,
+          ],
+        ),
       ),
     };
+  }
+
+  async getProjectAccounts(projectId: string, clientId: string) {
+    await this.projectsService.requireOwnedProject(clientId, projectId);
+    const [accounts, assignments] = await Promise.all([
+      this.mailRepository.listAccountsByUser(clientId),
+      this.mailRepository.listProjectAssignments(projectId),
+    ]);
+    return {
+      projectId,
+      accounts: accounts.map((account) =>
+        this.accountView(account, assignments),
+      ),
+      assignments: Object.fromEntries(
+        (['general', 'quotes', 'follow_ups', 'calendar'] as const).map(
+          (usage) => [usage, assignments[usage] ?? null],
+        ),
+      ),
+    };
+  }
+
+  async assignProjectUsage(
+    projectId: string,
+    clientId: string,
+    accountId: string,
+    usage: MailAccountUsage,
+  ) {
+    await this.projectsService.requireOwnedProject(clientId, projectId);
+    const account = await this.mailRepository.findAccountByIdForUser(
+      clientId,
+      accountId,
+    );
+    if (!account)
+      throw new NotFoundException('Compte e-mail partagé introuvable.');
+    if (
+      usage === 'calendar' &&
+      !(account.granted_scopes ?? []).includes(GOOGLE_CALENDAR_SCOPE)
+    ) {
+      throw new PreconditionFailedException(
+        "Ce compte n'autorise pas Google Calendar. Reconnectez-le d'abord.",
+      );
+    }
+    await this.mailRepository.assignProjectUsage(
+      projectId,
+      accountId,
+      usage,
+      clientId,
+    );
+    return this.getProjectAccounts(projectId, clientId);
+  }
+
+  async unassignProjectUsage(
+    projectId: string,
+    clientId: string,
+    usage: MailAccountUsage,
+  ) {
+    await this.projectsService.requireOwnedProject(clientId, projectId);
+    await this.mailRepository.unassignProjectUsage(projectId, usage);
+    return this.getProjectAccounts(projectId, clientId);
+  }
+
+  async assignUsage(
+    userId: string,
+    accountId: string,
+    usage: MailAccountUsage,
+  ) {
+    const account = await this.mailRepository.findAccountByIdForUser(
+      userId,
+      accountId,
+    );
+    if (!account) throw new NotFoundException('Compte e-mail introuvable.');
+    if (
+      usage === 'calendar' &&
+      !(account.granted_scopes ?? []).includes(GOOGLE_CALENDAR_SCOPE)
+    ) {
+      throw new PreconditionFailedException(
+        "Ce compte n'autorise pas Google Calendar. Reconnectez-le d'abord.",
+      );
+    }
+    await this.mailRepository.assignUsage(userId, accountId, usage);
+    return this.getAccounts(userId);
+  }
+
+  async unassignUsage(userId: string, usage: MailAccountUsage) {
+    await this.mailRepository.unassignUsage(userId, usage);
+    return this.getAccounts(userId);
   }
 
   async sendMail(
@@ -167,14 +409,12 @@ export class MailService {
       );
     }
 
-    const account = await this.mailRepository.findAccountByUserAndProvider(
-      user.id,
-      GOOGLE_PROVIDER,
-    );
+    const usage = dto.usage ?? 'general';
+    const account = await this.resolveAccount(user.id, usage, dto.projectId);
 
     if (!account) {
       throw new NotFoundException(
-        'Aucun compte Gmail connecté pour cet utilisateur.',
+        `Aucun compte Gmail n'est affecté à l'usage « ${this.usageLabel(usage)} ».`,
       );
     }
 
@@ -270,17 +510,21 @@ export class MailService {
     return [...variables];
   }
 
-  async disconnect(userId: string): Promise<void> {
-    await this.mailRepository.deleteAccount(userId, GOOGLE_PROVIDER);
+  async disconnect(userId: string, accountId?: string): Promise<void> {
+    const resolvedAccount = accountId
+      ? await this.mailRepository.findAccountByIdForUser(userId, accountId)
+      : await this.mailRepository.findAccountForUsage(userId, 'general');
+    if (!resolvedAccount)
+      throw new NotFoundException('Compte e-mail introuvable.');
+    await this.mailRepository.deleteAccount(userId, resolvedAccount.id);
   }
 
-  async getGoogleCalendarClient(userId: string) {
-    const account = await this.mailRepository.findAccountByUserAndProvider(
-      userId,
-      GOOGLE_PROVIDER,
-    );
+  async getGoogleCalendarClient(userId: string, projectId?: string) {
+    const account = await this.resolveAccount(userId, 'calendar', projectId);
     if (!account) {
-      throw new NotFoundException('Aucun compte Google connecté.');
+      throw new NotFoundException(
+        "Aucun compte Google n'est affecté à Google Calendar.",
+      );
     }
     if (!(account.granted_scopes ?? []).includes(GOOGLE_CALENDAR_SCOPE)) {
       throw new PreconditionFailedException(
@@ -290,15 +534,26 @@ export class MailService {
     return this.createVerifiedOAuthClient(account);
   }
 
-  getFrontendRedirectUrl(status: 'connected' | 'error'): string {
+  getFrontendRedirectUrl(
+    status: 'connected' | 'error',
+    context: MailOAuthContext = { destination: 'commercial' },
+  ): string {
     const frontendUrl =
       process.env.FRONTEND_URL ??
       process.env.FRONTEND_URL_LOCAL ??
       'http://localhost:5173';
 
     try {
-      const redirectUrl = new URL('/commercial/settings/mail', frontendUrl);
+      const redirectUrl = new URL(
+        context.destination === 'client'
+          ? '/client/settings'
+          : '/commercial/settings/mail',
+        frontendUrl,
+      );
       redirectUrl.searchParams.set('status', status);
+      if (context.projectId) {
+        redirectUrl.searchParams.set('projectId', context.projectId);
+      }
       return redirectUrl.toString();
     } catch {
       throw new InternalServerErrorException("L'URL du frontend est invalide.");
@@ -326,6 +581,48 @@ export class MailService {
     });
   }
 
+  private async resolveAccount(
+    userId: string,
+    usage: MailAccountUsage,
+    projectId?: string,
+  ): Promise<MailAccountRow | null> {
+    if (projectId) {
+      await this.projectsService.requireAccessibleProject(userId, projectId);
+    }
+    const [shared, personal] = await Promise.all([
+      projectId
+        ? this.mailRepository.findAccountForProjectUsage(projectId, usage)
+        : Promise.resolve(null),
+      this.mailRepository.findAccountForUsage(userId, usage),
+    ]);
+
+    if (shared?.connection_status === 'connected') return shared;
+    if (personal?.connection_status === 'connected') return personal;
+    return shared ?? personal;
+  }
+
+  private accountView(
+    account: MailAccountRow,
+    assignments: Partial<Record<MailAccountUsage, string>>,
+  ) {
+    return {
+      id: account.id,
+      connected: account.connection_status === 'connected',
+      status: account.connection_status,
+      provider: account.provider,
+      email: account.email,
+      connectedAt: account.updated_at,
+      lastVerifiedAt: account.last_verified_at,
+      verificationError: account.last_error,
+      calendarConnected: (account.granted_scopes ?? []).includes(
+        GOOGLE_CALENDAR_SCOPE,
+      ),
+      usages: (Object.entries(assignments) as Array<[MailAccountUsage, string]>)
+        .filter(([, accountId]) => accountId === account.id)
+        .map(([usage]) => usage),
+    };
+  }
+
   private async createVerifiedOAuthClient(account: MailAccountRow) {
     if (account.connection_status === 'reconnect_required') {
       throw new PreconditionFailedException(RECONNECT_REQUIRED_MESSAGE);
@@ -342,8 +639,7 @@ export class MailService {
     }
 
     await this.mailRepository.updateConnectionHealth(
-      account.user_id,
-      account.provider,
+      account.id,
       'connected',
       null,
     );
@@ -356,8 +652,7 @@ export class MailService {
   ): Promise<never> {
     if (this.isInvalidGrant(error)) {
       await this.mailRepository.updateConnectionHealth(
-        account.user_id,
-        account.provider,
+        account.id,
         'reconnect_required',
         'invalid_grant',
       );
@@ -415,6 +710,16 @@ export class MailService {
     };
   }
 
+  private usageLabel(usage: MailAccountUsage): string {
+    const labels: Record<MailAccountUsage, string> = {
+      general: 'e-mails généraux',
+      quotes: 'envoi de devis',
+      follow_ups: 'relances',
+      calendar: 'Google Calendar',
+    };
+    return labels[usage];
+  }
+
   private getOAuthStateSecret(): string {
     const secret =
       process.env.MAIL_OAUTH_STATE_SECRET ?? process.env.JWT_ACCESS_SECRET;
@@ -426,5 +731,26 @@ export class MailService {
     }
 
     return secret;
+  }
+
+  private async verifyOAuthState(state: string) {
+    const payload = await this.jwtService.verifyAsync<{
+      sub?: string;
+      purpose?: string;
+      projectId?: string;
+      destination?: 'commercial' | 'client';
+    }>(state, {
+      secret: this.getOAuthStateSecret(),
+    });
+
+    if (!payload.sub || payload.purpose !== OAUTH_STATE_PURPOSE) {
+      throw new BadRequestException('État OAuth Google invalide.');
+    }
+    return payload as {
+      sub: string;
+      purpose: string;
+      projectId?: string;
+      destination?: 'commercial' | 'client';
+    };
   }
 }

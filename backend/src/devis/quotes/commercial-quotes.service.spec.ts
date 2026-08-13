@@ -70,6 +70,8 @@ describe('CommercialQuotesService', () => {
         ),
       updatePublicAccess: jest.fn().mockResolvedValue(undefined),
       cleanupDocument: jest.fn().mockResolvedValue(undefined),
+      findEditableById: jest.fn().mockResolvedValue(null),
+      updateDraft: jest.fn(),
     };
     const templateService = {
       requireForProject: jest.fn().mockResolvedValue(template),
@@ -175,5 +177,66 @@ describe('CommercialQuotesService', () => {
 
     expect(context.repository.uploadDocument).toHaveBeenCalledTimes(1);
     expect(result).toBeDefined();
+  });
+
+  it('régénère le PDF et met à jour un devis encore en brouillon', async () => {
+    const context = setup();
+    const current = {
+      id: 'quote-id',
+      qualified_lead_id: lead.id,
+      devis_number: 'DEV-2026-TEST',
+      devis_status: StatutDevis.BROUILLON,
+      document_path: 'project-id/lead-id/old.pdf',
+      created_at: '2026-08-12T08:00:00.000Z',
+      public_token_encrypted: null,
+      qualified_leads: lead,
+    };
+    context.repository.findEditableById.mockResolvedValue(current);
+    context.repository.updateDraft.mockImplementation((input) =>
+      Promise.resolve({
+        id: input.quoteId,
+        qualified_lead_id: lead.id,
+        devis_number: current.devis_number,
+        amount_ht: input.subtotalHt,
+        amount_ttc: input.totalTtc,
+        tax_rate: input.taxRate,
+        devise: input.currency,
+        devis_status: StatutDevis.BROUILLON,
+        valid_until: input.validUntil,
+        pdf_url: input.documentUrl,
+        document_path: input.documentPath,
+        created_at: current.created_at,
+      }),
+    );
+
+    const result = await context.service.updateDraft('quote-id', dto, user);
+
+    expect(context.repository.updateDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quoteId: 'quote-id',
+        subtotalHt: 200,
+        totalTtc: 240,
+        updatedBy: user.id,
+      }),
+    );
+    expect(context.repository.cleanupDocument).toHaveBeenCalledWith(
+      current.document_path,
+    );
+    expect(result).toEqual(expect.objectContaining({ id: 'quote-id', amountTtc: 240 }));
+  });
+
+  it('refuse de modifier un devis qui a déjà été envoyé', async () => {
+    const context = setup();
+    context.repository.findEditableById.mockResolvedValue({
+      id: 'quote-id',
+      devis_status: StatutDevis.ENVOYE,
+      qualified_leads: lead,
+    });
+
+    await expect(
+      context.service.updateDraft('quote-id', dto, user),
+    ).rejects.toThrow(ConflictException);
+    expect(context.repository.uploadDocument).not.toHaveBeenCalled();
+    expect(context.repository.updateDraft).not.toHaveBeenCalled();
   });
 });

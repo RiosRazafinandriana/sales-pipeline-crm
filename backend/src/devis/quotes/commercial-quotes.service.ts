@@ -61,12 +61,16 @@ export class CommercialQuotesService {
       );
     }
 
-    const template = await this.templateService.requireForProject(
+    const baseTemplate = await this.templateService.requireForProject(
       lead.project_id,
       user,
+      dto.templateId,
     );
+    const template = dto.design
+      ? { ...baseTemplate, design: dto.design }
+      : baseTemplate;
     const assets = await this.templateService.getDocumentAssets(template);
-    
+
     const lineItems = this.normalizeLineItems(dto.lineItems);
     const subtotalHt = this.money(
       lineItems.reduce(
@@ -119,6 +123,9 @@ export class CommercialQuotesService {
         leadId: lead.id,
         number: quoteNumber,
         subject: dto.subject.trim(),
+        introduction: dto.introduction?.trim() ?? '',
+        terms: dto.terms?.trim() ?? '',
+        validityDays: dto.validityDays,
         currency: template.currency,
         taxRate: dto.taxRate,
         subtotalHt,
@@ -145,6 +152,119 @@ export class CommercialQuotesService {
     // Le devis est inséré en brouillon et n'a aucun effet sur le statut du lead :
     // seul le module kanban fait évoluer `lead_status`.
     return this.toView(quote, `/devis/consult/${publicToken}`);
+  }
+
+  async updateDraft(
+    quoteId: string,
+    dto: CreateQuoteDto,
+    user: AuthenticatedUser,
+  ) {
+    const current = await this.repository.findEditableById(quoteId);
+    if (!current) throw new NotFoundException('Le devis est introuvable.');
+
+    const lead = Array.isArray(current.qualified_leads)
+      ? current.qualified_leads[0]
+      : current.qualified_leads;
+    if (!lead) {
+      throw new NotFoundException('Le lead associé au devis est introuvable.');
+    }
+    await this.projectsService.requireAccessibleProject(
+      user.id,
+      lead.project_id,
+    );
+    if (current.devis_status !== StatutDevis.BROUILLON) {
+      throw new ConflictException(
+        'Ce devis a déjà été envoyé et ne peut plus être modifié.',
+      );
+    }
+
+    const baseTemplate = await this.templateService.requireForProject(
+      lead.project_id,
+      user,
+      dto.templateId,
+    );
+    const template = dto.design
+      ? { ...baseTemplate, design: dto.design }
+      : baseTemplate;
+    const assets = await this.templateService.getDocumentAssets(template);
+    const lineItems = this.normalizeLineItems(dto.lineItems);
+    const subtotalHt = this.money(
+      lineItems.reduce(
+        (total, item) => total + item.quantity * item.unitPriceHt,
+        0,
+      ),
+    );
+    const taxAmount = this.money(subtotalHt * (dto.taxRate / 100));
+    const totalTtc = this.money(subtotalHt + taxAmount);
+    const validUntil = new Date();
+    validUntil.setUTCDate(validUntil.getUTCDate() + dto.validityDays);
+    const createdAt = new Date(current.created_at);
+    const nextDocumentPath = `${lead.project_id}/${lead.id}/${quoteId}-${randomUUID().slice(0, 8)}.pdf`;
+
+    const pdf = await this.documentService.generate({
+      quoteNumber: current.devis_number,
+      createdAt: Number.isNaN(createdAt.getTime()) ? new Date() : createdAt,
+      validUntil,
+      customer: {
+        name: lead.full_name ?? 'Client',
+        email: lead.email ?? '',
+        phone: lead.phone ?? '',
+      },
+      subject: dto.subject.trim(),
+      introduction: dto.introduction?.trim() ?? '',
+      terms: dto.terms?.trim() ?? '',
+      lineItems,
+      taxRate: dto.taxRate,
+      subtotalHt,
+      taxAmount,
+      totalTtc,
+      template,
+      assets,
+    });
+
+    await this.repository.uploadDocument(nextDocumentPath, pdf);
+    let updated: GeneratedQuoteRecord | null = null;
+    try {
+      updated = await this.repository.updateDraft({
+        quoteId,
+        subject: dto.subject.trim(),
+        introduction: dto.introduction?.trim() ?? '',
+        terms: dto.terms?.trim() ?? '',
+        validityDays: dto.validityDays,
+        currency: template.currency,
+        taxRate: dto.taxRate,
+        subtotalHt,
+        taxAmount,
+        totalTtc,
+        validUntil: validUntil.toISOString(),
+        lineItems,
+        template,
+        documentPath: nextDocumentPath,
+        documentUrl: `/api/commercial/quotes/${quoteId}/document`,
+        updatedBy: user.id,
+      });
+      if (!updated) {
+        throw new ConflictException(
+          'Le devis vient d’être envoyé et ne peut plus être modifié.',
+        );
+      }
+    } catch (error) {
+      await this.repository.cleanupDocument(nextDocumentPath);
+      throw error;
+    }
+
+    if (current.document_path !== nextDocumentPath) {
+      await this.repository.cleanupDocument(current.document_path);
+    }
+    let publicUrl: string | undefined;
+    if (current.public_token_encrypted) {
+      try {
+        publicUrl = `/devis/consult/${decryptPublicQuoteToken(current.public_token_encrypted)}`;
+      } catch {
+        publicUrl = undefined;
+      }
+    }
+    return this.toView(updated, publicUrl);
   }
 
   async download(quoteId: string, user: AuthenticatedUser) {
@@ -246,6 +366,7 @@ export class CommercialQuotesService {
       documentUrl: `/api/commercial/quotes/${quote.id}/document`,
       fileName: `devis-${quote.devis_number}.pdf`,
       lead: {
+        id: lead.id,
         name: lead.full_name ?? 'Client',
         email: lead.email ?? '',
         phone: lead.phone ?? '',
@@ -256,6 +377,30 @@ export class CommercialQuotesService {
         rejectedAt: quote.public_rejected_at,
         rejectionReason: quote.public_rejection_reason,
       },
+      editable: quote.devis_status === StatutDevis.BROUILLON,
+      editor: await this.getEditorData(quote.id),
+    };
+  }
+
+  private async getEditorData(quoteId: string) {
+    const quote = await this.repository.findEditableById(quoteId);
+    if (!quote) return null;
+    const snapshot =
+      quote.template_snapshot && typeof quote.template_snapshot === 'object'
+        ? quote.template_snapshot
+        : null;
+    return {
+      templateId: quote.quote_template_id,
+      templateSnapshot: snapshot,
+      subject: quote.subject ?? '',
+      introduction: quote.introduction ?? '',
+      terms: quote.terms ?? '',
+      validityDays: quote.validity_days ?? 30,
+      lineItems: Array.isArray(quote.line_items) ? quote.line_items : [],
+      design:
+        snapshot && 'design' in snapshot
+          ? ((snapshot as { design?: unknown }).design ?? null)
+          : null,
     };
   }
 

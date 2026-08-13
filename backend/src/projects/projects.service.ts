@@ -39,4 +39,22 @@ export class ProjectsService {
 
     return new ProjectDto(project);
   }
+
+  async requireOwnedProject(
+    accountId: string,
+    projectId: string,
+  ): Promise<ProjectDto> {
+    const project = await this.projectsRepository.findOwnedById(
+      accountId,
+      projectId,
+    );
+
+    if (!project) {
+      throw new ForbiddenException(
+        'Seul le compte client propriétaire peut configurer ce projet.',
+      );
+    }
+
+    return new ProjectDto(project);
+  }
 }

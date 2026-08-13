@@ -35,15 +35,6 @@ export async function startSignature(
   return data.data;
 }
 
-export async function requestSignatureOtp(
-  token: string,
-): Promise<QuoteSignatureState> {
-  const { data } = await apiClient.post<ApiEnvelope<QuoteSignatureState>>(
-    signatureUrl(token, "/otp"),
-  );
-  return data.data;
-}
-
 export async function confirmSignature(
   token: string,
   input: ConfirmSignatureInput,
@@ -80,7 +71,8 @@ export async function downloadSignedQuote(
   const url = URL.createObjectURL(data);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = kind === "signed" ? "devis-signe.pdf" : "dossier-preuve.pdf";
+  anchor.download =
+    kind === "signed" ? "devis-signe.pdf" : "dossier-preuve.pdf";
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

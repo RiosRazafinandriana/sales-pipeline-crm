@@ -15,10 +15,10 @@ Une **signature électronique simple** au sens du règlement eIDAS (UE) 910/2014
 Ce n'est ni une signature avancée, ni une signature qualifiée. La distinction
 commande tout le reste :
 
-| | Présomption de fiabilité | Charge de la preuve en cas de contestation |
-|---|---|---|
-| Signature qualifiée | Oui | Au contestataire |
-| **Signature simple (notre cas)** | **Non** | **À nous** |
+|                                  | Présomption de fiabilité | Charge de la preuve en cas de contestation |
+| -------------------------------- | ------------------------ | ------------------------------------------ |
+| Signature qualifiée              | Oui                      | Au contestataire                           |
+| **Signature simple (notre cas)** | **Non**                  | **À nous**                                 |
 
 Autrement dit : si un client affirme n'avoir jamais signé, **c'est à nous de
 démontrer qu'il a signé**. Le juge apprécie librement. Toute cette fonctionnalité
@@ -31,27 +31,26 @@ cette conviction. Ce n'est pas un coffre-fort, c'est un dossier.
    archivé. Il n'est jamais régénéré ni remplacé.
 2. **Envoi du lien** de consultation au client, sous la forme d'un jeton opaque.
 3. **Consultation** du devis par le client, journalisée.
-4. **Identité déclarée** : nom, fonction, et les 4 derniers chiffres du
-   téléphone, contrôlés contre la fiche du lead.
-5. **Code de validation** à 6 chiffres envoyé par courriel.
-6. **Consentement** : case à cocher, mention recopiée à la main reprenant le
+4. **Identité déclarée** : nom et fonction du signataire.
+5. **Consentement** : case à cocher, mention recopiée à la main reprenant le
    montant, tracé manuscrit sur un canvas.
-7. **Signature** : l'empreinte SHA-256 du devis est figée, le devis passe en
+6. **Signature** : l'empreinte SHA-256 du devis est figée, le devis passe en
    « signé », le lead avance dans le Kanban.
-8. **Scellement** : production du devis signé et du dossier de preuve,
-   horodatage, puis envoi des deux documents au signataire.
+7. **Scellement** : production du devis signé et du dossier de preuve,
+   horodatage, puis remise immédiate en téléchargement. Leur envoi par courriel
+   est facultatif et ne bloque jamais le scellement.
 
-Les étapes 1 à 7 sont bloquantes. L'étape 8 est tolérante à l'échec, voir la
+Les étapes 1 à 6 sont bloquantes. L'étape 7 est tolérante à l'échec, voir la
 section 9.
 
 ## 3. Les documents produits
 
-| Document | Contenu | Emplacement |
-|---|---|---|
-| **Devis** | Le devis seul, tel que présenté au signataire | `quote-documents`, `{project_id}/{lead_id}/{devis_id}.pdf` |
-| **Devis signé** | Le devis, avec la mention recopiée et le tracé apposés en bas de la dernière page | `quote-documents`, `{lead_id}/{devis_id}/signe.pdf` |
-| **Dossier de preuve** | Identité, consentement, les deux empreintes, le journal d'audit complet, l'horodatage | `quote-documents`, `{lead_id}/{devis_id}/preuve.pdf` |
-| **Tracé manuscrit** | Le PNG produit par le canvas | `quote-signature-assets`, `{lead_id}/{devis_id}/signature.png` |
+| Document              | Contenu                                                                               | Emplacement                                                    |
+| --------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| **Devis**             | Le devis seul, tel que présenté au signataire                                         | `quote-documents`, `{project_id}/{lead_id}/{devis_id}.pdf`     |
+| **Devis signé**       | Le devis, avec la mention recopiée et le tracé apposés en bas de la dernière page     | `quote-documents`, `{lead_id}/{devis_id}/signe.pdf`            |
+| **Dossier de preuve** | Identité, consentement, les deux empreintes, le journal d'audit complet, l'horodatage | `quote-documents`, `{lead_id}/{devis_id}/preuve.pdf`           |
+| **Tracé manuscrit**   | Le PNG produit par le canvas                                                          | `quote-signature-assets`, `{lead_id}/{devis_id}/signature.png` |
 
 Le devis pagine librement : un tableau de prestations long produit plusieurs
 pages. La signature est toujours apposée en bas de la **dernière** page, sous les
@@ -71,21 +70,19 @@ PDF, où ils seraient invisibles et modifiables en une commande.
 
 ### Tunnel de signature, public, sans authentification
 
-Le jeton du lien tient lieu de première barrière, le code de validation de
-seconde. Quotas serrés, un code à six chiffres se forçant en un million de
-requêtes si rien ne les borne.
+Le jeton opaque, aléatoire et expirant du lien contrôle l'accès au parcours. Les
+actions d'identification et de confirmation restent limitées en fréquence.
 
-| Méthode | Route | Rôle | Quota |
-|---|---|---|---|
-| `GET` | `/api/public/quotes/:token` | Consulter le devis | **aucun** |
-| `GET` | `/api/public/quotes/:token/document` | Télécharger le devis | **aucun** |
-| `POST` | `/api/public/quotes/:token/reject` | Refuser le devis | **aucun** |
-| `GET` | `/api/public/quotes/:token/signature` | État du processus | 30 / min |
-| `POST` | `/api/public/quotes/:token/signature/start` | Déclarer son identité | 10 / min |
-| `POST` | `/api/public/quotes/:token/signature/otp` | Demander un code | 5 / 5 min |
-| `POST` | `/api/public/quotes/:token/signature/confirm` | Signer | 10 / 5 min |
-| `GET` | `/api/public/quotes/:token/signature/documents/signed` | Devis signé | 30 / min |
-| `GET` | `/api/public/quotes/:token/signature/documents/evidence` | Dossier de preuve | 30 / min |
+| Méthode | Route                                                    | Rôle                  | Quota      |
+| ------- | -------------------------------------------------------- | --------------------- | ---------- |
+| `GET`   | `/api/public/quotes/:token`                              | Consulter le devis    | **aucun**  |
+| `GET`   | `/api/public/quotes/:token/document`                     | Télécharger le devis  | **aucun**  |
+| `POST`  | `/api/public/quotes/:token/reject`                       | Refuser le devis      | **aucun**  |
+| `GET`   | `/api/public/quotes/:token/signature`                    | État du processus     | 30 / min   |
+| `POST`  | `/api/public/quotes/:token/signature/start`              | Déclarer son identité | 10 / min   |
+| `POST`  | `/api/public/quotes/:token/signature/confirm`            | Signer                | 10 / 5 min |
+| `GET`   | `/api/public/quotes/:token/signature/documents/signed`   | Devis signé           | 30 / min   |
+| `GET`   | `/api/public/quotes/:token/signature/documents/evidence` | Dossier de preuve     | 30 / min   |
 
 `ThrottlerGuard` n'est appliqué que sur les contrôleurs de signature, jamais en
 garde globale : limiter d'un coup toutes les routes de l'API changerait le
@@ -100,9 +97,9 @@ Volontairement hors du chemin `:token` : ce lien est destiné à circuler (conse
 expert-comptable, juridiction) et **ne donne jamais accès au devis**. Il ne
 renvoie qu'un verdict et des empreintes.
 
-| Méthode | Route | Quota |
-|---|---|---|
-| `GET` | `/api/public/signatures/:signatureId/verify` | 12 / min |
+| Méthode | Route                                        | Quota    |
+| ------- | -------------------------------------------- | -------- |
+| `GET`   | `/api/public/signatures/:signatureId/verify` | 12 / min |
 
 Réponse :
 
@@ -114,11 +111,11 @@ Réponse :
   "signerFullName": "Camille Roux",
   "sourceDocumentSha256": "…64 caractères…",
   "signedDocumentSha256": "…64 caractères…",
-  "sourceDocumentIntegrity": "intact",   // intact | altered | missing | not_sealed
+  "sourceDocumentIntegrity": "intact", // intact | altered | missing | not_sealed
   "signedDocumentIntegrity": "intact",
   "chainValid": true,
-  "eventCount": 9,
-  "timestampAuthority": null
+  "eventCount": 7,
+  "timestampAuthority": null,
 }
 ```
 
@@ -127,45 +124,46 @@ recalculant son SHA-256** à chaque appel. Ce n'est pas une recopie de la base.
 
 ### Administration
 
-| Méthode | Route | Rôle requis |
-|---|---|---|
-| `POST` | `/api/admin/signatures/:signatureId/reseal` | `admin` |
+| Méthode | Route                                       | Rôle requis |
+| ------- | ------------------------------------------- | ----------- |
+| `POST`  | `/api/admin/signatures/:signatureId/reseal` | `admin`     |
 
 ### Espace commercial
 
-| Méthode | Route | Rôle requis |
-|---|---|---|
-| `POST` | `/api/commercial/quotes/leads/:leadId` | `commercial` |
-| `GET` | `/api/commercial/quotes/:quoteId/document` | `commercial` |
-| `GET` | `/api/commercial/quotes/:quoteId/public-link` | `commercial` |
-| `GET` | `/api/commercial/quotes/:quoteId/preview` | `commercial` |
+| Méthode | Route                                         | Rôle requis  |
+| ------- | --------------------------------------------- | ------------ |
+| `POST`  | `/api/commercial/quotes/leads/:leadId`        | `commercial` |
+| `GET`   | `/api/commercial/quotes/:quoteId/document`    | `commercial` |
+| `GET`   | `/api/commercial/quotes/:quoteId/public-link` | `commercial` |
+| `GET`   | `/api/commercial/quotes/:quoteId/preview`     | `commercial` |
 
 ### Pages du front
 
-| Route | Page | Accès |
-|---|---|---|
-| `/devis/consult/:token` | Consultation et tunnel de signature | Publique, jeton |
-| `/devis/verification/:signatureId` | Vérification d'intégrité | Publique, sans jeton |
-| `/commercial/devis/:quoteId/preview` | Prévisualisation | Authentifiée |
+| Route                                | Page                                | Accès                |
+| ------------------------------------ | ----------------------------------- | -------------------- |
+| `/devis/consult/:token`              | Consultation et tunnel de signature | Publique, jeton      |
+| `/devis/verification/:signatureId`   | Vérification d'intégrité            | Publique, sans jeton |
+| `/commercial/devis/:quoteId/preview` | Prévisualisation                    | Authentifiée         |
 
 ## 5. Ce qui est stocké
 
 `quote_signatures` (une ligne par processus) : identité déclarée, texte du
 consentement, mention recopiée, les trois chemins et les trois empreintes,
-l'empreinte bcrypt du code, l'horodatage, le jeton d'horodatage, l'ancre de la
-chaîne d'audit.
+l'horodatage, le jeton d'horodatage et l'ancre de la chaîne d'audit. Les colonnes
+historiques liées à l'OTP restent présentes mais ne sont plus alimentées.
 
 `quote_signature_events` : le journal d'audit, une ligne par étape. Chaque
 événement porte sa séquence, son type, sa date, l'adresse IP, le user-agent, un
 payload JSON, l'empreinte du précédent et la sienne.
 
-Types d'événements : `link_generated`, `email_sent`, `document_viewed`,
-`document_downloaded`, `identity_declared`, `otp_requested`, `otp_failed`,
-`otp_validated`, `consent_given`, `signature_applied`, `evidence_sealed`,
-`timestamped`, `timestamp_skipped`, `refused`, `legacy_acceptance`.
+Types d'événements actifs : `link_generated`, `email_sent`, `document_viewed`,
+`document_downloaded`, `identity_declared`, `consent_given`,
+`signature_applied`, `evidence_sealed`, `timestamped`, `timestamp_skipped`,
+`refused`, `legacy_acceptance`.
 
-Paramètres du code de validation : 6 chiffres, valable 10 minutes, 3 envois
-maximum, 3 tentatives maximum, stocké en bcrypt et jamais en clair.
+Les événements `otp_requested`, `otp_failed` et `otp_validated`, ainsi que les
+colonnes `otp_*` et `signer_phone_last4`, sont conservés uniquement pour relire
+les anciens dossiers de preuve. Ils ne sont plus produits par le parcours.
 
 ## 6. Ce qui nous protège
 
@@ -213,12 +211,11 @@ Le tunnel fonctionne quand même, en silence, et le dossier indique simplement
 qu'aucun horodatage n'a eu lieu.
 
 **L'identification reste déclarative.** Le nom et la fonction ne sont pas
-vérifiés contre une pièce d'identité. Le code de validation part sur **la même
-boîte mail** que le lien : ce n'est donc pas un vrai second facteur face à
-quelqu'un qui a accès à la messagerie. Le seul élément hors canal, ce sont les 4
-derniers chiffres du téléphone, et l'étape `start` n'a **aucun compteur de
-blocage**, seulement une limite de 10 essais par minute. Les 10 000 combinaisons
-sont donc balayables en une quinzaine d'heures par quelqu'un qui a la boîte mail.
+vérifiés contre une pièce d'identité. La possession du lien sécurisé, la mention
+recopiée, le consentement, le tracé, l'adresse IP et le journal forment un
+faisceau d'indices, mais ne constituent ni une signature avancée ni une
+signature qualifiée. Pour un engagement à risque élevé, il faut activer un
+parcours renforcé auprès d'un prestataire de confiance.
 
 **Un administrateur de la base reste hors de portée.** Tout repose sur la clé
 `service_role`. Qui la détient, avec les droits suffisants, peut supprimer un
@@ -309,12 +306,12 @@ Si la page de vérification renvoie `altered` ou `missing` :
 
 ## 10. Configuration
 
-| Variable | Effet si absente ou vide |
-|---|---|
-| `FRONTEND_URL` | Adresse de vérification inutilisable dans les documents émis, avertissement dans les logs |
-| `TSA_URL` | Pas d'horodatage tiers, aucun ancrage extérieur |
-| `TSA_AUTHORITY_NAME` | Nom de l'autorité remplacé par son URL |
-| `SIGNATURE_MAIL_*` | Aucun code de validation envoyé, tunnel inutilisable |
+| Variable             | Effet si absente ou vide                                                                  |
+| -------------------- | ----------------------------------------------------------------------------------------- |
+| `FRONTEND_URL`       | Adresse de vérification inutilisable dans les documents émis, avertissement dans les logs |
+| `TSA_URL`            | Pas d'horodatage tiers, aucun ancrage extérieur                                           |
+| `TSA_AUTHORITY_NAME` | Nom de l'autorité remplacé par son URL                                                    |
+| `SIGNATURE_MAIL_*`   | Pas de remise par courriel ; signature, scellement et téléchargements opérationnels       |
 
 Attention : plusieurs variables sont lues avec `??`. Une variable **présente mais
 vide** n'active pas la valeur de repli. Mieux vaut l'omettre que la laisser vide.
@@ -329,12 +326,9 @@ vide** n'active pas la valeur de repli. Mieux vaut l'omettre que la laisser vide
    irrattrapable après coup pour les documents déjà émis.
 3. **Brancher une alerte sur `SIGNATURE_SEAL_FAILED`.** Le log existe, la
    notification non.
-4. **Ajouter un compteur de blocage sur les 4 chiffres du téléphone**, à l'image
-   de celui qui protège déjà le code de validation.
-5. **Envisager un second canal pour le code de validation** (SMS). La colonne
-   `otp_channel` prévoit déjà `'sms'`, rien ne l'implémente. Tant que le code
-   part sur la boîte mail qui a reçu le lien, le second facteur n'en est pas un.
-6. **Poser un quota sur `/api/public/quotes/:token/document`.** Le jeton n'est
+4. **Prévoir un parcours renforcé configurable** pour les devis à montant ou
+   risque élevé, idéalement via un prestataire de signature avancée ou qualifiée.
+5. **Poser un quota sur `/api/public/quotes/:token/document`.** Le jeton n'est
    pas devinable, mais qui détient un lien peut télécharger le PDF sans plafond.
 
 ## 12. Migrations concernées

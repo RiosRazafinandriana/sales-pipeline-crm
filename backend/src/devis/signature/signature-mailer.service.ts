@@ -23,10 +23,9 @@ export interface SignatureMail {
  *
  * Volontairement distinct de `MailService` : celui-ci envoie depuis le compte
  * Gmail OAuth d'un commercial, ce qui est le bon comportement pour la
- * correspondance commerciale mais pas ici. Le code de validation et les preuves
- * partent d'endpoints publics, sans utilisateur connecté, et ne doivent pas
- * cesser de fonctionner parce qu'un commercial a déconnecté sa boîte ou quitté
- * l'entreprise.
+ * correspondance commerciale mais pas ici. La remise facultative des preuves
+ * part d'un endpoint public, sans utilisateur connecté, et ne doit pas dépendre
+ * de la boîte personnelle d'un commercial.
  */
 @Injectable()
 export class SignatureMailerService {
@@ -71,9 +70,8 @@ export class SignatureMailerService {
     const host = process.env.SIGNATURE_MAIL_HOST;
     const from = this.from();
 
-    // Échec explicite plutôt que silencieux : sans expéditeur, aucun code de
-    // validation ne peut partir, et laisser le tunnel se poursuivre donnerait au
-    // signataire une erreur incompréhensible plus loin dans le parcours.
+    // `SignatureService` vérifie normalement la configuration avant l'appel.
+    // Cette garde protège néanmoins tout autre appel direct au transporteur.
     if (!host || !from) {
       throw new InternalServerErrorException(
         "La signature électronique n'est pas configurée sur ce serveur.",

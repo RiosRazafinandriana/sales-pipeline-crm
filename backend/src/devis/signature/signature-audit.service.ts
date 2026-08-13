@@ -40,7 +40,8 @@ export class SignatureAuditService {
    *
    * Le numéro de séquence est dérivé du dernier événement en base plutôt que
    * compté côté application : deux requêtes concurrentes sur la même signature
-   * (double-clic, renvoi d'OTP) produiraient sinon deux fois la même séquence.
+   * (double-clic ou confirmation répétée) produiraient sinon deux fois la même
+   * séquence.
    * La contrainte d'unicité en base fait échouer la seconde, ce qui est le
    * comportement voulu pour une preuve.
    */

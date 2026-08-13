@@ -11,7 +11,6 @@ import type {
   SignatureMailerService,
   SignatureMail,
 } from './signature-mailer.service';
-import { SignatureOtpService } from './signature-otp.service';
 import { SignatureService } from './signature.service';
 import type {
   CreateSignatureInput,
@@ -49,16 +48,16 @@ const SIGNATURE_PNG_DATA_URL =
 /**
  * Banc d'essai du tunnel complet.
  *
- * Les services métier sont réels : audit chaîné, OTP, génération des deux PDF,
+ * Les services métier sont réels : audit chaîné, génération des deux PDF,
  * horodatage. Seuls les accès Supabase et l'envoi de courriel sont remplacés par
  * des doubles en mémoire, qui reproduisent les garanties dont le tunnel dépend :
- * unicité du numéro de séquence, incrément atomique du compteur d'essais,
- * refus d'écraser un document déjà stocké.
+ * unicité du numéro de séquence et refus d'écraser un document déjà stocké.
  */
 class Harness {
   readonly storage = new Map<string, Buffer>();
   readonly events: SignatureEventRecord[] = [];
   readonly mails: SignatureMail[] = [];
+  mailerConfigured = true;
   quote: PublicQuoteRecord;
   signature: QuoteSignatureRecord | null = null;
   acceptedAt: string | null = null;
@@ -213,6 +212,7 @@ class Harness {
     } as unknown as CommercialQuotesRepository;
 
     const mailer = {
+      isConfigured: () => this.mailerConfigured,
       send: (mail: SignatureMail) => {
         this.mails.push(mail);
         return Promise.resolve();
@@ -224,18 +224,11 @@ class Harness {
       quotesRepository,
       this.repository,
       new SignatureAuditService(this.auditRepository),
-      new SignatureOtpService(this.repository),
       mailer,
       new SignedDocumentService(),
       new EvidenceDocumentService(),
       new TimestampService(),
     );
-  }
-
-  /** Le code tel que le signataire le lit dans sa boîte. */
-  lastOtpCode(): string {
-    const body = this.mails.at(-1)?.text ?? '';
-    return /(\d{6})/.exec(body)?.[1] ?? '';
   }
 }
 
@@ -255,16 +248,13 @@ describe('Tunnel de signature, de bout en bout', () => {
 
     await service.start(
       TOKEN,
-      { fullName: 'Camille Roux', role: 'Gérante', phoneLast4: '4512' },
+      { fullName: 'Camille Roux', role: 'Gérante' },
       CONTEXT,
     );
-
-    await service.sendOtp(TOKEN, CONTEXT);
 
     const state = await service.confirm(
       TOKEN,
       {
-        otp: harness.lastOtpCode(),
         handwrittenMention: buildExpectedMention({
           quoteNumber: harness.quote.devis_number,
           amountTtc: Number(harness.quote.amount_ttc),
@@ -295,15 +285,13 @@ describe('Tunnel de signature, de bout en bout', () => {
       'link_generated',
       'document_viewed',
       'identity_declared',
-      'otp_requested',
-      'otp_validated',
       'consent_given',
       'signature_applied',
       'evidence_sealed',
       'timestamp_skipped',
     ]);
     expect(harness.events.map((e) => e.sequence)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9,
+      1, 2, 3, 4, 5, 6, 7,
     ]);
   });
 
@@ -327,7 +315,7 @@ describe('Tunnel de signature, de bout en bout', () => {
     const verdict = await service.verify(signatureId);
 
     expect(verdict.chainValid).toBe(true);
-    expect(verdict.eventCount).toBe(9);
+    expect(verdict.eventCount).toBe(7);
     expect(verdict.status).toBe('signed');
     expect(verdict.signerFullName).toBe('Camille Roux');
   });
@@ -396,6 +384,18 @@ describe('Tunnel de signature, de bout en bout', () => {
     const notification = harness.mails.at(-1);
     expect(notification?.to).toBe('camille@example.test');
     expect(notification?.attachments).toHaveLength(2);
+  });
+
+  it('conserve les documents signés lorsque le SMTP est désactivé', async () => {
+    const { harness, state } = await runNominalFlow((current) => {
+      current.mailerConfigured = false;
+    });
+
+    expect(state.status).toBe('signed');
+    expect(state.hasSignedDocument).toBe(true);
+    expect(harness.storage.has('lead-1/devis-1/signe.pdf')).toBe(true);
+    expect(harness.storage.has('lead-1/devis-1/preuve.pdf')).toBe(true);
+    expect(harness.mails).toHaveLength(0);
   });
 
   it('lie la preuve au document réellement présenté au signataire', async () => {
@@ -563,41 +563,14 @@ describe('Tunnel de signature, de bout en bout', () => {
   });
 
   describe('refus des parcours incomplets', () => {
-    it('refuse une identité dont les 4 chiffres ne correspondent pas', async () => {
+    it('refuse de confirmer avant la déclaration de l’identité', async () => {
       const harness = new Harness(sourcePdf);
       const service = harness.build();
-
-      await expect(
-        service.start(
-          TOKEN,
-          { fullName: 'Camille Roux', role: 'Gérante', phoneLast4: '0000' },
-          CONTEXT,
-        ),
-      ).rejects.toThrow(/4 derniers chiffres/i);
-
-      // La tentative est journalisée : une série d'échecs est un signal.
-      expect(harness.events.at(-1)).toMatchObject({
-        type: 'identity_declared',
-        payload: { accepted: false },
-      });
-    });
-
-    it('refuse un code de validation erroné', async () => {
-      const harness = new Harness(sourcePdf);
-      const service = harness.build();
-
-      await service.start(
-        TOKEN,
-        { fullName: 'Camille Roux', role: 'Gérante', phoneLast4: '4512' },
-        CONTEXT,
-      );
-      await service.sendOtp(TOKEN, CONTEXT);
 
       await expect(
         service.confirm(
           TOKEN,
           {
-            otp: '000000',
             handwrittenMention: buildExpectedMention({
               quoteNumber: harness.quote.devis_number,
               amountTtc: 12500,
@@ -608,7 +581,7 @@ describe('Tunnel de signature, de bout en bout', () => {
           },
           CONTEXT,
         ),
-      ).rejects.toThrow(/code incorrect/i);
+      ).rejects.toThrow(/identité/i);
 
       expect(harness.quote.devis_status).toBe(StatutDevis.ENVOYE);
     });
@@ -619,16 +592,14 @@ describe('Tunnel de signature, de bout en bout', () => {
 
       await service.start(
         TOKEN,
-        { fullName: 'Camille Roux', role: 'Gérante', phoneLast4: '4512' },
+        { fullName: 'Camille Roux', role: 'Gérante' },
         CONTEXT,
       );
-      await service.sendOtp(TOKEN, CONTEXT);
 
       await expect(
         service.confirm(
           TOKEN,
           {
-            otp: harness.lastOtpCode(),
             handwrittenMention: 'Bon pour accord.',
             signatureImage: SIGNATURE_PNG_DATA_URL,
             consentAccepted: true,
@@ -646,16 +617,14 @@ describe('Tunnel de signature, de bout en bout', () => {
 
       await service.start(
         TOKEN,
-        { fullName: 'Camille Roux', role: 'Gérante', phoneLast4: '4512' },
+        { fullName: 'Camille Roux', role: 'Gérante' },
         CONTEXT,
       );
-      await service.sendOtp(TOKEN, CONTEXT);
 
       await expect(
         service.confirm(
           TOKEN,
           {
-            otp: harness.lastOtpCode(),
             handwrittenMention: buildExpectedMention({
               quoteNumber: harness.quote.devis_number,
               amountTtc: 12500,
@@ -678,7 +647,7 @@ describe('Tunnel de signature, de bout en bout', () => {
       await expect(
         service.start(
           TOKEN,
-          { fullName: 'Camille Roux', role: 'Gérante', phoneLast4: '4512' },
+          { fullName: 'Camille Roux', role: 'Gérante' },
           CONTEXT,
         ),
       ).rejects.toThrow(/déjà été signé/i);

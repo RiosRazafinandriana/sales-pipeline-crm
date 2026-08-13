@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start:frontend": "cd frontend && npm run dev",
-    "start:backend": "cd backend && npm start",
+    "start:backend": "cd backend && npm run start:dev",
     "dev": "NODE_OPTIONS=\"--max-old-space-size=4096\" concurrently \"npm run start:frontend\" \"npm run start:backend\"",
     "preview": "powershell -ExecutionPolicy Bypass -File .\\deploy-test.ps1"
   },
@@ -22,5 +22,8 @@
   "homepage": "https://github.com/XR-Technologie/Monetq_flow_CRM#readme",
   "devDependencies": {
     "concurrently": "^10.0.3"
+  },
+  "dependencies": {
+    "nvm": "^0.0.4"
   }
 }

@@ -1,18 +1,8 @@
 import { Navigate } from "react-router-dom";
 import { PermissionGuard } from "@/app/guards/PermissionGuard";
+import { lazyRouteElement } from "@/app/router/lazyRouteElement";
 import { CommercialLayout } from "@/layouts/CommercialLayout/CommercialLayout";
 import { ROLES } from "@/shared/constants/roles";
-import AutomationsPage from "./automations/AutomationsPage";
-import CommercialDashboardPage from "./dashboard/CommercialDashboardPage";
-import DevisDetailsPage from "./devis/DevisDetailsPage";
-import DevisPage from "./devis/DevisPage";
-import LeadDetailsPage from "./leads/LeadDetailsPage";
-import LeadsPage from "./leads/LeadsPage";
-import ComposeMailPage from "./mail/ComposeMailPage";
-import MailSettingsPage from "./settings/MailSettingsPage";
-import MailTemplateSettingsRoute from "./settings/MailTemplateSettingsRoute";
-import QuoteTemplateSettingsPage from "./settings/QuoteTemplateSettingsPage";
-import AgendaPage from "./agenda/AgendaPage";
 
 export const commercialRoutes = {
   path: "/commercial",
@@ -23,23 +13,61 @@ export const commercialRoutes = {
   ),
   children: [
     { index: true, element: <Navigate to="/commercial/dashboard" replace /> },
-    { path: "dashboard", element: <CommercialDashboardPage /> },
-    { path: "leads", element: <LeadsPage /> },
-    { path: "leads/:leadId", element: <LeadDetailsPage /> },
-    { path: "devis", element: <DevisPage /> },
-    { path: "devis/:devisId", element: <DevisDetailsPage /> },
-    { path: "agenda", element: <AgendaPage /> },
-    { path: "automations", element: <AutomationsPage /> },
-    { path: "mail/new", element: <ComposeMailPage /> },
+    {
+      path: "dashboard",
+      element: lazyRouteElement(
+        () => import("./dashboard/CommercialDashboardPage"),
+      ),
+    },
+    {
+      path: "leads",
+      element: lazyRouteElement(() => import("./leads/LeadsPage")),
+    },
+    {
+      path: "leads/:leadId",
+      element: lazyRouteElement(() => import("./leads/LeadDetailsPage")),
+    },
+    {
+      path: "devis",
+      element: lazyRouteElement(() => import("./devis/DevisPage")),
+    },
+    {
+      path: "devis/:devisId",
+      element: lazyRouteElement(() => import("./devis/DevisDetailsPage")),
+    },
+    {
+      path: "agenda",
+      element: lazyRouteElement(() => import("./agenda/AgendaPage")),
+    },
+    {
+      path: "automations",
+      element: lazyRouteElement(() => import("./automations/AutomationsPage")),
+    },
+    {
+      path: "mail/new",
+      element: lazyRouteElement(() => import("./mail/ComposeMailPage")),
+    },
     {
       path: "settings",
       element: <Navigate to="/commercial/settings/quotes" replace />,
     },
-    { path: "settings/quotes", element: <QuoteTemplateSettingsPage /> },
-    { path: "settings/mail", element: <MailSettingsPage /> },
+    {
+      path: "settings/quotes",
+      element: lazyRouteElement(
+        () => import("./settings/QuoteTemplateSettingsPage"),
+      ),
+    },
+    {
+      path: "settings/mail",
+      element: lazyRouteElement(() => import("./settings/MailSettingsPage")),
+    },
     {
       path: "settings/mail-templates",
-      element: <MailTemplateSettingsRoute />,
+      element: lazyRouteElement(
+        () => import("./settings/MailTemplateSettingsPage"),
+        undefined,
+        "Chargement du studio e-mail…",
+      ),
     },
   ],
 };

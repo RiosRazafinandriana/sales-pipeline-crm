@@ -25,7 +25,6 @@ import { SignatureService } from './signature/signature.service';
 import { SignatureRepository } from './signature/signature.repository';
 import { SignatureAuditService } from './signature/signature-audit.service';
 import { SignatureAuditRepository } from './signature/signature-audit.repository';
-import { SignatureOtpService } from './signature/signature-otp.service';
 import { SignatureMailerService } from './signature/signature-mailer.service';
 import { SignedDocumentService } from './signature/signed-document.service';
 import { EvidenceDocumentService } from './signature/evidence-document.service';
@@ -65,7 +64,6 @@ import { KanbanModule } from 'src/kanban/kanban.module';
     SignatureRepository,
     SignatureAuditService,
     SignatureAuditRepository,
-    SignatureOtpService,
     SignatureMailerService,
     SignedDocumentService,
     EvidenceDocumentService,

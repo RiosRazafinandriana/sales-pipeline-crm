@@ -1,0 +1,179 @@
+.viewport {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: auto;
+  background:
+    radial-gradient(circle at 20% 10%, color-mix(in srgb, var(--brand-green) 9%, transparent), transparent 34%),
+    var(--bg-app);
+  scrollbar-gutter: stable;
+}
+
+.pages {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 30px;
+  padding: 24px 28px 52px;
+}
+
+.pageGroup {
+  display: grid;
+  gap: 8px;
+}
+
+.pageLabel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 750;
+}
+
+.pageLabel small {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.pageShell {
+  overflow: hidden;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(113, 135, 123, 0.35);
+}
+
+.page {
+  position: relative;
+  overflow: hidden;
+  transform-origin: top left;
+  color: #1a2420;
+  background: #fff;
+  font-family: Inter, Arial, sans-serif;
+}
+
+.element {
+  position: absolute;
+  box-sizing: border-box;
+  z-index: 1;
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: pre-wrap;
+}
+
+.element[data-kind="container"] {
+  z-index: 0;
+}
+
+.textContent {
+  white-space: pre-wrap;
+}
+
+.heading {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  line-height: 1.15;
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.lineGraphic {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.lineItems {
+  border: 1px solid #dce3df;
+  background: #fff;
+  font-size: 12px !important;
+  text-align: left !important;
+}
+
+.tableHeader,
+.tableRow {
+  min-height: 29px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 76px 150px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+}
+
+.tableHeader {
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.tableRow {
+  border-bottom: 1px solid #e2e8e5;
+}
+
+.tableRow span,
+.tableRow strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.totalBox {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #dce3df;
+  background: #f5f7f6;
+  font-size: 12px !important;
+  text-align: left !important;
+}
+
+.totalBox > div {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+}
+
+.totalRow {
+  min-height: 43px !important;
+  margin-top: auto;
+  color: #fff;
+  font-size: 14px;
+  text-transform: uppercase;
+}
+
+.signature {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+  border: 1px solid #dce3df;
+  font-size: 11px !important;
+  text-align: left !important;
+  text-transform: uppercase;
+}
+
+.signature span {
+  font-size: 10px;
+  font-weight: 400;
+  text-transform: none;
+}
+
+@media (max-width: 760px) {
+  .pages {
+    gap: 20px;
+    padding: 18px 12px 40px;
+  }
+}

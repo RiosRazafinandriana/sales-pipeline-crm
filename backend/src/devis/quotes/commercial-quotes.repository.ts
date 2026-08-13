@@ -113,6 +113,9 @@ export interface InsertGeneratedQuote {
   leadId: string;
   number: string;
   subject: string;
+  introduction: string;
+  terms: string;
+  validityDays: number;
   currency: string;
   taxRate: number;
   subtotalHt: number;
@@ -125,6 +128,52 @@ export interface InsertGeneratedQuote {
   documentUrl: string;
   createdBy: string;
   createdAt: string;
+}
+
+export interface EditableQuoteRecord extends GeneratedQuoteRecord {
+  subject: string | null;
+  introduction: string | null;
+  terms: string | null;
+  validity_days: number | null;
+  line_items: unknown;
+  template_snapshot: unknown;
+  quote_template_id: string | null;
+  public_token_encrypted: string | null;
+  qualified_leads:
+    | {
+        id: string;
+        project_id: string;
+        full_name: string | null;
+        email: string | null;
+        phone: string | null;
+      }
+    | {
+        id: string;
+        project_id: string;
+        full_name: string | null;
+        email: string | null;
+        phone: string | null;
+      }[]
+    | null;
+}
+
+export interface UpdateDraftQuote {
+  quoteId: string;
+  subject: string;
+  introduction: string;
+  terms: string;
+  validityDays: number;
+  currency: string;
+  taxRate: number;
+  subtotalHt: number;
+  taxAmount: number;
+  totalTtc: number;
+  validUntil: string;
+  lineItems: QuoteLineItemDto[];
+  template: QuoteTemplateView;
+  documentPath: string;
+  documentUrl: string;
+  updatedBy: string;
 }
 
 @Injectable()
@@ -149,7 +198,9 @@ export class CommercialQuotesRepository {
     return data;
   }
 
-  async findLatestForLead(leadId: string): Promise<GeneratedQuoteRecord | null> {
+  async findLatestForLead(
+    leadId: string,
+  ): Promise<GeneratedQuoteRecord | null> {
     const rawResult: unknown = await this.supabase
       .from('devis')
       .select(
@@ -202,6 +253,9 @@ export class CommercialQuotesRepository {
         qualified_lead_id: input.leadId,
         devis_number: input.number,
         subject: input.subject,
+        introduction: input.introduction,
+        terms: input.terms,
+        validity_days: input.validityDays,
         amount_ht: input.subtotalHt,
         tax_amount: input.taxAmount,
         amount_ttc: input.totalTtc,
@@ -211,6 +265,7 @@ export class CommercialQuotesRepository {
         valid_until: input.validUntil,
         line_items: input.lineItems,
         template_snapshot: input.template,
+        quote_template_id: input.template.id,
         pdf_url: input.documentUrl,
         document_path: input.documentPath,
         created_by: input.createdBy,
@@ -233,6 +288,78 @@ export class CommercialQuotesRepository {
       );
     }
 
+    return data;
+  }
+
+  async findEditableById(quoteId: string): Promise<EditableQuoteRecord | null> {
+    const rawResult: unknown = await this.supabase
+      .from('devis')
+      .select(
+        `
+        id, qualified_lead_id, devis_number, subject, introduction, terms,
+        validity_days, amount_ht, amount_ttc, tax_rate, tax_amount, devise,
+        devis_status, valid_until, pdf_url, document_path, created_at,
+        line_items, template_snapshot, quote_template_id,
+        public_token_hash, public_token_encrypted, public_token_expires_at,
+        public_viewed_at, public_accepted_at, public_rejected_at,
+        public_rejection_reason,
+        qualified_leads!inner(id, project_id, full_name, email, phone)
+      `,
+      )
+      .eq('id', quoteId)
+      .maybeSingle();
+    const { data, error } =
+      rawResult as QueryResult<EditableQuoteRecord | null>;
+    if (error) {
+      this.fail(
+        'findEditableById',
+        error.message,
+        'Impossible de charger le brouillon du devis.',
+      );
+    }
+    return data;
+  }
+
+  async updateDraft(
+    input: UpdateDraftQuote,
+  ): Promise<GeneratedQuoteRecord | null> {
+    const rawResult: unknown = await this.supabase
+      .from('devis')
+      .update({
+        subject: input.subject,
+        introduction: input.introduction,
+        terms: input.terms,
+        validity_days: input.validityDays,
+        amount_ht: input.subtotalHt,
+        tax_amount: input.taxAmount,
+        amount_ttc: input.totalTtc,
+        tax_rate: input.taxRate,
+        devise: input.currency,
+        valid_until: input.validUntil,
+        line_items: input.lineItems,
+        template_snapshot: input.template,
+        quote_template_id: input.template.id,
+        pdf_url: input.documentUrl,
+        document_path: input.documentPath,
+        public_token_expires_at: input.validUntil,
+        updated_at: new Date().toISOString(),
+        updated_by: input.updatedBy,
+      })
+      .eq('id', input.quoteId)
+      .eq('devis_status', StatutDevis.BROUILLON)
+      .select(
+        'id, qualified_lead_id, devis_number, amount_ht, amount_ttc, tax_rate, devise, devis_status, valid_until, pdf_url, document_path, created_at, public_token_hash, public_token_expires_at, public_viewed_at, public_accepted_at, public_rejected_at, public_rejection_reason',
+      )
+      .maybeSingle();
+    const { data, error } =
+      rawResult as QueryResult<GeneratedQuoteRecord | null>;
+    if (error) {
+      this.fail(
+        'updateDraft',
+        error.message,
+        "Impossible d'enregistrer les modifications du devis.",
+      );
+    }
     return data;
   }
 
@@ -434,29 +561,27 @@ export class CommercialQuotesRepository {
   }
 
   async markPublicViewed(quoteId: string, viewedAt: string): Promise<boolean> {
-    const { data, error } = await this.supabase.rpc(
+    const rawResult: unknown = await this.supabase.rpc(
       'record_public_quote_consultation',
       {
         p_quote_id: quoteId,
         p_viewed_at: viewedAt,
       },
     );
+    const { data, error } = rawResult as QueryResult<boolean | null>;
 
     if (error) {
       this.fail(
         'markPublicViewed',
         error.message,
-        "Impossible de tracer la consultation du devis.",
+        'Impossible de tracer la consultation du devis.',
       );
     }
 
     return data === true;
   }
 
-  async markPublicAccepted(
-    quoteId: string,
-    acceptedAt: string,
-  ): Promise<void> {
+  async markPublicAccepted(quoteId: string, acceptedAt: string): Promise<void> {
     const { error } = await this.supabase
       .from('devis')
       .update({

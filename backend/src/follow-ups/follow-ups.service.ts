@@ -144,6 +144,8 @@ export class FollowUpsService implements OnModuleInit {
       result = await this.mail.sendMail(
         user,
         {
+          usage: 'follow_ups',
+          projectId: task.project_id,
           to: lead.email,
           subject: dto.subject,
           body: dto.body,

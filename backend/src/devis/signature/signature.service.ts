@@ -27,7 +27,6 @@ import {
   mentionMatches,
 } from './signature-consent';
 import { SignatureMailerService } from './signature-mailer.service';
-import { SignatureOtpService, OTP_TTL_MINUTES } from './signature-otp.service';
 import type { SignatureRequestContext } from './signature-event.types';
 import { SignedDocumentService } from './signed-document.service';
 import { TimestampService } from './timestamp.service';
@@ -47,8 +46,6 @@ export interface SignatureStateView {
   signerEmail: string | null;
   expectedMention: string;
   consentText: string;
-  otpSentCount: number;
-  otpTtlMinutes: number;
   signedAt: string | null;
   hasSignedDocument: boolean;
 }
@@ -84,7 +81,6 @@ export class SignatureService {
     private readonly quotesRepository: CommercialQuotesRepository,
     private readonly repository: SignatureRepository,
     private readonly audit: SignatureAuditService,
-    private readonly otp: SignatureOtpService,
     private readonly mailer: SignatureMailerService,
     private readonly signedDocuments: SignedDocumentService,
     private readonly evidenceDocuments: EvidenceDocumentService,
@@ -109,14 +105,7 @@ export class SignatureService {
     return this.toView(quote, signature);
   }
 
-  /**
-   * Étape 1 : identité déclarée.
-   *
-   * Les 4 derniers chiffres du téléphone sont vérifiés contre la fiche du lead.
-   * Ce numéro n'est jamais transmis par email : le connaître suppose une
-   * relation préexistante avec le commercial, ce que la seule possession de la
-   * boîte mail destinataire ne procure pas.
-   */
+  /** Étape 1 : identité déclarée, conservée dans le dossier de preuve. */
   async start(
     token: string,
     dto: StartSignatureDto,
@@ -128,29 +117,11 @@ export class SignatureService {
     const signature = await this.requireSignature(quote);
     this.assertNotSealed(signature);
 
-    const lead = resolveQuoteLead(quote);
-    const expectedLast4 = (lead?.phone ?? '').replace(/\D/g, '').slice(-4);
-
-    if (!expectedLast4 || expectedLast4 !== dto.phoneLast4) {
-      // Volontairement journalisé : une série d'échecs sur ce champ est un
-      // signal, pas un incident silencieux.
-      await this.audit.append({
-        signatureId: signature.id,
-        type: 'identity_declared',
-        context,
-        payload: { accepted: false },
-      });
-
-      throw new ForbiddenException(
-        'Les 4 derniers chiffres ne correspondent pas au numéro que nous avons enregistré.',
-      );
-    }
-
     const updated = await this.repository.update(signature.id, {
       status: 'identified',
       signer_full_name: dto.fullName.trim(),
       signer_role: dto.role.trim(),
-      signer_phone_last4: dto.phoneLast4,
+      signer_phone_last4: null,
     });
 
     await this.audit.append({
@@ -167,59 +138,9 @@ export class SignatureService {
     return this.toView(quote, updated);
   }
 
-  /** Étape 2 : émission du code de validation. */
-  async sendOtp(
-    token: string,
-    context: SignatureRequestContext,
-  ): Promise<SignatureStateView> {
-    const quote = await this.tokenResolver.requireByToken(token);
-    this.assertSignable(quote);
-
-    const signature = await this.requireSignature(quote);
-    this.assertNotSealed(signature);
-
-    if (!signature.signer_full_name) {
-      throw new BadRequestException(
-        'Renseignez votre identité avant de demander un code.',
-      );
-    }
-
-    const recipient = signature.signer_email ?? resolveQuoteLead(quote)?.email;
-    if (!recipient) {
-      throw new BadRequestException(
-        'Aucune adresse de destination connue pour ce devis.',
-      );
-    }
-
-    const code = await this.otp.issue(signature);
-
-    await this.mailer.send({
-      to: recipient,
-      subject: `Code de validation pour la signature du devis ${quote.devis_number}`,
-      text: [
-        `Bonjour ${signature.signer_full_name},`,
-        '',
-        `Votre code de validation est : ${code}`,
-        '',
-        `Il est valable ${OTP_TTL_MINUTES} minutes et ne doit être communiqué à personne.`,
-        "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.",
-      ].join('\n'),
-    });
-
-    await this.audit.append({
-      signatureId: signature.id,
-      type: 'otp_requested',
-      context,
-      payload: { channel: 'email', recipient },
-    });
-
-    const refreshed = await this.repository.findById(signature.id);
-    return this.toView(quote, refreshed ?? signature);
-  }
-
   /**
-   * Étape 3 : vérification du code, du consentement et de la mention, puis
-   * enregistrement de la signature.
+   * Étape 2 : contrôle de la présence de l'identité déclarée, du consentement
+   * et de la mention, puis enregistrement de la signature.
    *
    * L'ordre est strict : rien n'est écrit sur le devis tant que les trois
    * contrôles ne sont pas passés.
@@ -235,30 +156,17 @@ export class SignatureService {
     const signature = await this.requireSignature(quote);
     this.assertNotSealed(signature);
 
+    if (!signature.signer_full_name || !signature.signer_role) {
+      throw new BadRequestException(
+        'Renseignez votre identité avant de signer ce devis.',
+      );
+    }
+
     if (!dto.consentAccepted) {
       throw new BadRequestException(
         'Vous devez accepter les conditions pour signer ce devis.',
       );
     }
-
-    const verdict = await this.otp.verify(signature, dto.otp);
-    if (!verdict.ok) {
-      await this.audit.append({
-        signatureId: signature.id,
-        type: 'otp_failed',
-        context,
-        payload: { reason: verdict.reason },
-      });
-
-      throw new ForbiddenException(this.otpFailureMessage(verdict.reason));
-    }
-
-    await this.audit.append({
-      signatureId: signature.id,
-      type: 'otp_validated',
-      context,
-      payload: { channel: 'email' },
-    });
 
     const subject = {
       quoteNumber: quote.devis_number,
@@ -515,33 +423,51 @@ export class SignatureService {
     const recipient = signature.signer_email;
     if (!recipient) return;
 
+    // L'e-mail est un confort et une preuve supplémentaire, pas une condition
+    // de validité. Sans SMTP, les documents restent scellés et immédiatement
+    // téléchargeables depuis le lien public.
+    if (!this.mailer.isConfigured()) {
+      this.logger.warn(
+        `Documents de la signature ${signature.id} non envoyés par courriel : ` +
+          'expéditeur transactionnel non configuré.',
+      );
+      return;
+    }
+
     // L'envoi au signataire est lui-même un élément de preuve : il atteste que
     // les documents lui ont été remis, à une date, sur l'adresse qu'il a
     // utilisée pour signer.
-    await this.mailer.send({
-      to: recipient,
-      subject: `Votre devis ${quote.devis_number} signé`,
-      text: [
-        `Bonjour ${signature.signer_full_name ?? ''},`.trim(),
-        '',
-        `Vous trouverez ci-joint le devis ${quote.devis_number} signé électroniquement,`,
-        'accompagné de son dossier de preuve.',
-        '',
-        'Conservez ces deux documents : ils attestent de votre engagement.',
-      ].join('\n'),
-      attachments: [
-        {
-          filename: `devis-${quote.devis_number}-signe.pdf`,
-          content: signedPdf,
-          contentType: 'application/pdf',
-        },
-        {
-          filename: `devis-${quote.devis_number}-preuve.pdf`,
-          content: evidencePdf,
-          contentType: 'application/pdf',
-        },
-      ],
-    });
+    try {
+      await this.mailer.send({
+        to: recipient,
+        subject: `Votre devis ${quote.devis_number} signé`,
+        text: [
+          `Bonjour ${signature.signer_full_name ?? ''},`.trim(),
+          '',
+          `Vous trouverez ci-joint le devis ${quote.devis_number} signé électroniquement,`,
+          'accompagné de son dossier de preuve.',
+          '',
+          'Conservez ces deux documents : ils attestent de votre engagement.',
+        ].join('\n'),
+        attachments: [
+          {
+            filename: `devis-${quote.devis_number}-signe.pdf`,
+            content: signedPdf,
+            contentType: 'application/pdf',
+          },
+          {
+            filename: `devis-${quote.devis_number}-preuve.pdf`,
+            content: evidencePdf,
+            contentType: 'application/pdf',
+          },
+        ],
+      });
+    } catch (error) {
+      this.logger.error(
+        `Signature ${signature.id} scellée, mais remise par courriel impossible.`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   /**
@@ -844,19 +770,6 @@ export class SignatureService {
     }
   }
 
-  private otpFailureMessage(reason: string): string {
-    switch (reason) {
-      case 'expired':
-        return 'Ce code a expiré. Demandez-en un nouveau.';
-      case 'too_many_attempts':
-        return 'Trop de tentatives. Demandez un nouveau code.';
-      case 'no_code':
-        return "Aucun code n'a été demandé pour cette signature.";
-      default:
-        return 'Code incorrect.';
-    }
-  }
-
   private decodeSignatureImage(dataUrl: string): Buffer {
     const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
     const content = Buffer.from(base64, 'base64');
@@ -884,8 +797,6 @@ export class SignatureService {
       signerEmail: signature.signer_email,
       expectedMention: buildExpectedMention(subject),
       consentText: buildConsentText(subject),
-      otpSentCount: signature.otp_sent_count,
-      otpTtlMinutes: OTP_TTL_MINUTES,
       signedAt: signature.signed_at,
       hasSignedDocument: Boolean(signature.signed_document_path),
     };
