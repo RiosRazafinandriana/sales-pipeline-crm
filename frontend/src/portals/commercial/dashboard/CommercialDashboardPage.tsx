@@ -37,8 +37,11 @@ import {
 } from "@/features/mail-account/api/mailAccount.queries";
 import {
   downloadQuoteDocument,
+  getQuoteApiErrorMessage,
   getCommercialQuotePublicLink,
+  recordQuotePayment,
 } from "@/features/quotes/api/quote.api";
+import type { QuotePaymentSummary } from "@/features/quotes/model/quote.types";
 import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
 import { queryKeys } from "@/shared/api/queryKeys";
 import { ActionCard } from "./components/ActionCard";
@@ -57,6 +60,7 @@ import {
   getAvailableCommercialLeadActions,
   resolveCommercialLeadActionByPrimaryKind,
   resolveCommercialLeadAction,
+  supportsCommercialLeadAction,
   type CommercialLeadActionDefinition,
 } from "./commercialActionRegistry";
 import { executeCommercialLeadAction } from "./commercialActionExecutor";
@@ -68,6 +72,7 @@ import {
   acquireLeadTreatment,
   heartbeatLeadTreatment,
   recordCallOutcome,
+  recordReminder,
   releaseLeadTreatment,
   setLeadPriority,
 } from "./commercialDashboard.api";
@@ -354,8 +359,9 @@ export default function CommercialDashboardPage() {
     },
   );
 
+  const requestedView = searchParams.get("view");
   const view: DashboardView =
-    searchParams.get("view") === "pipeline" ? "pipeline" : "actions";
+    requestedView === "pipeline" ? "pipeline" : "actions";
   const leads = useMemo(
     () =>
       fetchedLeads.map((lead) => ({
@@ -505,7 +511,6 @@ export default function CommercialDashboardPage() {
       ),
     [leads, priorityOnly, search],
   );
-
   const summary = useMemo(
     () => ({
       overdue: actions.filter((action) => action.bucket === "overdue").length,
@@ -904,6 +909,7 @@ export default function CommercialDashboardPage() {
         : undefined;
     let emailSent = false;
     let persistedAppointment: Appointment | undefined;
+    let paymentSummary: QuotePaymentSummary | undefined;
 
     setIsExecuting(true);
     setActionError(null);
@@ -931,6 +937,29 @@ export default function CommercialDashboardPage() {
           attachments: result.email.attachments,
         });
         emailSent = true;
+      }
+
+      if (
+        result.reminderAt &&
+        !targetStatus &&
+        !qaSimulation &&
+        !result.mockOnly
+      ) {
+        await recordReminder({
+          leadId: lead.id,
+          plannedAt: result.reminderAt,
+          content: result.transitionPayload?.noteRappel,
+        });
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.interactions.byLead(lead.id),
+        });
+      }
+
+      if (result.payment && lead.quote && !qaSimulation) {
+        paymentSummary = await recordQuotePayment(lead.quote.id, result.payment);
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.interactions.byLead(lead.id),
+        });
       }
 
       if (targetStatus) {
@@ -993,6 +1022,21 @@ export default function CommercialDashboardPage() {
         });
       }
 
+
+      if (paymentSummary && result.payment) {
+        optimisticInteractions.push({
+          id: `optimistic-payment-${interactionCreatedAt}`,
+          type: "paiement",
+          authorType: "commercial",
+          quoteId: lead.quote?.id,
+          content: `Paiement de ${new Intl.NumberFormat("fr-FR", {
+            style: "currency",
+            currency: paymentSummary.currency,
+          }).format(result.payment.amount)} enregistré`,
+          createdAt: interactionCreatedAt,
+        });
+      }
+
       updateLocalLead(lead.id, {
         ...(targetStatus ? { leadStatus: targetStatus } : {}),
         ...(result.appointmentAt
@@ -1005,6 +1049,19 @@ export default function CommercialDashboardPage() {
             }
           : {}),
         ...(result.phone ? { phone: result.phone } : {}),
+        ...(paymentSummary && lead.quote
+          ? {
+              quote: {
+                ...lead.quote,
+                paidAmount: paymentSummary.paidAmount,
+                paymentStatus: paymentSummary.status,
+                status:
+                  paymentSummary.status === "paid" ? "payé" : lead.quote.status,
+                lastPaymentAt:
+                  paymentSummary.payments[0]?.paidAt ?? lead.quote.lastPaymentAt,
+              },
+            }
+          : {}),
         ...(result.appointmentType
           ? {
               customFields: {
@@ -1061,10 +1118,12 @@ export default function CommercialDashboardPage() {
         }
       }
     } catch (error) {
-      const message = getMailApiErrorMessage(
-        error,
-        "L’action n’a pas pu être finalisée.",
-      );
+      const message = result.payment
+        ? getQuoteApiErrorMessage(
+            error,
+            "Le paiement n’a pas pu être enregistré.",
+          )
+        : getMailApiErrorMessage(error, "L’action n’a pas pu être finalisée.");
       if (result.email) {
         void queryClient.invalidateQueries({
           queryKey: queryKeys.mailAccount.current,
@@ -1167,6 +1226,10 @@ export default function CommercialDashboardPage() {
   ) => {
     const actionId = resolveCommercialLeadAction(label);
     if (actionId) {
+      if (!supportsCommercialLeadAction(actionId, lead)) {
+        setToast("Cette action n’est pas disponible dans l’état actuel du dossier.");
+        return;
+      }
       await runLeadAction(lead, action, {
         ...getCommercialLeadActionDefinition(actionId),
       });

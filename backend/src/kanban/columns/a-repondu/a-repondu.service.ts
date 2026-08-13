@@ -68,9 +68,10 @@ export class AReponduColumnService implements IColumnService {
           contenu: tag_transition,
         },
       ],
+      // Une affaire gagnée n'est pas nécessairement payée. Le devis reste
+      // signé ; seul l'enregistrement d'un règlement peut le passer à `payé`.
       quote: {
         idQuote: dto.idQuote,
-        quoteStatus: StatutDevis.PAYE,
       },
       ...(context.expectedVersion === undefined
         ? {}

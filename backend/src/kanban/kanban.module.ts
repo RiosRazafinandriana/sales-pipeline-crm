@@ -13,9 +13,10 @@ import { ARelancerColumnService } from './columns/a-relancer/a-relancer.service'
 import { ProjectsModule } from 'src/projects/projects.module';
 import { KanbanRealtimeService } from './kanban-realtime.service';
 import { KanbanTransitionService } from './kanban-transition.service';
+import { InteractionsModule } from 'src/interactions/interactions.module';
 
 @Module({
-  imports: [ProjectsModule],
+  imports: [ProjectsModule, InteractionsModule],
   controllers: [KanbanController],
   providers: [
     KanbanService,

@@ -29,6 +29,10 @@ import {
 import { useMailTemplate } from "@/features/mail-templates/api/mailTemplate.queries";
 import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries";
 import type { CreateAppointmentInput } from "@/features/appointments/model/appointment.types";
+import type {
+  QuotePaymentMethod,
+  RecordQuotePaymentInput,
+} from "@/features/quotes/model/quote.types";
 import {
   getUsedMailTemplateVariables,
   renderMailTemplate,
@@ -78,6 +82,7 @@ export interface QuickActionResult {
     htmlBody?: string;
     attachments: File[];
   };
+  payment?: RecordQuotePaymentInput;
 }
 
 type QuickActionDialogProps = {
@@ -111,6 +116,13 @@ function defaultReminder(): string {
   value.setDate(value.getDate() + 1);
   value.setHours(9, 0, 0, 0);
   return toLocalInputValue(value);
+}
+
+function todayInputValue(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 10);
 }
 
 const AUTOMATIC_VARIABLE_SOURCES: Record<string, string> = {
@@ -185,6 +197,17 @@ export function QuickActionDialog({
   );
   const [reminderAt, setReminderAt] = useState(defaultReminder);
   const [notes, setNotes] = useState("");
+  const quoteTotal = lead.quote?.amountTtc ?? 0;
+  const quotePaid = lead.quote?.paidAmount ?? 0;
+  const remainingAmount = Math.max(0, quoteTotal - quotePaid);
+  const [paymentAmount, setPaymentAmount] = useState(
+    remainingAmount > 0 ? String(remainingAmount) : "",
+  );
+  const [paymentDate, setPaymentDate] = useState(todayInputValue);
+  const [paymentMethod, setPaymentMethod] =
+    useState<QuotePaymentMethod>("bank_transfer");
+  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentRequestId] = useState(() => crypto.randomUUID());
   const [lossCommunication, setLossCommunication] =
     useState<TransitionCommunicationStatus>("a_repondu");
   const [phone, setPhone] = useState(lead.phone);
@@ -535,6 +558,23 @@ export function QuickActionDialog({
         });
         return;
 
+      case "record-payment": {
+        const amount = Number(paymentAmount);
+        if (!Number.isFinite(amount) || amount <= 0 || !paymentDate) return;
+        await onComplete({
+          payment: {
+            amount,
+            paidAt: new Date(`${paymentDate}T12:00:00`).toISOString(),
+            method: paymentMethod,
+            reference: paymentReference.trim() || undefined,
+            note: notes.trim() || undefined,
+            requestId: paymentRequestId,
+          },
+          toast: "Le paiement reçu a été enregistré.",
+        });
+        return;
+      }
+
       case "mark-lost":
         await onComplete({
           status: "perdu",
@@ -608,7 +648,6 @@ export function QuickActionDialog({
             lead.leadStatus === "en_qualification"
               ? "Le rappel a été planifié et le lead a été déplacé."
               : "Le rappel a été programmé.",
-          mockOnly: lead.leadStatus !== "en_qualification",
           transitionPayload:
             lead.leadStatus === "en_qualification"
               ? {
@@ -1485,6 +1524,101 @@ export function QuickActionDialog({
                 />
               </label>
             </>
+          )}
+
+          {action.primaryKind === "record-payment" && (
+            <div className={styles.paymentPanel}>
+              <div className={styles.paymentSummary}>
+                <span>
+                  Total du devis
+                  <strong>
+                    {new Intl.NumberFormat("fr-FR", {
+                      style: "currency",
+                      currency: lead.quote?.currency ?? "EUR",
+                    }).format(quoteTotal)}
+                  </strong>
+                </span>
+                <span>
+                  Déjà enregistré
+                  <strong>
+                    {new Intl.NumberFormat("fr-FR", {
+                      style: "currency",
+                      currency: lead.quote?.currency ?? "EUR",
+                    }).format(quotePaid)}
+                  </strong>
+                </span>
+                <span data-emphasis="true">
+                  Reste à payer
+                  <strong>
+                    {new Intl.NumberFormat("fr-FR", {
+                      style: "currency",
+                      currency: lead.quote?.currency ?? "EUR",
+                    }).format(remainingAmount)}
+                  </strong>
+                </span>
+              </div>
+              <div className={styles.paymentFields}>
+                <label className={styles.inputLabel}>
+                  Montant reçu
+                  <input
+                    type="number"
+                    min="0.01"
+                    max={remainingAmount || undefined}
+                    step="0.01"
+                    value={paymentAmount}
+                    onChange={(event) => setPaymentAmount(event.target.value)}
+                    required
+                  />
+                </label>
+                <label className={styles.inputLabel}>
+                  Date de réception
+                  <input
+                    type="date"
+                    value={paymentDate}
+                    onChange={(event) => setPaymentDate(event.target.value)}
+                    required
+                  />
+                </label>
+                <label className={styles.inputLabel}>
+                  Mode de paiement
+                  <select
+                    value={paymentMethod}
+                    onChange={(event) =>
+                      setPaymentMethod(event.target.value as QuotePaymentMethod)
+                    }
+                  >
+                    <option value="bank_transfer">Virement bancaire</option>
+                    <option value="card">Carte bancaire</option>
+                    <option value="cash">Espèces</option>
+                    <option value="check">Chèque</option>
+                    <option value="other">Autre</option>
+                  </select>
+                </label>
+                <label className={styles.inputLabel}>
+                  Référence (facultatif)
+                  <input
+                    value={paymentReference}
+                    onChange={(event) => setPaymentReference(event.target.value)}
+                    placeholder="N° de virement, reçu…"
+                    maxLength={120}
+                  />
+                </label>
+              </div>
+              <label className={styles.inputLabel}>
+                Note interne (facultatif)
+                <textarea
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Acompte, solde, précision comptable…"
+                  rows={3}
+                  maxLength={1000}
+                />
+              </label>
+              <p className={styles.paymentNotice}>
+                Cette action enregistre un encaissement déjà reçu. Elle n’envoie
+                ni demande ni lien de paiement au client.
+              </p>
+            </div>
           )}
 
           {isHistoryDialog && (

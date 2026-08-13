@@ -199,6 +199,89 @@ function quoteConsultationBadge(lead: CommercialLead): LeadBadge | null {
   };
 }
 
+function quoteSignedBadge(lead: CommercialLead): LeadBadge | null {
+  const signature = lead.interactions.find((interaction) => {
+    if (interaction.type !== "reponse_devis") return false;
+    const content = (interaction.content ?? "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLocaleLowerCase("fr");
+    return content.includes("signe le devis");
+  });
+  const quoteStatus = (lead.quote?.status ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("fr");
+
+  if (!signature && quoteStatus !== "signe") return null;
+
+  const signedAt = signature ? new Date(signature.createdAt) : null;
+  const signedAtLabel =
+    signedAt && !Number.isNaN(signedAt.getTime())
+      ? new Intl.DateTimeFormat("fr-FR", {
+          day: "numeric",
+          month: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+        }).format(signedAt)
+      : undefined;
+  const quoteLabel = lead.quote?.number ? ` ${lead.quote.number}` : "";
+
+  return {
+    id: "system-quote-signed",
+    label: "Devis signé",
+    color: COLORS.green,
+    source: "system",
+    description: signedAtLabel
+      ? `Le devis${quoteLabel} a été signé par le client le ${signedAtLabel}.`
+      : `Le devis${quoteLabel} a été signé par le client.`,
+  };
+}
+
+function quotePaymentBadge(lead: CommercialLead): LeadBadge | null {
+  if (!lead.quote) return null;
+  const paymentStatus = lead.quote.paymentStatus ?? "unpaid";
+  const quoteStatus = (lead.quote.status ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("fr");
+  if (paymentStatus === "paid" || quoteStatus === "paye") {
+    return {
+      id: "system-quote-paid",
+      label: "Paiement reçu",
+      color: COLORS.green,
+      source: "system",
+      description: "Le devis est intégralement réglé.",
+    };
+  }
+  if (paymentStatus === "partial") {
+    const remaining = Math.max(
+      0,
+      (lead.quote.amountTtc ?? 0) - (lead.quote.paidAmount ?? 0),
+    );
+    return {
+      id: "system-quote-partial-payment",
+      label: "Paiement partiel",
+      color: COLORS.amber,
+      source: "system",
+      description: `Reste à enregistrer : ${new Intl.NumberFormat("fr-FR", {
+        style: "currency",
+        currency: lead.quote.currency,
+      }).format(remaining)}.`,
+    };
+  }
+  if (quoteStatus === "signe") {
+    return {
+      id: "system-payment-due",
+      label: "Paiement à suivre",
+      color: COLORS.cyan,
+      source: "system",
+      description: "Le devis est signé et aucun règlement n'est encore enregistré.",
+    };
+  }
+  return null;
+}
+
 export function buildFollowUpTaskBadges(
   lead: CommercialLead,
   tasks: FollowUpTask[],
@@ -268,7 +351,14 @@ export function buildSystemBadges(
   const appointment = appointmentBadge(lead);
   const reminder = reminderBadge(lead);
   const quoteConsultation = quoteConsultationBadge(lead);
+  const quoteSigned = quoteSignedBadge(lead);
+  const quotePayment = quotePaymentBadge(lead);
   const counts = callCounts ?? countCallOutcomes(lead);
+
+  // Le résultat commercial le plus important reste toujours visible parmi les
+  // deux badges affichés sur la carte compacte.
+  if (quoteSigned) badges.push(quoteSigned);
+  if (quotePayment) badges.push(quotePayment);
 
   if (counts.nrp > 0) {
     badges.push({
@@ -290,10 +380,7 @@ export function buildSystemBadges(
     });
   }
 
-  if (
-    !lead.phone ||
-    communicationStatus === "non_attribué"
-  ) {
+  if (!lead.phone || communicationStatus === "non_attribué") {
     badges.push({
       id: "system-invalid-phone",
       label: "Numéro non attribué",

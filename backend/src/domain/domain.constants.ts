@@ -63,6 +63,7 @@ export enum InteractionsType {
   RELANCE = 'relance',
   REPONSE_DEVIS = 'reponse_devis',
   CONSULTATION_DEVIS = 'consultation_devis',
+  PAIEMENT = 'paiement',
 }
 
 export enum InteractionActorType {
@@ -112,4 +113,20 @@ export enum StatutDevis {
   SIGNE = 'signé',
   REFUSE = 'refusé',
   PAYE = 'payé',
+}
+
+// Le paiement est volontairement séparé du statut commercial du lead et du
+// statut documentaire du devis. Plusieurs versements peuvent solder un devis.
+export enum QuotePaymentStatus {
+  UNPAID = 'unpaid',
+  PARTIAL = 'partial',
+  PAID = 'paid',
+}
+
+export enum QuotePaymentMethod {
+  BANK_TRANSFER = 'bank_transfer',
+  CARD = 'card',
+  CASH = 'cash',
+  CHECK = 'check',
+  OTHER = 'other',
 }

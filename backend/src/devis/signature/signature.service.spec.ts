@@ -26,6 +26,7 @@ import type {
   PublicQuoteRecord,
 } from '../quotes/commercial-quotes.repository';
 import { StatutDevis } from 'src/domain';
+import type { KanbanTransitionService } from 'src/kanban/kanban-transition.service';
 
 const TOKEN = 'a'.repeat(48);
 const CONTEXT = {
@@ -57,6 +58,11 @@ class Harness {
   readonly storage = new Map<string, Buffer>();
   readonly events: SignatureEventRecord[] = [];
   readonly mails: SignatureMail[] = [];
+  readonly quoteResponses: Array<{
+    idLead: string;
+    idQuote: string;
+    contenu: string;
+  }> = [];
   mailerConfigured = true;
   quote: PublicQuoteRecord;
   signature: QuoteSignatureRecord | null = null;
@@ -219,6 +225,17 @@ class Harness {
       },
     } as unknown as SignatureMailerService;
 
+    const kanbanTransitions = {
+      recordSignedQuoteResponse: (payload: {
+        idLead: string;
+        idQuote: string;
+        contenu: string;
+      }) => {
+        this.quoteResponses.push(payload);
+        return Promise.resolve({ success: true, alreadyProcessed: false });
+      },
+    };
+
     return new SignatureService(
       tokenResolver,
       quotesRepository,
@@ -228,6 +245,7 @@ class Harness {
       new SignedDocumentService(),
       new EvidenceDocumentService(),
       new TimestampService(),
+      kanbanTransitions as unknown as KanbanTransitionService,
     );
   }
 }
@@ -270,11 +288,18 @@ describe('Tunnel de signature, de bout en bout', () => {
   }
 
   it('mène le parcours complet jusqu’à la signature', async () => {
-    const { state } = await runNominalFlow();
+    const { harness, state } = await runNominalFlow();
 
     expect(state.status).toBe('signed');
     expect(state.signedAt).not.toBeNull();
     expect(state.hasSignedDocument).toBe(true);
+    expect(harness.quoteResponses).toEqual([
+      {
+        idLead: 'lead-1',
+        idQuote: 'devis-1',
+        contenu: 'Le client a signé le devis DEV-2026-A1B2C3D4.',
+      },
+    ]);
   });
 
   it('journalise chaque étape dans l’ordre, sans trou de séquence', async () => {

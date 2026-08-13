@@ -29,6 +29,77 @@ function getInteractionContext(
   ];
 }
 
+function normalizeBusinessText(value?: string): string {
+  return (value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLocaleLowerCase("fr");
+}
+
+function statusTransitionToMilestone(
+  interaction: CommercialLead["interactions"][number],
+  context: string[],
+): LeadActivity | null {
+  const transition = normalizeBusinessText(interaction.content);
+  const common = {
+    id: `interaction-${interaction.id}`,
+    type: "milestone" as const,
+    createdAt: interaction.createdAt,
+    metadata: context.length > 0 ? context : undefined,
+  };
+
+  switch (transition) {
+    case "nouveau - en_qualification":
+      return {
+        ...common,
+        title: "Lead pris en charge",
+        description: "Le suivi commercial de ce contact a commencé.",
+      };
+    case "en_qualification - devis_a_envoyer":
+      return {
+        ...common,
+        title: "Besoin client qualifié",
+        description:
+          "Les informations nécessaires à la proposition ont été recueillies.",
+      };
+    case "a_recontacter - devis_a_envoyer":
+    case "a_repondu - devis_a_envoyer":
+      return {
+        ...common,
+        title: "Nouveau devis à préparer",
+        description: "Une nouvelle proposition commerciale est attendue.",
+      };
+    case "devis_a_envoyer - devis_envoye":
+      return {
+        ...common,
+        title: "Devis envoyé au client",
+        description:
+          "La proposition commerciale a été transmise au destinataire.",
+      };
+    case "a_repondu - acquis":
+      return {
+        ...common,
+        title: "Client acquis",
+        description: "L’opportunité commerciale a été remportée.",
+      };
+    case "en_qualification - perdu":
+    case "a_recontacter - perdu":
+    case "a_repondu - perdu":
+    case "a_relancer - perdu":
+      return {
+        ...common,
+        title: "Opportunité clôturée",
+        description: "Le suivi commercial a été terminé sans conversion.",
+      };
+    default:
+      // Les transitions purement techniques (relance, déplacement automatique,
+      // réponse déjà représentée par une interaction dédiée…) n'apportent rien
+      // à la lecture de la carte.
+      return null;
+  }
+}
+
 function interactionToActivity(
   interaction: CommercialLead["interactions"][number],
 ): LeadActivity | null {
@@ -102,17 +173,54 @@ function interactionToActivity(
           ...context,
         ],
       };
-    case "changement_statut":
+    case "reponse_devis": {
+      const content = interaction.content?.trim();
+      const normalizedContent = normalizeBusinessText(content);
+
+      if (normalizedContent.includes("signe le devis")) {
+        return {
+          id: `interaction-${interaction.id}`,
+          type: "signature",
+          title: "Devis signé par le client",
+          description:
+            content || "La signature électronique du client a été enregistrée.",
+          createdAt: interaction.createdAt,
+          metadata: ["Signature électronique enregistrée", ...context],
+        };
+      }
+
+      if (normalizedContent.includes("refuse le devis")) {
+        return {
+          id: `interaction-${interaction.id}`,
+          type: "quote",
+          title: "Devis refusé par le client",
+          description: content || "Le client a refusé la proposition.",
+          createdAt: interaction.createdAt,
+          metadata: context.length > 0 ? context : undefined,
+        };
+      }
+
       return {
         id: `interaction-${interaction.id}`,
-        type: "status",
-        title: "Statut commercial modifié",
-        description:
-          interaction.content?.trim().replaceAll("_", " ") ||
-          "Transition Kanban enregistrée.",
+        type: "message",
+        title: "Réponse du client au devis",
+        description: content || "Une réponse a été reçue pour le devis.",
         createdAt: interaction.createdAt,
         metadata: context.length > 0 ? context : undefined,
       };
+    }
+    case "paiement":
+      return {
+        id: `interaction-${interaction.id}`,
+        type: "payment",
+        title: "Paiement reçu enregistré",
+        description:
+          interaction.content?.trim() || "Un règlement du devis a été enregistré.",
+        createdAt: interaction.createdAt,
+        metadata: ["Saisie manuelle", ...context],
+      };
+    case "changement_statut":
+      return statusTransitionToMilestone(interaction, context);
     case "rdv":
     case "rdv_closing":
     case "rdv_découverte":
@@ -177,7 +285,6 @@ export function buildLeadActivityTimeline(
       description: "La proposition commerciale a été préparée.",
       createdAt: lead.quote.createdAt,
       metadata: [
-        `Statut : ${lead.quote.status}`,
         ...(lead.quote.amountTtc
           ? [
               new Intl.NumberFormat("fr-FR", {

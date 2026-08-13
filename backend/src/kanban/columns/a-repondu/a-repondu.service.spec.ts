@@ -23,6 +23,28 @@ describe('AReponduColumnService', () => {
     } as unknown as KanbanRepository);
   });
 
+  it('passe le lead à acquis sans inventer un paiement', async () => {
+    await service.process(Transition.A_REPONDU_VERS_ACQUIS, {
+      idLead,
+      idCommercial,
+      idQuote,
+    });
+
+    expect(applyTransition).toHaveBeenCalledWith({
+      idLead,
+      leadStatus: Column.ACQUIS,
+      interactions: [
+        {
+          idCommercial,
+          type: InteractionsType.CHANGEMENT_STATUT,
+          auteur: InteractionActorType.COMMERCIAL,
+          contenu: Transition.A_REPONDU_VERS_ACQUIS,
+        },
+      ],
+      quote: { idQuote },
+    });
+  });
+
   it('refuse le devis et passe le lead à perdu', async () => {
     await service.process(Transition.A_REPONDU_VERS_PERDU, {
       idLead,

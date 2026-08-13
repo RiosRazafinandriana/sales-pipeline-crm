@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   LockKeyhole,
   Mail,
+  HandCoins,
   MessageCircle,
   MessageSquareText,
   Phone,
@@ -72,9 +73,11 @@ const ACTIVITY_ICONS = {
   message: Mail,
   quote: FileText,
   consultation: Eye,
+  signature: FileCheck2,
+  payment: HandCoins,
   reminder: RefreshCw,
   appointment: CalendarClock,
-  status: CheckCircle2,
+  milestone: CheckCircle2,
   comment: MessageSquareText,
 } satisfies Record<LeadActivityType, typeof Sparkles>;
 
@@ -179,9 +182,9 @@ export function LeadDetailsDialog({
   onOpenFullLead,
 }: LeadDetailsDialogProps) {
   const [comment, setComment] = useState("");
-  const [linkCopyState, setLinkCopyState] = useState<"idle" | "copied" | "error">(
-    "idle",
-  );
+  const [linkCopyState, setLinkCopyState] = useState<
+    "idle" | "copied" | "error"
+  >("idle");
   const [openedTranscriptId, setOpenedTranscriptId] = useState<string | null>(
     null,
   );
@@ -201,15 +204,17 @@ export function LeadDetailsDialog({
     assignedBadgeIds.includes(badge.id),
   );
   const followUpBadges = buildFollowUpTaskBadges(lead, followUpTasks);
-  const allBadges = [...systemBadges, ...followUpBadges, ...assignedCustomBadges];
+  const allBadges = [
+    ...systemBadges,
+    ...followUpBadges,
+    ...assignedCustomBadges,
+  ];
   const isOwnedByCurrentUser = lead.treatment?.userId === currentUserId;
   const isLockedByOther = Boolean(lead.treatment && !isOwnedByCurrentUser);
   const showAppointmentButton = action?.primaryKind !== "prepare-appointment";
   const appointmentAction =
     COMMERCIAL_LEAD_ACTIONS[CommercialLeadAction.PlanAppointment];
-  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(
-    lead.quote?.publicUrl,
-  );
+  const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
@@ -260,7 +265,8 @@ export function LeadDetailsDialog({
           </span>
           <div>
             <span>
-              Fiche commerciale · {STATUS_LABELS[lead.leadStatus] ?? lead.leadStatus}
+              Fiche commerciale ·{" "}
+              {STATUS_LABELS[lead.leadStatus] ?? lead.leadStatus}
             </span>
             <h2 id="lead-dialog-title">{lead.company}</h2>
             <p>
@@ -280,8 +286,13 @@ export function LeadDetailsDialog({
                 lead.isPriority ? "Retirer la priorité" : "Marquer prioritaire"
               }
             >
-              <Star size={15} fill={lead.isPriority ? "currentColor" : "none"} />
-              <span>{lead.isPriority ? "Prioritaire" : "Marquer prioritaire"}</span>
+              <Star
+                size={15}
+                fill={lead.isPriority ? "currentColor" : "none"}
+              />
+              <span>
+                {lead.isPriority ? "Prioritaire" : "Marquer prioritaire"}
+              </span>
             </button>
             <button
               type="button"
@@ -409,7 +420,9 @@ export function LeadDetailsDialog({
                       disabled={isLockedByOther}
                       onClick={() => onPrimary(lead, action)}
                     >
-                      {isLockedByOther ? "Action verrouillée" : action.primaryLabel}
+                      {isLockedByOther
+                        ? "Action verrouillée"
+                        : action.primaryLabel}
                       <ArrowRight size={14} />
                     </button>
                   )}
@@ -588,7 +601,7 @@ export function LeadDetailsDialog({
                 <div>
                   <h3>Historique des actions</h3>
                   <p>
-                    Appels, résultats, messages, devis, rappels et rendez-vous.
+                    Appels, messages, devis, signatures, rappels et rendez-vous.
                   </p>
                 </div>
                 <span>
@@ -613,7 +626,9 @@ export function LeadDetailsDialog({
                   <CircleAlert size={18} />
                   <div>
                     <strong>Historique indisponible</strong>
-                    <span>La carte reste accessible. Vous pouvez réessayer.</span>
+                    <span>
+                      La carte reste accessible. Vous pouvez réessayer.
+                    </span>
                   </div>
                   <button type="button" onClick={onRetryInteractions}>
                     Réessayer

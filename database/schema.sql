@@ -195,6 +195,9 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"tax_amount" NUMERIC,
 	"devise" TEXT DEFAULT 'EUR',
 	"devis_status" TEXT DEFAULT 'brouillon', -- valeurs : brouillon, envoyé, signé, refusé, payé
+	"paid_amount" NUMERIC(14, 2) NOT NULL DEFAULT 0 CHECK ("paid_amount" >= 0),
+	"payment_status" TEXT NOT NULL DEFAULT 'unpaid' CHECK ("payment_status" IN ('unpaid', 'partial', 'paid')),
+	"last_payment_at" TIMESTAMPTZ,
 	"sent_at" TIMESTAMPTZ,
 	"valid_until" TIMESTAMPTZ,
 	"reponse" TEXT,
@@ -226,6 +229,27 @@ CREATE TABLE IF NOT EXISTS "devis" (
 	"created_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
+
+-- Versements manuels. Le cumul est aussi projeté dans `devis` pour rendre le
+-- tableau opérationnel frontend rapide, sans ajouter de colonne Kanban.
+CREATE TABLE IF NOT EXISTS "quote_payments" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"devis_id" UUID NOT NULL REFERENCES "devis"("id") ON DELETE CASCADE,
+	"amount" NUMERIC(14, 2) NOT NULL CHECK ("amount" > 0),
+	"currency" TEXT NOT NULL,
+	"paid_at" TIMESTAMPTZ NOT NULL,
+	"method" TEXT NOT NULL CHECK ("method" IN ('bank_transfer', 'card', 'cash', 'check', 'other')),
+	"reference" TEXT,
+	"note" TEXT,
+	"recorded_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
+	"request_id" UUID NOT NULL UNIQUE,
+	"created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE "quote_payments" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Service role full access" ON "quote_payments";
+CREATE POLICY "Service role full access" ON "quote_payments"
+	FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- table d'association "Interactions" pour suivre les interactions entre commercial et lead (commentaires, appels, messages), la clé étrangère vers commercial doit être nullable pour ne pas se limiter aux actions commerciales
 CREATE TABLE IF NOT EXISTS "interactions" (
@@ -520,6 +544,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS "uq_devis_generated_draft_per_lead"
 	ON "devis"("qualified_lead_id")
 	WHERE "devis_status" = 'brouillon' AND "document_path" IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_devis_status_created_at ON devis (devis_status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_quote_payments_quote_paid_at ON quote_payments (devis_id, paid_at DESC);
+CREATE INDEX IF NOT EXISTS idx_devis_payment_follow_up ON devis (payment_status, last_payment_at DESC)
+	WHERE devis_status IN ('signé', 'payé');
 
 -- Index pour accélérer les recherches par statut Make.
 -- Cet index est protégé par IF NOT EXISTS pour garantir l'idempotence du script.
@@ -1425,6 +1452,104 @@ CREATE POLICY "Service role full access" ON public.appointments
 -- =============================================================================
 -- STOCKAGE
 -- =============================================================================
+
+-- Enregistrement atomique d'un versement : verrou du devis, contrôle du solde,
+-- mise à jour du résumé financier et écriture de l'activité commerciale.
+CREATE OR REPLACE FUNCTION public.record_quote_payment(
+  p_quote_id UUID,
+  p_amount NUMERIC,
+  p_paid_at TIMESTAMPTZ,
+  p_method TEXT,
+  p_reference TEXT,
+  p_note TEXT,
+  p_recorded_by UUID,
+  p_request_id UUID
+) RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_quote public.devis%ROWTYPE;
+  v_existing public.quote_payments%ROWTYPE;
+  v_payment public.quote_payments%ROWTYPE;
+  v_paid_amount NUMERIC(14, 2);
+  v_payment_status TEXT;
+BEGIN
+  SELECT * INTO v_existing FROM public.quote_payments WHERE request_id = p_request_id;
+  IF FOUND THEN
+    IF v_existing.devis_id <> p_quote_id THEN
+      RAISE EXCEPTION USING ERRCODE = 'P0005', MESSAGE = 'Cette requête de paiement a déjà été utilisée.';
+    END IF;
+    SELECT * INTO v_quote FROM public.devis WHERE id = p_quote_id;
+    RETURN jsonb_build_object('paymentId', v_existing.id, 'paidAmount', v_quote.paid_amount, 'paymentStatus', v_quote.payment_status);
+  END IF;
+
+  SELECT * INTO v_quote FROM public.devis WHERE id = p_quote_id FOR UPDATE;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0002', MESSAGE = 'Le devis est introuvable.';
+  END IF;
+  IF v_quote.devis_status NOT IN ('signé', 'payé') THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0006', MESSAGE = 'Le devis doit être signé avant d’enregistrer un paiement.';
+  END IF;
+  IF p_amount <= 0 THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0007', MESSAGE = 'Le montant du paiement doit être positif.';
+  END IF;
+  IF ROUND(COALESCE(v_quote.paid_amount, 0) + p_amount, 2) > ROUND(COALESCE(v_quote.amount_ttc, 0), 2) THEN
+    RAISE EXCEPTION USING ERRCODE = 'P0005', MESSAGE = 'Le montant dépasse le solde restant du devis.';
+  END IF;
+
+  INSERT INTO public.quote_payments (
+    devis_id, amount, currency, paid_at, method, reference, note, recorded_by, request_id
+  ) VALUES (
+    p_quote_id, ROUND(p_amount, 2), COALESCE(v_quote.devise, 'EUR'), p_paid_at,
+    p_method, NULLIF(BTRIM(p_reference), ''), NULLIF(BTRIM(p_note), ''), p_recorded_by, p_request_id
+  ) RETURNING * INTO v_payment;
+
+  v_paid_amount := ROUND(COALESCE(v_quote.paid_amount, 0) + p_amount, 2);
+  v_payment_status := CASE
+    WHEN v_paid_amount >= ROUND(COALESCE(v_quote.amount_ttc, 0), 2) THEN 'paid'
+    ELSE 'partial'
+  END;
+
+  UPDATE public.devis
+  SET paid_amount = v_paid_amount,
+      payment_status = v_payment_status,
+      last_payment_at = p_paid_at,
+      devis_status = CASE WHEN v_payment_status = 'paid' THEN 'payé' ELSE devis_status END,
+      updated_at = NOW(),
+      updated_by = p_recorded_by
+  WHERE id = p_quote_id
+  RETURNING * INTO v_quote;
+
+  IF v_payment_status = 'paid' THEN
+    PERFORM kanban_apply_transition(
+      v_quote.qualified_lead_id,
+      'acquis',
+      '[]'::jsonb,
+      p_quote_id,
+      'payé',
+      p_recorded_by,
+      NULL
+    );
+  END IF;
+
+  INSERT INTO public.interactions (
+    qualified_lead_id, commercial_id, devis_id, type, auteur_type, contenu
+  ) VALUES (
+    v_quote.qualified_lead_id, p_recorded_by, p_quote_id, 'paiement', 'commercial',
+    CONCAT(
+      'Paiement de ', TO_CHAR(p_amount, 'FM999999999990D00'), ' ', COALESCE(v_quote.devise, 'EUR'),
+      CASE WHEN NULLIF(BTRIM(p_reference), '') IS NOT NULL THEN CONCAT(' · Référence ', BTRIM(p_reference)) ELSE '' END
+    )
+  );
+
+  RETURN jsonb_build_object('paymentId', v_payment.id, 'paidAmount', v_paid_amount, 'paymentStatus', v_payment_status);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.record_quote_payment(UUID, NUMERIC, TIMESTAMPTZ, TEXT, TEXT, TEXT, UUID, UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.record_quote_payment(UUID, NUMERIC, TIMESTAMPTZ, TEXT, TEXT, TEXT, UUID, UUID) TO service_role;
 
 -- Bucket privé : les PDF passent exclusivement par l'endpoint authentifié du
 -- backend. Aucune URL publique Supabase n'est exposée dans les cartes.
