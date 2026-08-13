@@ -21,6 +21,7 @@ import {
   useMailAccount,
   useSendMail,
 } from "@/features/mail-account/api/mailAccount.queries";
+import { useProject } from "@/app/providers/useProject";
 import {
   formatMailAttachmentSize,
   getMailAttachmentIdentity,
@@ -48,9 +49,10 @@ function isUuid(value: string | null): value is string {
 }
 
 export default function ComposeMailPage() {
+  const { currentProject } = useProject();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const accountQuery = useMailAccount();
+  const accountQuery = useMailAccount(currentProject?.id);
   const sendMail = useSendMail();
   const [recipient, setRecipient] = useState(searchParams.get("to") ?? "");
   const [subject, setSubject] = useState("");
@@ -67,6 +69,7 @@ export default function ComposeMailPage() {
 
     try {
       await sendMail.mutateAsync({
+        projectId: currentProject?.id,
         to: recipient.trim(),
         subject: subject.trim(),
         body: body.trim(),

@@ -30,7 +30,7 @@ import {
 } from "@/features/follow-ups/api/follow-ups.queries";
 import type { FollowUpTask } from "@/features/follow-ups/model/follow-up.types";
 import { compareFollowUpPriority } from "@/features/follow-ups/model/follow-up.utils";
-import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries";
+import { useMailAccounts } from "@/features/mail-account/api/mailAccount.queries";
 import {
   formatMailAttachmentSize,
   getMailAttachmentIdentity,
@@ -220,7 +220,7 @@ function FollowUpComposer({
   onClose: () => void;
 }) {
   const template = useMailTemplate(projectId, "followup");
-  const account = useMailAccount();
+  const account = useMailAccounts(task.projectId);
   const send = useSendFollowUp(projectId);
   const [valueOverrides, setValueOverrides] = useState<Record<string, string>>({});
   const [subject, setSubject] = useState("");
@@ -262,7 +262,10 @@ function FollowUpComposer({
   };
 
   const missing = rendered?.missingVariables.length ?? 0;
-  const connected = account.data?.connected === true;
+  const followUpAccountId = account.data?.assignments.follow_ups;
+  const connected = account.data?.accounts.some(
+    (item) => item.id === followUpAccountId && item.connected,
+  ) === true;
   const valid = template.data
     ? missing === 0 && Boolean(rendered?.subject.trim() && rendered?.textBody.trim())
     : Boolean(subject.trim() && body.trim());

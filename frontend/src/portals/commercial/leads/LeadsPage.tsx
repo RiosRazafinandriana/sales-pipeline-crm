@@ -1,12 +1,17 @@
 import { AlertCircle, ArrowRight, Mail, Phone, Users } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
 import { useLeads } from "@/entities/lead/api/lead.queries";
 import type { LeadQualification } from "@/entities/lead/model/lead.types";
-import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
 import styles from "./LeadsPage.module.css";
+
+const RingoverDialer = lazy(() =>
+  import("@/features/calling/RingoverDialer").then((module) => ({
+    default: module.RingoverDialer,
+  })),
+);
 
 const qualificationLabels: Record<LeadQualification, string> = {
   chaud: "Chaud",
@@ -68,7 +73,10 @@ export default function LeadsPage() {
       )}
 
       {error && (
-        <div className={`${styles.statePanel} ${styles.errorState}`} role="alert">
+        <div
+          className={`${styles.statePanel} ${styles.errorState}`}
+          role="alert"
+        >
           <AlertCircle size={25} aria-hidden="true" />
           <h2>Les leads n’ont pas pu être chargés</h2>
           <p>Vérifiez la connexion puis réessayez dans quelques instants.</p>
@@ -181,11 +189,13 @@ export default function LeadsPage() {
       )}
 
       {ringoverContact && (
-        <RingoverDialer
-          contactName={ringoverContact.name}
-          phone={ringoverContact.phone}
-          onClose={() => setRingoverContact(null)}
-        />
+        <Suspense fallback={null}>
+          <RingoverDialer
+            contactName={ringoverContact.name}
+            phone={ringoverContact.phone}
+            onClose={() => setRingoverContact(null)}
+          />
+        </Suspense>
       )}
     </section>
   );

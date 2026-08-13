@@ -15,6 +15,11 @@ async function bootstrap() {
         : ['error', 'warn', 'log', 'debug', 'verbose'],
   });
 
+  // Les mises en page de devis peuvent embarquer des images redimensionnées en
+  // data URL. La limite reste bornée et les DTO limitent chaque image et le
+  // nombre d'éléments/pages.
+  app.useBodyParser('json', { limit: '15mb' });
+
   // Les journaux de signature de devis consignent l'IP du signataire, qui est un
   // élément du faisceau de preuve. Derrière un reverse proxy, `req.ip` renvoie
   // l'adresse du proxy tant que ce réglage n'est pas posé : toutes les

@@ -20,12 +20,11 @@ import {
   X,
 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
-import { RingoverDialer } from "@/features/calling/RingoverDialer";
 import { createAppointment } from "@/features/appointments/api/appointment.api";
 import type { Appointment } from "@/features/appointments/model/appointment.types";
 import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
@@ -33,20 +32,17 @@ import {
   getMailApiErrorMessage,
   sendMail,
 } from "@/features/mail-account/api/mailAccount.api";
-import { useMailAccount } from "@/features/mail-account/api/mailAccount.queries";
+import {
+  useMailAccounts,
+} from "@/features/mail-account/api/mailAccount.queries";
 import {
   downloadQuoteDocument,
   getCommercialQuotePublicLink,
 } from "@/features/quotes/api/quote.api";
 import type { QuoteAttachment } from "@/features/quotes/model/quote.types";
 import { queryKeys } from "@/shared/api/queryKeys";
-import { QuoteCreationDialog } from "@/features/quotes/ui/QuoteCreationDialog";
 import { ActionCard } from "./components/ActionCard";
-import { LeadDetailsDialog } from "./components/LeadDetailsDialog";
-import {
-  QuickActionDialog,
-  type QuickActionResult,
-} from "./components/QuickActionDialog";
+import type { QuickActionResult } from "./components/QuickActionDialog";
 import {
   ACTION_BUCKETS,
   ACTION_FILTERS,
@@ -100,6 +96,27 @@ import {
   type KanbanRealtimeEvent,
 } from "./useKanbanRealtime";
 import styles from "./CommercialActionsPage.module.css";
+
+const LeadDetailsDialog = lazy(() =>
+  import("./components/LeadDetailsDialog").then((module) => ({
+    default: module.LeadDetailsDialog,
+  })),
+);
+const QuickActionDialog = lazy(() =>
+  import("./components/QuickActionDialog").then((module) => ({
+    default: module.QuickActionDialog,
+  })),
+);
+const QuoteCreationDialog = lazy(() =>
+  import("@/features/quotes/ui/QuoteCreationDialog").then((module) => ({
+    default: module.QuoteCreationDialog,
+  })),
+);
+const RingoverDialer = lazy(() =>
+  import("@/features/calling/RingoverDialer").then((module) => ({
+    default: module.RingoverDialer,
+  })),
+);
 
 type DashboardView = "actions" | "pipeline";
 type ActionFilter = "all" | ActionCategory;
@@ -258,7 +275,7 @@ export default function CommercialDashboardPage() {
   const currentUserName = getUserDisplayName(user?.email);
   const statusMutation = useUpdateLeadStatus();
   const addCommentMutation = useAddCommentaire();
-  const mailAccountQuery = useMailAccount();
+  const mailAccountsQuery = useMailAccounts(currentProject?.id);
   const {
     data: fetchedLeads,
     isLoading,
@@ -445,28 +462,25 @@ export default function CommercialDashboardPage() {
       .finally(() => setPublicLinkLoadingId(null));
   }, [detailsLead]);
 
-  const detailsAvailableActions = useMemo(
-    () => {
-      if (!detailsLead) return [];
+  const detailsAvailableActions = useMemo(() => {
+    if (!detailsLead) return [];
 
-      const actions = getAvailableCommercialLeadActions(
-        detailsLead,
-        detailsAction ?? null,
+    const actions = getAvailableCommercialLeadActions(
+      detailsLead,
+      detailsAction ?? null,
+    );
+
+    if (
+      detailsLead.leadStatus === "a_relancer" &&
+      !actions.some((action) => action.id === CommercialLeadAction.MarkLost)
+    ) {
+      actions.push(
+        getCommercialLeadActionDefinition(CommercialLeadAction.MarkLost),
       );
+    }
 
-      if (
-        detailsLead.leadStatus === "a_relancer" &&
-        !actions.some((action) => action.id === CommercialLeadAction.MarkLost)
-      ) {
-        actions.push(
-          getCommercialLeadActionDefinition(CommercialLeadAction.MarkLost),
-        );
-      }
-
-      return actions;
-    },
-    [detailsAction, detailsLead],
-  );
+    return actions;
+  }, [detailsAction, detailsLead]);
 
   const filteredActions = useMemo(
     () =>
@@ -823,12 +837,19 @@ export default function CommercialDashboardPage() {
 
       try {
         if (requiresMailAccount) {
-          const { data: mailAccount } = await mailAccountQuery.refetch();
-          if (!mailAccount?.connected) {
+          const { data: mailAccounts } = await mailAccountsQuery.refetch();
+          const usage = registryActionId === CommercialLeadAction.SendQuote
+            ? "quotes"
+            : "follow_ups";
+          const assignedId = mailAccounts?.assignments[usage];
+          const assignedAccount = mailAccounts?.accounts.find(
+            (account) => account.id === assignedId,
+          );
+          if (!assignedAccount?.connected) {
             const message =
-              mailAccount?.status === "reconnect_required"
+              assignedAccount?.status === "reconnect_required"
                 ? "La connexion Gmail a expiré. Reconnectez Google dans les paramètres e-mail."
-                : "Connectez un compte Gmail dans les paramètres avant l’envoi.";
+                : `Attribuez un compte Gmail à ${usage === "quotes" ? "l’envoi des devis" : "l’envoi des relances"} dans les paramètres.`;
             setActionError(message);
             setToast(message);
             return;
@@ -900,6 +921,8 @@ export default function CommercialDashboardPage() {
 
       if (result.email && !qaSimulation) {
         await sendMail({
+          usage: result.email.usage,
+          projectId: currentProject?.id,
           to: result.email.to,
           subject: result.email.subject,
           body: result.email.body,
@@ -1570,11 +1593,8 @@ export default function CommercialDashboardPage() {
               .filter((lead) => lead.leadStatus === stage.status)
               .sort((left, right) => {
                 const leftHasApproval = Boolean(
-                  getLeadFollowUpSummary(
-                    followUpTasks,
-                    left.id,
-                    left.quote?.id,
-                  ).pending,
+                  getLeadFollowUpSummary(followUpTasks, left.id, left.quote?.id)
+                    .pending,
                 );
                 const rightHasApproval = Boolean(
                   getLeadFollowUpSummary(
@@ -1662,94 +1682,106 @@ export default function CommercialDashboardPage() {
       )}
 
       {detailsLead && (
-        <LeadDetailsDialog
-          lead={detailsLead}
-          action={detailsAction ?? null}
-          systemBadges={buildSystemBadges(
-            detailsLead,
-            interactionsQuery.data?.callCounts,
-          )}
-          customBadges={badgeStore.definitions}
-          assignedBadgeIds={badgeStore.assignments[detailsLead.id] ?? []}
-          followUpTasks={followUpsQuery.data ?? []}
-          comments={detailsComments}
-          commentsLoading={
-            interactionsQuery.isLoading && !detailsLead.id.startsWith("qa-")
-          }
-          commentsError={
-            interactionsQuery.isError && !detailsLead.id.startsWith("qa-")
-          }
-          interactionsLoading={
-            interactionsQuery.isLoading && !detailsLead.id.startsWith("qa-")
-          }
-          interactionsError={
-            interactionsQuery.isError && !detailsLead.id.startsWith("qa-")
-          }
-          onRetryInteractions={() => void interactionsQuery.refetch()}
-          isCommentPending={addCommentMutation.isPending}
-          downloadingQuoteId={downloadingQuoteId}
-          currentUserId={currentUserId}
-          currentUserName={currentUserName}
-          onClose={() => setDetailsLeadId(null)}
-          onPrimary={handlePrimary}
-          availableActions={detailsAvailableActions}
-          onCommercialAction={(actionDefinition) => {
-            const fallbackAction =
-              detailsAction ?? createPipelineFallbackAction(detailsLead);
-            void runLeadAction(detailsLead, fallbackAction, actionDefinition);
-          }}
-          onTogglePriority={togglePriority}
-          onToggleTreatment={toggleTreatment}
-          onAddComment={(content) => addLeadComment(detailsLead, content)}
-          onToggleBadge={(badgeId) =>
-            toggleCustomBadge(detailsLead.id, badgeId)
-          }
-          onCreateBadge={(label, color) =>
-            createCustomBadge(detailsLead.id, label, color)
-          }
-          onDownloadQuote={() => {
-            if (detailsLead.quote) downloadQuote(detailsLead.quote);
-          }}
-          publicQuoteLinkLoading={publicLinkLoadingId === detailsLead.quote?.id}
-          onOpenFullLead={() => navigate(`/commercial/leads/${detailsLead.id}`)}
-        />
+        <Suspense fallback={null}>
+          <LeadDetailsDialog
+            lead={detailsLead}
+            action={detailsAction ?? null}
+            systemBadges={buildSystemBadges(
+              detailsLead,
+              interactionsQuery.data?.callCounts,
+            )}
+            customBadges={badgeStore.definitions}
+            assignedBadgeIds={badgeStore.assignments[detailsLead.id] ?? []}
+            followUpTasks={followUpsQuery.data ?? []}
+            comments={detailsComments}
+            commentsLoading={
+              interactionsQuery.isLoading && !detailsLead.id.startsWith("qa-")
+            }
+            commentsError={
+              interactionsQuery.isError && !detailsLead.id.startsWith("qa-")
+            }
+            interactionsLoading={
+              interactionsQuery.isLoading && !detailsLead.id.startsWith("qa-")
+            }
+            interactionsError={
+              interactionsQuery.isError && !detailsLead.id.startsWith("qa-")
+            }
+            onRetryInteractions={() => void interactionsQuery.refetch()}
+            isCommentPending={addCommentMutation.isPending}
+            downloadingQuoteId={downloadingQuoteId}
+            currentUserId={currentUserId}
+            currentUserName={currentUserName}
+            onClose={() => setDetailsLeadId(null)}
+            onPrimary={handlePrimary}
+            availableActions={detailsAvailableActions}
+            onCommercialAction={(actionDefinition) => {
+              const fallbackAction =
+                detailsAction ?? createPipelineFallbackAction(detailsLead);
+              void runLeadAction(detailsLead, fallbackAction, actionDefinition);
+            }}
+            onTogglePriority={togglePriority}
+            onToggleTreatment={toggleTreatment}
+            onAddComment={(content) => addLeadComment(detailsLead, content)}
+            onToggleBadge={(badgeId) =>
+              toggleCustomBadge(detailsLead.id, badgeId)
+            }
+            onCreateBadge={(label, color) =>
+              createCustomBadge(detailsLead.id, label, color)
+            }
+            onDownloadQuote={() => {
+              if (detailsLead.quote) downloadQuote(detailsLead.quote);
+            }}
+            publicQuoteLinkLoading={
+              publicLinkLoadingId === detailsLead.quote?.id
+            }
+            onOpenFullLead={() =>
+              navigate(`/commercial/leads/${detailsLead.id}`)
+            }
+          />
+        </Suspense>
       )}
 
       {ringoverAction && (
-        <RingoverDialer
-          contactName={ringoverAction.lead.company}
-          phone={ringoverAction.lead.phone}
-          onClose={() => {
-            setRingoverAction(null);
-            setDialog(ringoverAction);
-          }}
-        />
+        <Suspense fallback={null}>
+          <RingoverDialer
+            contactName={ringoverAction.lead.company}
+            phone={ringoverAction.lead.phone}
+            onClose={() => {
+              setRingoverAction(null);
+              setDialog(ringoverAction);
+            }}
+          />
+        </Suspense>
       )}
 
       {dialog && (
-        <QuickActionDialog
-          lead={leadById.get(dialog.lead.id) ?? dialog.lead}
-          action={dialog.action}
-          isPending={isExecuting}
-          error={actionError}
-          onClose={() => {
-            if (!isExecuting) setDialog(null);
-          }}
-          onComplete={completeQuickAction}
-        />
+        <Suspense fallback={null}>
+          <QuickActionDialog
+            lead={leadById.get(dialog.lead.id) ?? dialog.lead}
+            action={dialog.action}
+            isPending={isExecuting}
+            error={actionError}
+            onClose={() => {
+              if (!isExecuting) setDialog(null);
+            }}
+            onComplete={completeQuickAction}
+          />
+        </Suspense>
       )}
 
       {quoteLead && projectId && (
-        <QuoteCreationDialog
-          projectId={projectId}
-          lead={{
-            id: quoteLead.id,
-            name: quoteLead.company,
-            email: quoteLead.email,
-          }}
-          onClose={() => setQuoteLead(null)}
-          onCreated={quoteCreated}
-        />
+        <Suspense fallback={null}>
+          <QuoteCreationDialog
+            projectId={projectId}
+            lead={{
+              id: quoteLead.id,
+              name: quoteLead.company,
+              email: quoteLead.email,
+            }}
+            onClose={() => setQuoteLead(null)}
+            onCreated={quoteCreated}
+          />
+        </Suspense>
       )}
 
       {toast && (

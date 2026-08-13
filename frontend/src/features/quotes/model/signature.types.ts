@@ -19,18 +19,12 @@ export type QuoteSignatureState = {
    */
   expectedMention: string;
   consentText: string;
-  otpSentCount: number;
-  otpTtlMinutes: number;
   signedAt: string | null;
   hasSignedDocument: boolean;
 };
 
 /** Miroir de `DocumentIntegrity` côté backend. */
-export type DocumentIntegrity =
-  | "intact"
-  | "altered"
-  | "missing"
-  | "not_sealed";
+export type DocumentIntegrity = "intact" | "altered" | "missing" | "not_sealed";
 
 export type SignatureVerification = {
   signatureId: string;
@@ -52,11 +46,9 @@ export type SignatureVerification = {
 export type StartSignatureInput = {
   fullName: string;
   role: string;
-  phoneLast4: string;
 };
 
 export type ConfirmSignatureInput = {
-  otp: string;
   handwrittenMention: string;
   signatureImage: string;
   consentAccepted: boolean;

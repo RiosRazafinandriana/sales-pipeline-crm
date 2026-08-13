@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PDFDocument, PDFPage, PDFFont, StandardFonts, rgb } from 'pdf-lib';
 import type { QuoteLineItemDto } from '../shared/dto/quote-line-item.dto';
 import type { QuoteTemplateView } from '../templates/quote-template.service';
+import type { QuoteDesignElementDto } from '../templates/dto/quote-design.dto';
 import {
   CONTENT_FLOOR,
   CONTENT_WIDTH,
@@ -33,7 +34,12 @@ export interface QuoteDocumentInput {
   taxAmount: number;
   totalTtc: number;
   template: QuoteTemplateView;
-  assets?: { logo?: Buffer; cover?: Buffer; logoType?: 'png' | 'jpg'; coverType?: 'png' | 'jpg' };
+  assets?: {
+    logo?: Buffer;
+    cover?: Buffer;
+    logoType?: 'png' | 'jpg';
+    coverType?: 'png' | 'jpg';
+  };
 }
 
 type FontSet = {
@@ -44,17 +50,32 @@ type FontSet = {
 @Injectable()
 export class QuoteDocumentService {
   async generate(input: QuoteDocumentInput): Promise<Buffer> {
+    if (input.template.design?.pages.length) {
+      return this.generateDesignedDocument(input);
+    }
+
     const document = await PDFDocument.create();
     const fonts: FontSet = {
       regular: await document.embedFont(StandardFonts.Helvetica),
       bold: await document.embedFont(StandardFonts.HelveticaBold),
     };
     const accent = this.parseColor(input.template.accentColor);
-    const logo = input.assets?.logo ? await (input.assets.logoType === 'png' ? document.embedPng(input.assets.logo) : document.embedJpg(input.assets.logo)) : undefined;
-    const cover = input.assets?.cover ? await (input.assets.coverType === 'png' ? document.embedPng(input.assets.cover) : document.embedJpg(input.assets.cover)) : undefined;
+    const logo = input.assets?.logo
+      ? await (input.assets.logoType === 'png'
+          ? document.embedPng(input.assets.logo)
+          : document.embedJpg(input.assets.logo))
+      : undefined;
+    const cover = input.assets?.cover
+      ? await (input.assets.coverType === 'png'
+          ? document.embedPng(input.assets.cover)
+          : document.embedJpg(input.assets.cover))
+      : undefined;
     if (cover) {
       const coverPage = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-      const scale = Math.max(PAGE_WIDTH / cover.width, PAGE_HEIGHT / cover.height);
+      const scale = Math.max(
+        PAGE_WIDTH / cover.width,
+        PAGE_HEIGHT / cover.height,
+      );
       const width = cover.width * scale;
       const height = cover.height * scale;
       coverPage.drawImage(cover, {
@@ -115,6 +136,397 @@ export class QuoteDocumentService {
     document.setCreationDate(input.createdAt);
 
     return Buffer.from(await document.save());
+  }
+
+  private async generateDesignedDocument(
+    input: QuoteDocumentInput,
+  ): Promise<Buffer> {
+    const document = await PDFDocument.create();
+    const fonts: FontSet = {
+      regular: await document.embedFont(StandardFonts.Helvetica),
+      bold: await document.embedFont(StandardFonts.HelveticaBold),
+    };
+    const imageCache = new Map<
+      string,
+      Awaited<ReturnType<PDFDocument['embedPng']>>
+    >();
+    const renderState = { lineItemOffset: 0 };
+
+    for (const designPage of input.template.design?.pages ?? []) {
+      const page = document.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+      for (const element of this.orderDesignedElements(designPage.elements)) {
+        await this.drawDesignedElement(
+          document,
+          page,
+          fonts,
+          input,
+          element,
+          imageCache,
+          renderState,
+        );
+      }
+    }
+
+    document.setTitle(`Devis ${input.quoteNumber}`);
+    document.setAuthor(input.template.issuerName);
+    document.setSubject(input.subject);
+    document.setCreator('Monetiq Flow');
+    document.setCreationDate(input.createdAt);
+
+    return Buffer.from(await document.save());
+  }
+
+  private orderDesignedElements(
+    elements: QuoteDesignElementDto[],
+  ): QuoteDesignElementDto[] {
+    const depth = (element: QuoteDesignElementDto) => {
+      let current = element;
+      let value = 0;
+      const visited = new Set<string>();
+      while (current.parentId && !visited.has(current.parentId)) {
+        visited.add(current.parentId);
+        const parent = elements.find((item) => item.id === current.parentId);
+        if (!parent) break;
+        current = parent;
+        value += 1;
+      }
+      return value;
+    };
+    return [...elements].sort((left, right) => {
+      const depthDifference = depth(left) - depth(right);
+      if (depthDifference !== 0) return depthDifference;
+      if (left.kind === 'container' && right.kind !== 'container') return -1;
+      if (right.kind === 'container' && left.kind !== 'container') return 1;
+      return elements.indexOf(left) - elements.indexOf(right);
+    });
+  }
+
+  private async drawDesignedElement(
+    document: PDFDocument,
+    page: PDFPage,
+    fonts: FontSet,
+    input: QuoteDocumentInput,
+    element: QuoteDesignElementDto,
+    imageCache: Map<string, Awaited<ReturnType<PDFDocument['embedPng']>>>,
+    renderState: { lineItemOffset: number },
+  ): Promise<void> {
+    const scale = PAGE_WIDTH / 794;
+    const x = element.x * scale;
+    const width = element.width * scale;
+    const height = element.height * scale;
+    const y = PAGE_HEIGHT - (element.y + element.height) * scale;
+    const style = element.style ?? {};
+    const color = this.parseColor(style.color ?? '#1A2420');
+    const background = style.backgroundColor
+      ? this.parseColor(style.backgroundColor)
+      : undefined;
+    const borderColor = this.parseColor(style.borderColor ?? '#DCE3DF');
+    const opacity = style.opacity ?? 1;
+
+    if (element.kind === 'box' || element.kind === 'container') {
+      page.drawRectangle({
+        x,
+        y,
+        width,
+        height,
+        color: background,
+        borderColor,
+        borderWidth: (style.borderWidth ?? 0) * scale,
+        opacity,
+        borderOpacity: opacity,
+      });
+      return;
+    }
+
+    if (element.kind === 'divider' || element.kind === 'line') {
+      const isDescending = style.lineDirection === 'descending';
+      const startY =
+        element.kind === 'divider'
+          ? y + height / 2
+          : isDescending
+            ? y + height
+            : y;
+      const endY =
+        element.kind === 'divider'
+          ? y + height / 2
+          : isDescending
+            ? y
+            : y + height;
+      page.drawLine({
+        start: { x, y: startY },
+        end: { x: x + width, y: endY },
+        color: borderColor,
+        thickness: Math.max(0.5, (style.borderWidth ?? 1) * scale),
+        opacity,
+      });
+      return;
+    }
+
+    if (element.kind === 'image' && element.src?.startsWith('data:image/')) {
+      try {
+        let image = imageCache.get(element.src);
+        if (!image) {
+          const separator = element.src.indexOf(',');
+          const bytes = Buffer.from(element.src.slice(separator + 1), 'base64');
+          image = element.src.startsWith('data:image/png')
+            ? await document.embedPng(bytes)
+            : await document.embedJpg(bytes);
+          imageCache.set(element.src, image);
+        }
+        page.drawImage(image, { x, y, width, height, opacity });
+      } catch {
+        // Une image corrompue ne doit pas empêcher la génération du devis.
+      }
+      return;
+    }
+
+    if (element.kind === 'lineItems') {
+      renderState.lineItemOffset += this.drawDesignedLineItems(
+        page,
+        fonts,
+        input,
+        x,
+        y,
+        width,
+        height,
+        style,
+        renderState.lineItemOffset,
+      );
+      return;
+    }
+
+    if (element.kind === 'totals') {
+      this.drawDesignedTotals(page, fonts, input, x, y, width, height, style);
+      return;
+    }
+
+    if (element.kind === 'signature') {
+      page.drawRectangle({
+        x,
+        y,
+        width,
+        height,
+        borderColor,
+        borderWidth: 0.8,
+        opacity,
+      });
+      page.drawText('BON POUR ACCORD', {
+        x: x + 10,
+        y: y + height - 18,
+        size: 8,
+        font: fonts.bold,
+        color,
+      });
+      page.drawText('Date, nom et signature', {
+        x: x + 10,
+        y: y + 10,
+        size: 7,
+        font: fonts.regular,
+        color,
+      });
+      return;
+    }
+
+    const rawText = this.resolveDesignText(element.content ?? '', input);
+    const font =
+      style.fontWeight === 'bold' || element.kind === 'heading'
+        ? fonts.bold
+        : fonts.regular;
+    const defaultSize =
+      element.kind === 'heading'
+        ? Math.max(12, 34 - (element.level ?? 1) * 4)
+        : 12;
+    const fontSize = (style.fontSize ?? defaultSize) * scale;
+    const lines = this.wrapText(rawText, font, fontSize, Math.max(1, width));
+    lines
+      .slice(0, Math.max(1, Math.floor(height / (fontSize * 1.25))))
+      .forEach((line, index) => {
+        const lineWidth = font.widthOfTextAtSize(line, fontSize);
+        const textX =
+          style.textAlign === 'center'
+            ? x + (width - lineWidth) / 2
+            : style.textAlign === 'right'
+              ? x + width - lineWidth
+              : x;
+        page.drawText(line, {
+          x: Math.max(x, textX),
+          y: y + height - fontSize - index * fontSize * 1.25,
+          size: fontSize,
+          font,
+          color,
+          opacity,
+        });
+      });
+  }
+
+  private drawDesignedLineItems(
+    page: PDFPage,
+    fonts: FontSet,
+    input: QuoteDocumentInput,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    style: QuoteDesignElementDto['style'],
+    offset: number,
+  ): number {
+    const color = this.parseColor(style?.color ?? '#1A2420');
+    const accent = this.parseColor(
+      style?.backgroundColor ?? input.template.accentColor,
+    );
+    const rowHeight = 18;
+    page.drawRectangle({
+      x,
+      y: y + height - rowHeight,
+      width,
+      height: rowHeight,
+      color: accent,
+    });
+    page.drawText('DESCRIPTION', {
+      x: x + 7,
+      y: y + height - 12,
+      size: 7,
+      font: fonts.bold,
+      color: rgb(1, 1, 1),
+    });
+    page.drawText('QTÉ', {
+      x: x + width * 0.64,
+      y: y + height - 12,
+      size: 7,
+      font: fonts.bold,
+      color: rgb(1, 1, 1),
+    });
+    page.drawText('TOTAL HT', {
+      x: x + width * 0.8,
+      y: y + height - 12,
+      size: 7,
+      font: fonts.bold,
+      color: rgb(1, 1, 1),
+    });
+    const visibleItems = input.lineItems.slice(
+      offset,
+      offset + Math.max(1, Math.floor((height - rowHeight) / rowHeight)),
+    );
+    visibleItems.forEach((item, index) => {
+      const rowY = y + height - rowHeight * (index + 2);
+      page.drawLine({
+        start: { x, y: rowY },
+        end: { x: x + width, y: rowY },
+        color: rgb(0.88, 0.9, 0.89),
+        thickness: 0.5,
+      });
+      page.drawText(this.clean(item.description).slice(0, 70), {
+        x: x + 7,
+        y: rowY + 6,
+        size: 7.5,
+        font: fonts.regular,
+        color,
+      });
+      page.drawText(this.formatNumber(item.quantity), {
+        x: x + width * 0.65,
+        y: rowY + 6,
+        size: 7.5,
+        font: fonts.regular,
+        color,
+      });
+      page.drawText(this.formatMoney(item.quantity * item.unitPriceHt), {
+        x: x + width * 0.8,
+        y: rowY + 6,
+        size: 7.5,
+        font: fonts.bold,
+        color,
+      });
+    });
+    return visibleItems.length;
+  }
+
+  private drawDesignedTotals(
+    page: PDFPage,
+    fonts: FontSet,
+    input: QuoteDocumentInput,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    style: QuoteDesignElementDto['style'],
+  ) {
+    const color = this.parseColor(style?.color ?? '#1A2420');
+    const accent = this.parseColor(
+      style?.backgroundColor ?? input.template.accentColor,
+    );
+    page.drawRectangle({
+      x,
+      y,
+      width,
+      height,
+      color: rgb(0.96, 0.97, 0.965),
+      borderColor: rgb(0.86, 0.89, 0.87),
+      borderWidth: 0.6,
+    });
+    const rows = [
+      ['Sous-total HT', this.formatMoney(input.subtotalHt)],
+      [
+        `TVA (${this.formatNumber(input.taxRate)} %)`,
+        this.formatMoney(input.taxAmount),
+      ],
+    ];
+    rows.forEach(([label, value], index) => {
+      const rowY = y + height - 17 - index * 18;
+      page.drawText(label, {
+        x: x + 8,
+        y: rowY,
+        size: 7.5,
+        font: fonts.regular,
+        color,
+      });
+      page.drawText(value, {
+        x: x + width - 8 - fonts.bold.widthOfTextAtSize(value, 7.5),
+        y: rowY,
+        size: 7.5,
+        font: fonts.bold,
+        color,
+      });
+    });
+    page.drawRectangle({ x, y, width, height: 24, color: accent });
+    const total = `${this.formatMoney(input.totalTtc)} ${input.template.currency}`;
+    page.drawText('TOTAL TTC', {
+      x: x + 8,
+      y: y + 8,
+      size: 8,
+      font: fonts.bold,
+      color: rgb(1, 1, 1),
+    });
+    page.drawText(total, {
+      x: x + width - 8 - fonts.bold.widthOfTextAtSize(total, 9),
+      y: y + 8,
+      size: 9,
+      font: fonts.bold,
+      color: rgb(1, 1, 1),
+    });
+  }
+
+  private resolveDesignText(value: string, input: QuoteDocumentInput): string {
+    const replacements: Record<string, string> = {
+      quote_number: input.quoteNumber,
+      subject: input.subject,
+      introduction: input.introduction,
+      terms: input.terms,
+      client_name: input.customer.name,
+      client_email: input.customer.email,
+      client_phone: input.customer.phone,
+      issuer_name: input.template.issuerName,
+      issuer_address: input.template.issuerAddress,
+      issuer_email: input.template.issuerEmail,
+      issuer_phone: input.template.issuerPhone,
+      created_at: this.formatDate(input.createdAt),
+      valid_until: this.formatDate(input.validUntil),
+      total_ht: `${this.formatMoney(input.subtotalHt)} ${input.template.currency}`,
+      total_ttc: `${this.formatMoney(input.totalTtc)} ${input.template.currency}`,
+    };
+    return value.replace(
+      /\{\{([a-z_]+)\}\}/g,
+      (_, key: string) => replacements[key] ?? `{{${key}}}`,
+    );
   }
 
   /**
@@ -194,7 +606,12 @@ export class QuoteDocumentService {
     });
     if (logo) {
       const scale = Math.min(82 / logo.width, 42 / logo.height);
-      page.drawImage(logo, { x: MARGIN, y: PAGE_HEIGHT - 78, width: logo.width * scale, height: logo.height * scale });
+      page.drawImage(logo, {
+        x: MARGIN,
+        y: PAGE_HEIGHT - 78,
+        width: logo.width * scale,
+        height: logo.height * scale,
+      });
     }
     page.drawText(this.clean(input.template.issuerName), {
       x: logo ? MARGIN + 96 : MARGIN,

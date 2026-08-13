@@ -26,10 +26,8 @@ import { SignatureService } from './signature.service';
 /**
  * Tunnel de signature, ouvert sans authentification : le signataire est un
  * prospect qui n'a pas de compte. Le jeton du lien tient lieu de première
- * barrière, le code de validation de seconde.
- *
- * Les quotas sont serrés : un code à six chiffres se force en un million de
- * requêtes si rien ne les borne.
+ * barrière. L'identité déclarée, le consentement, la mention manuscrite, le
+ * tracé et le journal d'audit constituent ensuite le dossier de preuve.
  *
  * `ThrottlerGuard` est posé sur ce seul controller plutôt qu'en garde globale :
  * limiter d'un coup toutes les routes de l'API changerait le comportement de
@@ -58,16 +56,6 @@ export class SignatureController {
     @CurrentRequestContext() context: RequestContext,
   ) {
     const data = await this.service.start(token, dto, context);
-    return { success: true, data };
-  }
-
-  @Post('otp')
-  @Throttle({ default: { limit: 5, ttl: 300_000 } })
-  async sendOtp(
-    @Param('token') token: string,
-    @CurrentRequestContext() context: RequestContext,
-  ) {
-    const data = await this.service.sendOtp(token, context);
     return { success: true, data };
   }
 

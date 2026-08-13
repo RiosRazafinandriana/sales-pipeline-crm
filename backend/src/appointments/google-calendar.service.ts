@@ -19,6 +19,7 @@ export class GoogleCalendarService {
   }> {
     const auth = await this.mailService.getGoogleCalendarClient(
       appointment.commercial_id as string,
+      appointment.project_id,
     );
     const calendar = google.calendar({ version: 'v3', auth });
     const lead = Array.isArray(appointment.qualified_leads)
@@ -63,6 +64,7 @@ export class GoogleCalendarService {
     if (!appointment.external_event_id || !appointment.commercial_id) return;
     const auth = await this.mailService.getGoogleCalendarClient(
       appointment.commercial_id,
+      appointment.project_id,
     );
     const calendar = google.calendar({ version: 'v3', auth });
     await calendar.events.patch({
@@ -86,6 +88,7 @@ export class GoogleCalendarService {
     if (!appointment.external_event_id || !appointment.commercial_id) return;
     const auth = await this.mailService.getGoogleCalendarClient(
       appointment.commercial_id,
+      appointment.project_id,
     );
     const calendar = google.calendar({ version: 'v3', auth });
     try {

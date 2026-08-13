@@ -33,6 +33,40 @@ export async function saveQuoteTemplate(
   return data.data;
 }
 
+export async function listQuoteTemplates(projectId: string): Promise<QuoteTemplate[]> {
+  const { data } = await apiClient.get<ApiEnvelope<QuoteTemplate[]>>(
+    `/api/commercial/quote-templates/${projectId}/list/all`,
+  );
+  return data.data;
+}
+
+export async function createQuoteTemplate(projectId: string, input: SaveQuoteTemplateInput): Promise<QuoteTemplate> {
+  const { data } = await apiClient.post<ApiEnvelope<QuoteTemplate>>(
+    `/api/commercial/quote-templates/${projectId}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function updateQuoteTemplate(projectId: string, templateId: string, input: SaveQuoteTemplateInput): Promise<QuoteTemplate> {
+  const { data } = await apiClient.put<ApiEnvelope<QuoteTemplate>>(
+    `/api/commercial/quote-templates/${projectId}/${templateId}`,
+    input,
+  );
+  return data.data;
+}
+
+export async function setDefaultQuoteTemplate(projectId: string, templateId: string): Promise<QuoteTemplate> {
+  const { data } = await apiClient.patch<ApiEnvelope<QuoteTemplate>>(
+    `/api/commercial/quote-templates/${projectId}/${templateId}/default`,
+  );
+  return data.data;
+}
+
+export async function deleteQuoteTemplate(projectId: string, templateId: string): Promise<void> {
+  await apiClient.delete(`/api/commercial/quote-templates/${projectId}/${templateId}`);
+}
+
 export async function uploadQuoteTemplateAsset(projectId: string, kind: "logo" | "cover", file: File): Promise<QuoteTemplate> {
   const body = new FormData();
   body.append("file", file);
@@ -47,6 +81,16 @@ export async function createQuoteForLead(
   const { data } = await apiClient.post<
     ApiEnvelope<QuoteAttachment & { leadId: string }>
   >(`/api/commercial/quotes/leads/${leadId}`, input);
+  return data.data;
+}
+
+export async function updateQuoteDraft(
+  quoteId: string,
+  input: CreateQuoteInput,
+): Promise<QuoteAttachment & { leadId: string }> {
+  const { data } = await apiClient.put<
+    ApiEnvelope<QuoteAttachment & { leadId: string }>
+  >(`/api/commercial/quotes/${quoteId}`, input);
   return data.data;
 }
 
@@ -143,6 +187,15 @@ export function getQuoteApiErrorMessage(
   fallback: string,
 ): string {
   if (!axios.isAxiosError(error)) return fallback;
-  const apiError = error.response?.data as { error?: unknown } | undefined;
+  const apiError = error.response?.data as
+    | { error?: unknown; message?: unknown }
+    | undefined;
+  if (Array.isArray(apiError?.message)) {
+    const messages = apiError.message.filter(
+      (message): message is string => typeof message === "string",
+    );
+    if (messages.length > 0) return messages.join(" · ");
+  }
+  if (typeof apiError?.message === "string") return apiError.message;
   return typeof apiError?.error === "string" ? apiError.error : fallback;
 }

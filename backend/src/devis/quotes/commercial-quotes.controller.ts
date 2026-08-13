@@ -5,6 +5,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Res,
   UseGuards,
 } from '@nestjs/common';
@@ -30,6 +31,16 @@ export class CommercialQuotesController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const data = await this.service.createForLead(leadId, dto, user);
+    return { success: true, data };
+  }
+
+  @Put(':quoteId')
+  async updateDraft(
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+    @Body() dto: CreateQuoteDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.service.updateDraft(quoteId, dto, user);
     return { success: true, data };
   }
 

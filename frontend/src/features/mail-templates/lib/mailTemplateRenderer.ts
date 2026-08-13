@@ -36,6 +36,7 @@ export function getUsedMailTemplateVariables(
   const usedKeys = extractMailTemplateTokens(
     template.subject,
     template.htmlContent,
+    template.textContent,
   );
   const declared = new Map(
     (template.variables ?? []).map((variable) => [variable.key, variable]),

@@ -92,4 +92,23 @@ export class ProjectsRepository {
     const project = Array.isArray(relation) ? relation[0] : relation;
     return project ?? null;
   }
+
+  async findOwnedById(
+    accountId: string,
+    projectId: string,
+  ): Promise<ProjectRecord | null> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select('id, account_id, project_name, project_slug, status')
+      .eq('id', projectId)
+      .eq('account_id', accountId)
+      .eq('status', 'active')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`[ProjectsRepository] findOwnedById: ${error.message}`);
+    }
+
+    return data;
+  }
 }

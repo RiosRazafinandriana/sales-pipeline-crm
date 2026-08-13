@@ -18,6 +18,15 @@ npm run build
 npm run lint
 ```
 
+## Performance
+
+La performance est une contrainte d'architecture du frontend. Toute nouvelle
+page doit conserver le chargement différé des routes, isoler les bibliothèques
+lourdes et respecter les budgets de bundle documentés dans
+[PERFORMANCE.md](PERFORMANCE.md).
+
+La checklist de ce guide doit être appliquée avant chaque livraison frontend.
+
 ## Organisation
 
 - `src/portals/client/` : configuration et pilotage par le client.

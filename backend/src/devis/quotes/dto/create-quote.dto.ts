@@ -12,10 +12,21 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  IsUUID,
 } from 'class-validator';
 import { QuoteLineItemDto } from '../../shared/dto/quote-line-item.dto';
+import { QuoteDesignDto } from '../../templates/dto/quote-design.dto';
 
 export class CreateQuoteDto {
+  @IsOptional()
+  @IsUUID()
+  templateId?: string;
+
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => QuoteDesignDto)
+  design?: QuoteDesignDto;
+
   @IsString()
   @IsNotEmpty()
   @MaxLength(180)

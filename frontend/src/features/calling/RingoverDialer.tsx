@@ -2,7 +2,7 @@ import { CircleAlert, LoaderCircle, Phone, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import RingoverSDK from "ringover-sdk";
-import styles from "@/portals/commercial/dashboard/CommercialDashboardPage.module.css";
+import styles from "./RingoverDialer.module.css";
 
 type RingoverDialerProps = {
   contactName: string;
@@ -82,8 +82,7 @@ export function RingoverDialer({
       }
 
       iframe.title = `Dialer Ringover pour ${contactName}`;
-      iframe.allow =
-        "microphone; autoplay; clipboard-read; clipboard-write";
+      iframe.allow = "microphone; autoplay; clipboard-read; clipboard-write";
       iframe.addEventListener("load", () => updateStatus("loaded"), {
         once: true,
       });

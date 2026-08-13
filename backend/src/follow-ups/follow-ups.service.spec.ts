@@ -166,6 +166,8 @@ describe('FollowUpsService', () => {
     expect(mail.sendMail).toHaveBeenCalledWith(
       user,
       {
+        usage: 'follow_ups',
+        projectId: task.project_id,
         to: 'jean@test.fr',
         subject: 'Votre devis',
         body: 'Bonjour Jean',

@@ -4,6 +4,9 @@ import {
   Delete,
   Get,
   Logger,
+  Param,
+  ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Res,
@@ -19,6 +22,8 @@ import { Public } from 'src/auth/public.decorator';
 import { Roles } from 'src/auth/roles.decorator';
 import { RolesGuard } from 'src/auth/roles.guard';
 import { SendMailDto } from './dto/send-mail.dto';
+import { AssignMailAccountDto } from './dto/assign-mail-account.dto';
+import { UnassignMailAccountDto } from './dto/unassign-mail-account.dto';
 import {
   MAX_MAIL_ATTACHMENTS,
   MAX_MAIL_ATTACHMENT_SIZE,
@@ -36,9 +41,49 @@ export class MailController {
   @UseGuards(RolesGuard)
   @Roles('commercial')
   @Get('account')
-  async getAccount(@CurrentUser() user: AuthenticatedUser) {
-    const account = await this.mailService.getAccount(user.id);
+  async getAccount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('projectId') projectId?: string,
+  ) {
+    const account = await this.mailService.getAccount(user.id, projectId);
     return { success: true, data: account };
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles('commercial')
+  @Get('accounts')
+  async getAccounts(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('projectId') projectId?: string,
+  ) {
+    const accounts = await this.mailService.getAccounts(user.id, projectId);
+    return { success: true, data: accounts };
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles('commercial')
+  @Patch('accounts/usage')
+  async assignAccountUsage(
+    @Body() dto: AssignMailAccountDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const accounts = await this.mailService.assignUsage(
+      user.id,
+      dto.accountId,
+      dto.usage,
+    );
+    return { success: true, data: accounts };
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles('commercial')
+  @Delete('accounts/usage')
+  async unassignAccountUsage(
+    @Body() dto: UnassignMailAccountDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const accounts = await this.mailService.unassignUsage(user.id, dto.usage);
+    return { success: true, data: accounts };
   }
 
   @UseGuards(RolesGuard)
@@ -57,19 +102,30 @@ export class MailController {
     @Query('error') oauthError: string | undefined,
     @Res() res: Response,
   ) {
+    let context: { projectId?: string; destination: 'commercial' | 'client' } =
+      {
+        destination: 'commercial',
+      };
     try {
+      if (state) context = await this.mailService.getOAuthContext(state);
       if (oauthError || !code || !state) {
-        return res.redirect(this.mailService.getFrontendRedirectUrl('error'));
+        return res.redirect(
+          this.mailService.getFrontendRedirectUrl('error', context),
+        );
       }
 
-      await this.mailService.handleGoogleCallback(code, state);
-      return res.redirect(this.mailService.getFrontendRedirectUrl('connected'));
+      const result = await this.mailService.handleGoogleCallback(code, state);
+      return res.redirect(
+        this.mailService.getFrontendRedirectUrl('connected', result.context),
+      );
     } catch (error) {
       this.logger.error(
         'La connexion du compte Gmail a échoué.',
         error instanceof Error ? error.stack : String(error),
       );
-      return res.redirect(this.mailService.getFrontendRedirectUrl('error'));
+      return res.redirect(
+        this.mailService.getFrontendRedirectUrl('error', context),
+      );
     }
   }
 
@@ -100,5 +156,73 @@ export class MailController {
   async disconnect(@CurrentUser() user: AuthenticatedUser) {
     await this.mailService.disconnect(user.id);
     return { success: true };
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles('commercial')
+  @Delete('accounts/:accountId')
+  async disconnectAccount(
+    @Param('accountId') accountId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    await this.mailService.disconnect(user.id, accountId);
+    return { success: true };
+  }
+}
+
+@Controller('api/projects/:projectId/mail/accounts')
+@UseGuards(RolesGuard)
+@Roles('client')
+export class ProjectMailAccountsController {
+  constructor(private readonly mailService: MailService) {}
+
+  @Get()
+  async getConfiguration(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.mailService.getProjectAccounts(projectId, user.id);
+    return { success: true, data };
+  }
+
+  @Get('google/authorize')
+  async connectGoogle(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const authorizationUrl = await this.mailService.getGoogleAuthUrl(user.id, {
+      projectId,
+      destination: 'client',
+    });
+    return { success: true, data: { authorizationUrl } };
+  }
+
+  @Patch('usage')
+  async assignUsage(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: AssignMailAccountDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.mailService.assignProjectUsage(
+      projectId,
+      user.id,
+      dto.accountId,
+      dto.usage,
+    );
+    return { success: true, data };
+  }
+
+  @Delete('usage')
+  async unassignUsage(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() dto: UnassignMailAccountDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const data = await this.mailService.unassignProjectUsage(
+      projectId,
+      user.id,
+      dto.usage,
+    );
+    return { success: true, data };
   }
 }
