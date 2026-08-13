@@ -71,6 +71,9 @@ interface ApiKanbanQuote {
   devis_number: string;
   devis_status: string;
   amount_ttc?: number | string | null;
+  paid_amount?: number | string | null;
+  payment_status?: "unpaid" | "partial" | "paid" | null;
+  last_payment_at?: string | null;
   devise?: string | null;
   pdf_url?: string | null;
   public_url?: string | null;
@@ -201,6 +204,12 @@ export function mapApiLeadToCommercialLead(
             latestQuote.amount_ttc == null
               ? undefined
               : Number(latestQuote.amount_ttc),
+          paidAmount:
+            latestQuote.paid_amount == null
+              ? 0
+              : Number(latestQuote.paid_amount),
+          paymentStatus: latestQuote.payment_status ?? "unpaid",
+          lastPaymentAt: latestQuote.last_payment_at ?? undefined,
           currency: latestQuote.devise ?? "EUR",
           documentUrl: latestQuote.pdf_url ?? "",
           fileName: `devis-${latestQuote.devis_number}.pdf`,
@@ -465,5 +474,18 @@ export async function recordCommercialCallOutcome({
     statutCommunication: outcome,
     contenu: content,
     recontactDate,
+  });
+}
+
+export async function recordCommercialReminder(input: {
+  leadId: string;
+  plannedAt: string;
+  content?: string;
+}): Promise<void> {
+  await apiClient.post(commercialApiConfig.interactionsPath, {
+    type: "rappel",
+    qualifiedLeadId: input.leadId,
+    datePlanifiee: input.plannedAt,
+    contenu: input.content,
   });
 }

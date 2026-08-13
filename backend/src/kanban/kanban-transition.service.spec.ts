@@ -3,6 +3,7 @@ import { Column, Transition } from 'src/domain';
 import { ColumnResolver } from './columns/column.resolver';
 import { KanbanRepository } from './kanban.repository';
 import { KanbanTransitionService } from './kanban-transition.service';
+import { InteractionsService } from 'src/interactions/interactions.service';
 
 describe('KanbanTransitionService', () => {
   const process = jest.fn().mockResolvedValue({ success: true });
@@ -13,9 +14,13 @@ describe('KanbanTransitionService', () => {
     getLeadTreatmentSnapshot: jest.fn(),
     quoteBelongsToLead: jest.fn().mockResolvedValue(true),
   };
+  const interactionsService = {
+    recordSystemQuoteResponse: jest.fn().mockResolvedValue(undefined),
+  };
   const service = new KanbanTransitionService(
     resolver as unknown as ColumnResolver,
     repository as unknown as KanbanRepository,
+    interactionsService as unknown as InteractionsService,
   );
 
   beforeEach(() => {
@@ -25,6 +30,7 @@ describe('KanbanTransitionService', () => {
       version: 8,
     });
     repository.quoteBelongsToLead.mockResolvedValue(true);
+    interactionsService.recordSystemQuoteResponse.mockResolvedValue(undefined);
   });
 
   it('résout la colonne et transmet la version au service métier', async () => {
@@ -107,5 +113,27 @@ describe('KanbanTransitionService', () => {
       }),
     ).resolves.toEqual({ success: true, alreadyProcessed: true });
     expect(process).not.toHaveBeenCalled();
+  });
+
+  it('conserve la signature même si une autre réponse avait déjà été traitée', async () => {
+    repository.getLeadTreatmentSnapshot.mockResolvedValue({
+      lead_status: Column.A_REPONDU,
+      version: 14,
+    });
+    const payload = {
+      idLead: 'lead-1',
+      idQuote: 'quote-1',
+      contenu: 'Le client a signé le devis DEV-2026-TEST.',
+    };
+
+    await expect(service.recordSignedQuoteResponse(payload)).resolves.toEqual({
+      success: true,
+      alreadyProcessed: true,
+    });
+    expect(interactionsService.recordSystemQuoteResponse).toHaveBeenCalledWith(
+      payload.idLead,
+      payload.idQuote,
+      payload.contenu,
+    );
   });
 });

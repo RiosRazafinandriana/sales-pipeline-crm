@@ -25,6 +25,17 @@ export class InteractionsService {
   // Insertion pure : aucune interaction ne fait évoluer le statut du lead, seul
   // le module kanban écrit `lead_status`.
   async create(dto: CreateInteractionDto, user: AuthenticatedUser) {
+    const lead = await this.repository.findLeadProjectById(dto.qualifiedLeadId);
+    if (!lead) {
+      throw new NotFoundException(
+        `Le lead "${dto.qualifiedLeadId}" n'existe pas.`,
+      );
+    }
+    await this.projectsService.requireAccessibleProject(
+      user.id,
+      lead.project_id,
+    );
+
     const row = buildInteractionRow(dto, user);
     const rappel = this.rappelRowFor(dto, user);
 
@@ -36,6 +47,30 @@ export class InteractionsService {
     }
 
     return this.repository.create(row);
+  }
+
+  /**
+   * Événement métier produit par le parcours public d'un devis. Cette méthode
+   * interne ne fait volontairement évoluer aucun statut : elle garantit que la
+   * réponse reste visible même si le Kanban avait déjà traité une autre réponse.
+   */
+  async recordSystemQuoteResponse(
+    leadId: string,
+    quoteId: string,
+    content: string,
+  ) {
+    return this.repository.create({
+      qualified_lead_id: leadId,
+      commercial_id: null,
+      devis_id: quoteId,
+      type: InteractionsType.REPONSE_DEVIS,
+      auteur_type: InteractionActorType.SYSTEME,
+      canal: null,
+      contenu: content,
+      duree_appel: null,
+      statut_communication: null,
+      date_planifiee: null,
+    });
   }
 
   // Un appel assorti d'une échéance programme un rappel, tracé comme une

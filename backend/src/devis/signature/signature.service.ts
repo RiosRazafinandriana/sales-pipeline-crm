@@ -245,7 +245,7 @@ export class SignatureService {
     if (!lead || !this.kanbanTransitions) return;
 
     try {
-      await this.kanbanTransitions.recordQuoteResponse({
+      await this.kanbanTransitions.recordSignedQuoteResponse({
         idLead: lead.id,
         idQuote: quote.id,
         contenu: `Le client a signé le devis ${quote.devis_number}.`,

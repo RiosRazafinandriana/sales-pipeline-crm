@@ -10,12 +10,14 @@ import { CreateAppelDto } from './create-appel.dto';
 import { CreateMessageDto } from './create-message.dto';
 import { CreateChangementStatutDto } from './create-changement-statut.dto';
 import { LeadInteractionsResponseDto } from './lead-interactions-response.dto';
+import { CreateRappelDto } from './create-rappel.dto';
 
 export type CreateInteractionDto =
   | CreateCommentaireDto
   | CreateAppelDto
   | CreateMessageDto
-  | CreateChangementStatutDto;
+  | CreateChangementStatutDto
+  | CreateRappelDto;
 
 export const INTERACTION_DTO_BY_TYPE: Record<
   PostableInteractionType,
@@ -25,6 +27,7 @@ export const INTERACTION_DTO_BY_TYPE: Record<
   [InteractionsType.APPEL]: CreateAppelDto,
   [InteractionsType.MESSAGE]: CreateMessageDto,
   [InteractionsType.CHANGEMENT_STATUT]: CreateChangementStatutDto,
+  [InteractionsType.RAPPEL]: CreateRappelDto,
 };
 
 export {
@@ -33,8 +36,9 @@ export {
   CreateAppelDto,
   CreateMessageDto,
   CreateChangementStatutDto,
+  CreateRappelDto,
   LeadInteractionsResponseDto,
-  type PostableInteractionType
+  type PostableInteractionType,
 };
 
 export type {

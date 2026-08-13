@@ -105,6 +105,47 @@ export type QuoteAttachment = {
   fileName: string;
   createdAt: string;
   publicUrl?: string;
+  paidAmount?: number;
+  paymentStatus?: QuotePaymentStatus;
+  lastPaymentAt?: string;
+};
+
+export type QuotePaymentStatus = "unpaid" | "partial" | "paid";
+export type QuotePaymentMethod =
+  | "bank_transfer"
+  | "card"
+  | "cash"
+  | "check"
+  | "other";
+
+export type QuotePayment = {
+  id: string;
+  amount: number;
+  currency: string;
+  paidAt: string;
+  method: QuotePaymentMethod;
+  reference?: string;
+  note?: string;
+  createdAt: string;
+};
+
+export type QuotePaymentSummary = {
+  quoteId: string;
+  currency: string;
+  totalAmount: number;
+  paidAmount: number;
+  remainingAmount: number;
+  status: QuotePaymentStatus;
+  payments: QuotePayment[];
+};
+
+export type RecordQuotePaymentInput = {
+  amount: number;
+  paidAt: string;
+  method: QuotePaymentMethod;
+  reference?: string;
+  note?: string;
+  requestId: string;
 };
 
 export type PublicQuoteConsultation = {

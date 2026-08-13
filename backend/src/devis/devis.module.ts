@@ -30,6 +30,9 @@ import { SignedDocumentService } from './signature/signed-document.service';
 import { EvidenceDocumentService } from './signature/evidence-document.service';
 import { TimestampService } from './signature/timestamp.service';
 import { KanbanModule } from 'src/kanban/kanban.module';
+import { QuotePaymentsController } from './payments/quote-payments.controller';
+import { QuotePaymentsRepository } from './payments/quote-payments.repository';
+import { QuotePaymentsService } from './payments/quote-payments.service';
 
 @Module({
   imports: [
@@ -49,6 +52,7 @@ import { KanbanModule } from 'src/kanban/kanban.module';
     SignatureController,
     SignatureVerificationController,
     SignatureAdminController,
+    QuotePaymentsController,
   ],
   providers: [
     DevisService,
@@ -68,6 +72,8 @@ import { KanbanModule } from 'src/kanban/kanban.module';
     SignedDocumentService,
     EvidenceDocumentService,
     TimestampService,
+    QuotePaymentsRepository,
+    QuotePaymentsService,
   ],
 })
 export class DevisModule {}

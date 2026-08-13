@@ -3,6 +3,8 @@ import apiClient from "@/shared/api/apiClient";
 import type {
   CreateQuoteInput,
   QuoteAttachment,
+  QuotePaymentSummary,
+  RecordQuotePaymentInput,
   PublicQuoteConsultation,
   QuoteTemplate,
   SaveQuoteTemplateInput,
@@ -180,6 +182,26 @@ export async function getQuoteDocumentFile(
   return new File([data], quote.fileName, {
     type: data.type || "application/pdf",
   });
+}
+
+export async function getQuotePaymentSummary(
+  quoteId: string,
+): Promise<QuotePaymentSummary> {
+  const { data } = await apiClient.get<ApiEnvelope<QuotePaymentSummary>>(
+    `/api/commercial/quotes/${quoteId}/payments`,
+  );
+  return data.data;
+}
+
+export async function recordQuotePayment(
+  quoteId: string,
+  input: RecordQuotePaymentInput,
+): Promise<QuotePaymentSummary> {
+  const { data } = await apiClient.post<ApiEnvelope<QuotePaymentSummary>>(
+    `/api/commercial/quotes/${quoteId}/payments`,
+    input,
+  );
+  return data.data;
 }
 
 export function getQuoteApiErrorMessage(

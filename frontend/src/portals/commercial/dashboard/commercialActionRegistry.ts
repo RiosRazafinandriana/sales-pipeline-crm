@@ -19,6 +19,7 @@ export const CommercialLeadAction = {
   SendQuote: "send-quote",
   QuoteTracking: "quote-tracking",
   ProcessResponse: "process-response",
+  RecordPayment: "record-payment",
   ValidateFollowUp: "validate-follow-up",
   MoveToRelance: "move-to-relance",
   EditQuote: "edit-quote",
@@ -131,7 +132,6 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.appointment.plan",
     requiresLock: true,
-    requiresAppointment: true,
   },
   [CommercialLeadAction.EditAppointment]: {
     id: CommercialLeadAction.EditAppointment,
@@ -197,9 +197,27 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
   [CommercialLeadAction.ProcessResponse]: {
     id: CommercialLeadAction.ProcessResponse,
     label: "Lire et traiter",
-    aliases: ["lire et traiter", "traiter la réponse"],
+    aliases: [
+      "lire et traiter",
+      "traiter la réponse",
+      "confirmer l’affaire gagnée",
+    ],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.response.process",
+    requiresQuote: true,
+    requiresLock: true,
+  },
+  [CommercialLeadAction.RecordPayment]: {
+    id: CommercialLeadAction.RecordPayment,
+    label: "Enregistrer un paiement",
+    primaryKind: "record-payment",
+    aliases: [
+      "enregistrer un paiement",
+      "saisir un règlement",
+      "paiement reçu",
+    ],
+    surfaces: ["card", "details", "menu"],
+    backendKey: "quote.payment.record",
     requiresQuote: true,
     requiresLock: true,
   },
@@ -439,26 +457,35 @@ export function getAvailableCommercialLeadActions(
   action: CommercialAction | null,
 ): CommercialLeadActionDefinition[] {
   const actions: CommercialLeadAction[] = [];
+  const isClosedLost = lead.leadStatus === "perdu";
+  const quoteStatus = (lead.quote?.status ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("fr");
+  const paymentStatus = lead.quote?.paymentStatus ?? "unpaid";
 
-  if (
-    lead.phone &&
-    ["en_qualification", "a_recontacter"].includes(lead.leadStatus)
-  ) {
-    actions.push(CommercialLeadAction.Call);
-  }
-  if (lead.email) actions.push(CommercialLeadAction.SendMessage);
-  if (
-    ["en_qualification", "a_recontacter"].includes(lead.leadStatus) &&
-    action?.primaryKind !== "prepare-appointment"
-  ) {
-    actions.push(CommercialLeadAction.PlanAppointment);
+  // Une signature ne clôt pas la relation : appel, e-mail, rappel et RDV restent
+  // utiles pour organiser acompte, solde, démarrage ou livraison.
+  if (lead.phone && !isClosedLost) actions.push(CommercialLeadAction.Call);
+  if (lead.email && !isClosedLost) actions.push(CommercialLeadAction.SendMessage);
+  if (!isClosedLost && lead.leadStatus !== "nouveau") {
+    actions.push(CommercialLeadAction.PlanReminder);
+    if (action?.primaryKind !== "prepare-appointment") {
+      actions.push(CommercialLeadAction.PlanAppointment);
+    }
   }
 
   if (lead.quote) {
-    actions.push(
-      CommercialLeadAction.EditQuote,
-      CommercialLeadAction.DownloadQuote,
-    );
+    if (quoteStatus === "brouillon") {
+      actions.push(CommercialLeadAction.EditQuote);
+    }
+    actions.push(CommercialLeadAction.DownloadQuote);
+    if (
+      (quoteStatus === "signe" || paymentStatus === "partial") &&
+      paymentStatus !== "paid"
+    ) {
+      actions.push(CommercialLeadAction.RecordPayment);
+    }
   } else if (
     ["en_qualification", "a_recontacter", "devis_a_envoyer"].includes(
       lead.leadStatus,
@@ -469,11 +496,11 @@ export function getAvailableCommercialLeadActions(
 
   actions.push(CommercialLeadAction.ViewHistory);
 
-  if (
-    ["en_qualification", "a_recontacter", "a_repondu"].includes(
-      lead.leadStatus,
-    )
-  ) {
+  if (lead.leadStatus === "a_repondu") {
+    actions.push(CommercialLeadAction.ProcessResponse);
+  }
+
+  if (["en_qualification", "a_recontacter", "a_repondu"].includes(lead.leadStatus)) {
     actions.push(CommercialLeadAction.MarkLost);
   }
 
@@ -485,7 +512,9 @@ export function getAvailableCommercialLeadActions(
     actions.push(CommercialLeadAction.MarkLost);
   }
 
-  return actions.map((id) => COMMERCIAL_LEAD_ACTIONS[id]);
+  return Array.from(new Set(actions))
+    .filter((id) => supportsCommercialLeadAction(id, lead))
+    .map((id) => COMMERCIAL_LEAD_ACTIONS[id]);
 }
 
 export function resolveCommercialLeadActionByPrimaryKind(
@@ -504,6 +533,8 @@ export function resolveCommercialLeadActionByPrimaryKind(
       return CommercialLeadAction.QuoteTracking;
     case "process-response":
       return CommercialLeadAction.ProcessResponse;
+    case "record-payment":
+      return CommercialLeadAction.RecordPayment;
     case "mark-lost":
       return CommercialLeadAction.MarkLost;
     case "validate-follow-up":
@@ -617,6 +648,16 @@ export async function executeCommercialLeadAction(
       context.openDialog(
         lead,
         cloneCommercialActionWithKind(action, "process-response", "Lire et traiter"),
+      );
+      return;
+    case CommercialLeadAction.RecordPayment:
+      context.openDialog(
+        lead,
+        cloneCommercialActionWithKind(
+          action,
+          "record-payment",
+          "Enregistrer le paiement",
+        ),
       );
       return;
     case CommercialLeadAction.ValidateFollowUp:

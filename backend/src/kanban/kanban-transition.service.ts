@@ -7,12 +7,14 @@ import {
 import { Column, Transition } from 'src/domain';
 import { ColumnResolver } from './columns/column.resolver';
 import { KanbanRepository } from './kanban.repository';
+import { InteractionsService } from 'src/interactions/interactions.service';
 
 @Injectable()
 export class KanbanTransitionService {
   constructor(
     private readonly columnResolver: ColumnResolver,
     private readonly kanbanRepository: KanbanRepository,
+    private readonly interactionsService: InteractionsService,
   ) {}
 
   async execute(
@@ -91,5 +93,27 @@ export class KanbanTransitionService {
       throw error;
     }
     return { success: true, alreadyProcessed: false };
+  }
+
+  /**
+   * Une signature est un jalon à conserver même si une réponse précédente a
+   * déjà placé le lead dans `a_repondu`. Dans le parcours normal, la transition
+   * crée l'interaction et change la colonne atomiquement. Si cette transition a
+   * déjà eu lieu, on ajoute seulement l'événement de signature manquant.
+   */
+  async recordSignedQuoteResponse(payload: {
+    idLead: string;
+    idQuote: string;
+    contenu: string;
+  }): Promise<{ success: boolean; alreadyProcessed: boolean }> {
+    const result = await this.recordQuoteResponse(payload);
+    if (result.alreadyProcessed) {
+      await this.interactionsService.recordSystemQuoteResponse(
+        payload.idLead,
+        payload.idQuote,
+        payload.contenu,
+      );
+    }
+    return result;
   }
 }

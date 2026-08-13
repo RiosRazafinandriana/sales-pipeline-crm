@@ -158,6 +158,59 @@ function getCustomString(lead: CommercialLead, ...keys: string[]): string {
   return "";
 }
 
+function normalizeStatus(value?: string): string {
+  return (value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("fr");
+}
+
+function buildPaymentAction(
+  lead: CommercialLead,
+  project: string,
+): CommercialAction | null {
+  if (!lead.quote) return null;
+  const quoteStatus = normalizeStatus(lead.quote.status);
+  const paymentStatus = lead.quote.paymentStatus ?? "unpaid";
+  if (quoteStatus !== "signe" || paymentStatus === "paid") return null;
+
+  const total = lead.quote.amountTtc ?? 0;
+  const paid = lead.quote.paidAmount ?? 0;
+  const remaining = Math.max(0, total - paid);
+
+  return createAction(lead, {
+    category: "quote",
+    tone: paymentStatus === "partial" ? "warning" : "success",
+    statusLabel: paymentStatus === "partial" ? "ACOMPTE REÇU" : "DEVIS SIGNÉ",
+    label: "PAIEMENT À SUIVRE",
+    reason:
+      paymentStatus === "partial"
+        ? "Un solde reste à enregistrer pour ce devis"
+        : "Le client a signé : organisez puis enregistrez le règlement",
+    context: [
+      project,
+      remaining > 0
+        ? `Reste à payer : ${formatMoney(remaining, lead.quote.currency)}`
+        : lead.quote.number,
+    ],
+    primaryLabel: getCommercialLeadActionLabel(
+      CommercialLeadAction.RecordPayment,
+    ),
+    primaryKind: "record-payment",
+    secondaryActions: [
+      getCommercialLeadActionLabel(CommercialLeadAction.Call),
+      getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+      getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
+      ...(lead.leadStatus === "a_repondu"
+        ? ["Confirmer l’affaire gagnée"]
+        : []),
+      getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+    ],
+    priorityRank: paymentStatus === "partial" ? 96 : 92,
+    preferredBucket: "upcoming",
+  });
+}
+
 export function buildCommercialAction(
   lead: CommercialLead,
   followUpTasks: FollowUpTask[] = [],
@@ -171,9 +224,14 @@ export function buildCommercialAction(
     "type_rdv",
   ).toLocaleLowerCase("fr");
 
-  if (lead.leadStatus === "acquis" || lead.leadStatus === "perdu") {
+  if (lead.leadStatus === "perdu") {
     return null;
   }
+
+  const paymentAction = buildPaymentAction(lead, project);
+  if (paymentAction) return paymentAction;
+
+  if (lead.leadStatus === "acquis") return null;
 
   if (plannedType.includes("rdv") || plannedType.includes("rendez-vous")) {
     return createAction(lead, {
@@ -437,7 +495,7 @@ export function buildCommercialAction(
           ),
           primaryKind: "validate-follow-up",
           secondaryActions: [
-            getCommercialLeadActionLabel(CommercialLeadAction.EditQuote),
+            getCommercialLeadActionLabel(CommercialLeadAction.DownloadQuote),
             getCommercialLeadActionLabel(CommercialLeadAction.MarkLost),
             getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
           ],
@@ -517,7 +575,7 @@ export function buildCommercialAction(
         primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.ViewHistory),
         primaryKind: "view-history",
         secondaryActions: [
-          getCommercialLeadActionLabel(CommercialLeadAction.EditQuote),
+          getCommercialLeadActionLabel(CommercialLeadAction.DownloadQuote),
           getCommercialLeadActionLabel(CommercialLeadAction.PlanReminder),
           getCommercialLeadActionLabel(CommercialLeadAction.Cancel),
           getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),

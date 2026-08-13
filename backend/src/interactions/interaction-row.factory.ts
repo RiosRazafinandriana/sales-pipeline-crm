@@ -7,6 +7,7 @@ import {
   CreateCommentaireDto,
   CreateInteractionDto,
   CreateMessageDto,
+  CreateRappelDto,
   PostableInteractionType,
 } from './dto';
 
@@ -63,6 +64,14 @@ const builders: Record<PostableInteractionType, InteractionBuilder> = {
     base(dto, user, {
       contenu: (dto as CreateChangementStatutDto).contenu ?? null,
     }),
+
+  [InteractionsType.RAPPEL]: (dto, user) => {
+    const reminder = dto as CreateRappelDto;
+    return base(dto, user, {
+      contenu: reminder.contenu ?? null,
+      date_planifiee: reminder.datePlanifiee,
+    });
+  },
 };
 
 export function buildInteractionRow(

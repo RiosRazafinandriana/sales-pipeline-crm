@@ -13,6 +13,7 @@ type DialogKind =
   | "send-quote"
   | "validate-follow-up"
   | "process-response"
+  | "record-payment"
   | "mark-lost"
   | "fix-phone"
   | "prepare-reminder"
@@ -55,6 +56,13 @@ const DIALOG_COPY: Record<DialogKind, CommercialDialogCopy> = {
     description:
       "Choisissez la prochaine étape commerciale après lecture du message.",
     submitLabel: "Appliquer la prochaine étape",
+  },
+  "record-payment": {
+    eyebrow: "Suivi financier",
+    title: "Enregistrer un paiement reçu",
+    description:
+      "Saisissez uniquement un règlement réellement reçu. Aucun lien de paiement ne sera envoyé.",
+    submitLabel: "Enregistrer le paiement",
   },
   "mark-lost": {
     eyebrow: "Clôture commerciale",
@@ -113,6 +121,7 @@ export function getCommercialDialogBehavior(action: CommercialAction) {
     isTakeLeadDialog: kind === "take-lead",
     isCallDialog: kind === "call",
     isProcessResponseDialog: kind === "process-response",
+    isPaymentDialog: kind === "record-payment",
     isMarkLostDialog: kind === "mark-lost",
     isFixPhoneDialog: kind === "fix-phone",
     isReminderDialog: kind === "prepare-reminder",

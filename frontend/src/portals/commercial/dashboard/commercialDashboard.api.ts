@@ -9,6 +9,7 @@ export {
   getCommercialLeadInteractions as getLeadInteractions,
   heartbeatCommercialLeadTreatment as heartbeatLeadTreatment,
   recordCommercialCallOutcome as recordCallOutcome,
+  recordCommercialReminder as recordReminder,
   releaseCommercialLeadTreatment as releaseLeadTreatment,
   setCommercialLeadPriority as setLeadPriority,
   type UpdateLeadStatusResponse,

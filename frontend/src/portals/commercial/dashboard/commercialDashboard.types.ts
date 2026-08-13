@@ -21,10 +21,7 @@ export interface LeadTreatment {
 }
 
 export type CallCommunicationStatus =
-  | "a_repondu"
-  | "nrp"
-  | "messagerie"
-  | "non_attribué";
+  "a_repondu" | "nrp" | "messagerie" | "non_attribué";
 
 export interface LeadInteraction {
   id: string;
@@ -82,21 +79,11 @@ export interface CommercialLead {
 }
 
 export type ActionCategory =
-  | "call"
-  | "quote"
-  | "follow-up"
-  | "response"
-  | "appointment"
-  | "other";
+  "call" | "quote" | "follow-up" | "response" | "appointment" | "other";
 
 export type ActionBucket = "overdue" | "now" | "today" | "upcoming";
 
-export type ActionTone =
-  | "danger"
-  | "warning"
-  | "info"
-  | "success"
-  | "neutral";
+export type ActionTone = "danger" | "warning" | "info" | "success" | "neutral";
 
 export type AppointmentType = "rdv_decouverte" | "rdv" | "rdv_closing";
 
@@ -116,9 +103,11 @@ export type LeadActivityType =
   | "message"
   | "quote"
   | "consultation"
+  | "signature"
+  | "payment"
   | "reminder"
   | "appointment"
-  | "status"
+  | "milestone"
   | "comment";
 
 export interface LeadActivity {
@@ -139,6 +128,7 @@ export type QuickActionKind =
   | "quote-tracking"
   | "validate-follow-up"
   | "process-response"
+  | "record-payment"
   | "mark-lost"
   | "fix-phone"
   | "prepare-reminder"

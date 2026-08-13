@@ -127,6 +127,16 @@ export async function executeCommercialLeadAction(
         ),
       );
       return;
+    case CommercialLeadActionId.RecordPayment:
+      context.openDialog(
+        lead,
+        cloneCommercialActionWithKind(
+          action,
+          "record-payment",
+          "Enregistrer le paiement",
+        ),
+      );
+      return;
     case CommercialLeadActionId.ValidateFollowUp:
       context.openDialog(
         lead,
