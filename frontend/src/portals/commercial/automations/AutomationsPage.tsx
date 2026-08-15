@@ -21,7 +21,9 @@ import {
   useState,
 } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { useProject } from "@/app/providers/useProject";
+import { getCommercialQuotePublicLink } from "@/features/quotes/api/quote.api";
 import {
   useFollowUps,
   usePostponeFollowUp,
@@ -222,19 +224,60 @@ function FollowUpComposer({
   const template = useMailTemplate(projectId, "followup");
   const account = useMailAccounts(task.projectId);
   const send = useSendFollowUp(projectId);
+  const publicQuoteLinkQuery = useQuery({
+    queryKey: ["commercial-quote-public-link", task.quoteId],
+    queryFn: () => getCommercialQuotePublicLink(task.quoteId),
+    enabled: Boolean(task.quoteId),
+    staleTime: 5 * 60_000,
+  });
   const [valueOverrides, setValueOverrides] = useState<Record<string, string>>({});
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [attachments, setAttachments] = useState<File[]>([]);
   const [attachmentError, setAttachmentError] = useState<string | null>(null);
   const variables = template.data ? getUsedMailTemplateVariables(template.data) : [];
+  const automaticValues = Object.fromEntries(
+    [
+      ["lead_name", task.leadName],
+      ["client_name", task.leadName],
+      ["company_name", task.leadName],
+      ["client_email", task.leadEmail ?? ""],
+      ["quote_number", task.quoteNumber],
+      ["public_url", publicQuoteLinkQuery.data?.publicUrl ?? ""],
+      ["quote_url", publicQuoteLinkQuery.data?.publicUrl ?? ""],
+    ].filter(([, value]) => typeof value === "string" && value.trim().length > 0),
+  );
   const values = Object.fromEntries(
     variables.map((variable) => [
       variable.key,
-      valueOverrides[variable.key] ?? variable.defaultValue ?? "",
+      valueOverrides[variable.key]
+        ?? automaticValues[variable.key]
+        ?? variable.defaultValue
+        ?? "",
     ]),
   );
   const rendered = template.data ? renderMailTemplate(template.data, values) : null;
+
+  useEffect(() => {
+    if (!template.data || variables.length === 0) return;
+    setValueOverrides((current) => {
+      const next = { ...current };
+      let changed = false;
+      for (const variable of variables) {
+        if (
+          next[variable.key] == null ||
+          String(next[variable.key]).trim().length === 0
+        ) {
+          const automatic = automaticValues[variable.key] ?? variable.defaultValue ?? "";
+          if (automatic.trim().length > 0) {
+            next[variable.key] = automatic;
+            changed = true;
+          }
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [automaticValues, template.data, variables]);
 
   const selectAttachments = (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...attachments, ...Array.from(event.target.files ?? [])];

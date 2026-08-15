@@ -2,12 +2,10 @@ import {
   CalendarDays,
   CheckCircle2,
   Download,
-  ExternalLink,
   FileCheck2,
   FileSignature,
   FileX2,
   LoaderCircle,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -262,16 +260,6 @@ export default function QuoteConsultationPage({
               <Download size={16} />
               <span>Télécharger</span>
             </button>
-            <a
-              className={styles.secondaryButton}
-              href={documentUrl ?? undefined}
-              target="_blank"
-              rel="noreferrer"
-              aria-disabled={!documentUrl}
-            >
-              <ExternalLink size={16} />
-              <span>Ouvrir</span>
-            </a>
             {!isCommercialPreview && !isFinal && (
               <button
                 type="button"
@@ -285,7 +273,6 @@ export default function QuoteConsultationPage({
               <button
                 type="button"
                 className={`${styles.primaryButton} ${styles.headerPrimaryButton}`}
-                data-active={!isFinal}
                 onClick={() => setDecisionMode("signature")}
               >
                 <FileSignature size={17} />
@@ -314,32 +301,6 @@ export default function QuoteConsultationPage({
           </div>
         </article>
 
-        {!isCommercialPreview && !isFinal && (
-          <div className={styles.decisionDock} aria-label="Répondre au devis">
-            <div className={styles.decisionCopy}>
-              <ShieldCheck size={18} />
-              <span>
-                <strong>Prêt à donner votre réponse ?</strong>
-                <small>Votre décision est sécurisée et enregistrée.</small>
-              </span>
-            </div>
-            <button
-              type="button"
-              className={styles.refuseButton}
-              onClick={() => setDecisionMode("refusal")}
-            >
-              Refuser
-            </button>
-            <button
-              type="button"
-              className={styles.primaryButton}
-              onClick={() => setDecisionMode("signature")}
-            >
-              <FileSignature size={17} />
-              Signer le devis
-            </button>
-          </div>
-        )}
       </div>
 
       {decisionMode && !isCommercialPreview && (
