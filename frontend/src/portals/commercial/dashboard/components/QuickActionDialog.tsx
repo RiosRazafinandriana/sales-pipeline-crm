@@ -125,26 +125,44 @@ function todayInputValue(): string {
     .slice(0, 10);
 }
 
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 const AUTOMATIC_VARIABLE_SOURCES: Record<string, string> = {
+  lead_name: "Fiche du lead",
   client_name: "Fiche du client",
+  company_name: "Fiche du client",
   client_email: "Fiche du client",
   client_phone: "Fiche du client",
   quote_number: "Devis sélectionné",
   public_url: "Lien sécurisé",
   quote_url: "Lien sécurisé",
+  quote_total: "Montant du devis",
+  quote_remaining: "Solde restant",
   issuer_name: "Projet actif",
   issuer_email: "Compte d’envoi",
+  sender_name: "Compte d’envoi",
 };
 
 const MAIL_VARIABLE_LABELS: Record<string, string> = {
   client_name: "Nom du client",
+  lead_name: "Nom du lead",
+  company_name: "Nom de l’entreprise",
   client_email: "E-mail du client",
   client_phone: "Téléphone du client",
   quote_number: "Numéro du devis",
   public_url: "Lien du devis en ligne",
   quote_url: "Lien du devis en ligne",
+  quote_total: "Montant total du devis",
+  quote_remaining: "Solde restant à régler",
   issuer_name: "Nom de l’expéditeur",
   issuer_email: "E-mail de l’expéditeur",
+  sender_name: "Nom de l’expéditeur",
 };
 
 function getMailVariableLabel(variable: { key: string; label: string }): string {
@@ -271,15 +289,23 @@ export function QuickActionDialog({
       ? mailAccountQuery.data.email
       : "";
     const projectName = currentProject?.name?.trim() ?? "";
+    const quoteTotal = lead.quote?.amountTtc ?? 0;
+    const quotePaid = lead.quote?.paidAmount ?? 0;
     const values = {
+      lead_name: lead.company,
       client_name: lead.company,
+      company_name: lead.company,
       client_email: lead.email,
       client_phone: lead.phone,
       quote_number: lead.quote?.number ?? "",
       public_url: publicQuoteShareUrl ?? "",
       quote_url: publicQuoteShareUrl ?? "",
+      quote_total: quoteTotal > 0 ? formatCurrency(quoteTotal) : "",
+      quote_remaining:
+        quoteTotal > quotePaid ? formatCurrency(quoteTotal - quotePaid) : "",
       issuer_name: projectName || senderEmail || "Équipe commerciale",
       issuer_email: senderEmail,
+      sender_name: projectName || senderEmail || "Équipe commerciale",
     };
     return Object.fromEntries(
       Object.entries(values).filter(([, value]) => value.trim().length > 0),
@@ -296,6 +322,27 @@ export function QuickActionDialog({
         : undefined,
     [mailTemplate, resolvedTemplateValues],
   );
+
+  useEffect(() => {
+    if (!templateActive || templateVariables.length === 0) return;
+    setTemplateValues((current) => {
+      const next = { ...current };
+      let changed = false;
+      for (const variable of templateVariables) {
+        if (
+          next[variable.key] == null ||
+          String(next[variable.key]).trim().length === 0
+        ) {
+          const automatic = automaticTemplateValues[variable.key] ?? variable.defaultValue ?? "";
+          if (automatic.trim().length > 0) {
+            next[variable.key] = automatic;
+            changed = true;
+          }
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [automaticTemplateValues, templateActive, templateVariables]);
   const effectiveSubject = templateActive
     ? (templateSubjectOverride ?? renderedTemplate?.subject ?? "")
     : subject;
