@@ -1,6 +1,8 @@
-import { ArrowLeft, LifeBuoy, ShieldOff } from "lucide-react";
+import { ArrowLeft, ShieldOff } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { env } from "@/app/config/env";
 import { routes } from "@/shared/constants/routes";
+import { SupportLink } from "@/shared/ui/SupportLink/SupportLink";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "./UnauthorizedPage.module.css";
 
@@ -32,10 +34,11 @@ export default function UnauthorizedPage() {
             <ArrowLeft size={17} aria-hidden="true" />
             Retour au tableau de bord
           </button>
-          <button className={styles.secondaryAction} type="button">
-            <LifeBuoy size={17} aria-hidden="true" />
-            Contacter le support
-          </button>
+          <SupportLink
+            href={env.supportUrl}
+            variant="action"
+            className={styles.secondaryAction}
+          />
         </div>
       </section>
     </main>

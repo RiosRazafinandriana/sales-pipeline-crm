@@ -2,9 +2,11 @@ import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import { LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import logo from "/monetiq_flow_logo.png";
+import { env } from "@/app/config/env";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { useLogout } from "@/features/auth/logout/useLogout";
 import { roleHasPermission } from "@/shared/constants/permissions";
+import { SupportLink } from "@/shared/ui/SupportLink/SupportLink";
 import { adminNavigation } from "@/portals/admin/navigation";
 import styles from "../portalLayout.module.css";
 
@@ -74,6 +76,8 @@ export function AdminSidebar() {
             })}
         </nav>
       </div>
+
+      <SupportLink href={env.supportUrl} compact={isCollapsed} />
 
       <div className={styles.profile}>
         <div className={styles.avatar}>AD</div>
