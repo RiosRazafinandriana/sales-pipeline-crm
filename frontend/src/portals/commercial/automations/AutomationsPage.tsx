@@ -258,27 +258,6 @@ function FollowUpComposer({
   );
   const rendered = template.data ? renderMailTemplate(template.data, values) : null;
 
-  useEffect(() => {
-    if (!template.data || variables.length === 0) return;
-    setValueOverrides((current) => {
-      const next = { ...current };
-      let changed = false;
-      for (const variable of variables) {
-        if (
-          next[variable.key] == null ||
-          String(next[variable.key]).trim().length === 0
-        ) {
-          const automatic = automaticValues[variable.key] ?? variable.defaultValue ?? "";
-          if (automatic.trim().length > 0) {
-            next[variable.key] = automatic;
-            changed = true;
-          }
-        }
-      }
-      return changed ? next : current;
-    });
-  }, [automaticValues, template.data, variables]);
-
   const selectAttachments = (event: ChangeEvent<HTMLInputElement>) => {
     const files = [...attachments, ...Array.from(event.target.files ?? [])];
     event.target.value = "";

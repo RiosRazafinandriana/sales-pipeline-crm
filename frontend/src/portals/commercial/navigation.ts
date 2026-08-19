@@ -2,6 +2,7 @@ import {
   FileText,
   Radar,
   CalendarDays,
+  CircleHelp,
   ListChecks,
   Settings,
   Users,
@@ -43,6 +44,11 @@ export const commercialNavigation: CommercialNavigationItem[] = [
     label: "Relances",
     to: "/commercial/automations",
     icon: Radar,
+  },
+  {
+    label: "Aide",
+    to: "/commercial/aide",
+    icon: CircleHelp,
   },
 
   {

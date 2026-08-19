@@ -44,6 +44,10 @@ export const commercialRoutes = {
       element: lazyRouteElement(() => import("./automations/AutomationsPage")),
     },
     {
+      path: "aide",
+      element: lazyRouteElement(() => import("./help/HelpCenterPage")),
+    },
+    {
       path: "mail/new",
       element: lazyRouteElement(() => import("./mail/ComposeMailPage")),
     },

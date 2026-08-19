@@ -323,26 +323,6 @@ export function QuickActionDialog({
     [mailTemplate, resolvedTemplateValues],
   );
 
-  useEffect(() => {
-    if (!templateActive || templateVariables.length === 0) return;
-    setTemplateValues((current) => {
-      const next = { ...current };
-      let changed = false;
-      for (const variable of templateVariables) {
-        if (
-          next[variable.key] == null ||
-          String(next[variable.key]).trim().length === 0
-        ) {
-          const automatic = automaticTemplateValues[variable.key] ?? variable.defaultValue ?? "";
-          if (automatic.trim().length > 0) {
-            next[variable.key] = automatic;
-            changed = true;
-          }
-        }
-      }
-      return changed ? next : current;
-    });
-  }, [automaticTemplateValues, templateActive, templateVariables]);
   const effectiveSubject = templateActive
     ? (templateSubjectOverride ?? renderedTemplate?.subject ?? "")
     : subject;
