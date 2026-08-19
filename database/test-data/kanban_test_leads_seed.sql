@@ -80,7 +80,7 @@ inserted_leads AS (
 test_leads AS (
   SELECT id, project_id, full_name, lead_status
   FROM inserted_leads
-
+  
   UNION ALL
 
   SELECT
