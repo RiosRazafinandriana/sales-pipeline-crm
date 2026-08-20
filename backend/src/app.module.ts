@@ -22,6 +22,7 @@ import { ClientCommercialsModule } from './client-commercials/client-commercials
 import { AppointmentsModule } from './appointments/appointments.module';
 import { ScheduleModule } from '@nestjs/schedule';
 import { FollowUpsModule } from './follow-ups/follow-ups.module';
+import { CallRecordingsModule } from './call-recordings/call-recordings.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { FollowUpsModule } from './follow-ups/follow-ups.module';
     ClientCommercialsModule,
     AppointmentsModule,
     FollowUpsModule,
+    CallRecordingsModule,
   ],
   controllers: [AppController],
   providers: [

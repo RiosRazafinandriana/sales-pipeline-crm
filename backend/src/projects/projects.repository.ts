@@ -12,7 +12,9 @@ export class ProjectsRepository {
   async findActiveByAccountId(accountId: string): Promise<ProjectRecord[]> {
     const { data, error } = await this.supabase
       .from('projects')
-      .select('id, account_id, project_name, project_slug, status')
+      .select(
+        'id, account_id, project_name, project_slug, status, calling_mode',
+      )
       .eq('account_id', accountId)
       .eq('status', 'active')
       .order('project_name', { ascending: true });
@@ -32,7 +34,7 @@ export class ProjectsRepository {
     const { data, error } = await this.supabase
       .from('commercial_projects')
       .select(
-        'projects!inner(id, account_id, project_name, project_slug, status)',
+        'projects!inner(id, account_id, project_name, project_slug, status, calling_mode)',
       )
       .eq('commercial_id', commercialId)
       .eq('projects.status', 'active');
@@ -57,7 +59,9 @@ export class ProjectsRepository {
     const [ownedProject, assignment] = await Promise.all([
       this.supabase
         .from('projects')
-        .select('id, account_id, project_name, project_slug, status')
+        .select(
+          'id, account_id, project_name, project_slug, status, calling_mode',
+        )
         .eq('id', projectId)
         .eq('account_id', userId)
         .eq('status', 'active')
@@ -65,7 +69,7 @@ export class ProjectsRepository {
       this.supabase
         .from('commercial_projects')
         .select(
-          'projects!inner(id, account_id, project_name, project_slug, status)',
+          'projects!inner(id, account_id, project_name, project_slug, status, calling_mode)',
         )
         .eq('commercial_id', userId)
         .eq('project_id', projectId)
@@ -99,7 +103,9 @@ export class ProjectsRepository {
   ): Promise<ProjectRecord | null> {
     const { data, error } = await this.supabase
       .from('projects')
-      .select('id, account_id, project_name, project_slug, status')
+      .select(
+        'id, account_id, project_name, project_slug, status, calling_mode',
+      )
       .eq('id', projectId)
       .eq('account_id', accountId)
       .eq('status', 'active')
@@ -109,6 +115,27 @@ export class ProjectsRepository {
       throw new Error(`[ProjectsRepository] findOwnedById: ${error.message}`);
     }
 
+    return data;
+  }
+
+  async updateCallingMode(
+    projectId: string,
+    callingMode: 'ringover' | 'browser_recording',
+  ): Promise<ProjectRecord> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .update({ calling_mode: callingMode })
+      .eq('id', projectId)
+      .select(
+        'id, account_id, project_name, project_slug, status, calling_mode',
+      )
+      .single();
+
+    if (error) {
+      throw new Error(
+        `[ProjectsRepository] updateCallingMode: ${error.message}`,
+      );
+    }
     return data;
   }
 }

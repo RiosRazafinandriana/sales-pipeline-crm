@@ -15,6 +15,7 @@ Contenu couvert:
 
 - `Mes actions` avec des leads chauds, des rappels, des commentaires et un traitement actif.
 - `Leads` avec une file lisible, des coordinations email/tel et plusieurs niveaux de qualification.
+- `Pipeline commercial` avec les colonnes de progression et les cartes d’opportunités.
 - `Devis` avec brouillon, envoye, signe, paye et refuse, tous rattaches a l'univers Celebrations Voyages.
 - `Agenda` avec rendez-vous a venir, confirme, termine et planifie.
 - `Relances` avec files `pending_approval`, `scheduled`, `sent` et `skipped`.
@@ -24,12 +25,18 @@ Fichier principal:
 
 - `database/test-data/commercial_demo_screens_seed.sql`
 
+Seed complementaire pour les modeles:
+
+- `database/test-data/commercial_demo_templates_seed.sql`
+
 Ordre recommande:
 
 1. Ouvrir la base de demo / Supabase SQL editor.
 2. Executer le seed principal.
-3. Verifier rapidement:
+3. Executer le seed complementaire des modeles.
+4. Verifier rapidement:
    - les leads dans le kanban commercial;
+   - la vue Pipeline commercial;
    - la page devis;
    - l'agenda;
    - la file de relances.

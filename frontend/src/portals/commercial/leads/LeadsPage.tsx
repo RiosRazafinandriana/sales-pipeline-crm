@@ -5,6 +5,7 @@ import { useProject } from "@/app/providers/useProject";
 import { useLeads } from "@/entities/lead/api/lead.queries";
 import type { LeadQualification } from "@/entities/lead/model/lead.types";
 import { buildMailComposePath } from "@/features/mail-account/lib/mailRoutes";
+import { BrowserCallRecorder } from "@/features/calling/BrowserCallRecorder";
 import styles from "./LeadsPage.module.css";
 
 const RingoverDialer = lazy(() =>
@@ -41,6 +42,7 @@ export default function LeadsPage() {
   const { currentProject } = useProject();
   const { data, isLoading, error } = useLeads(currentProject?.id);
   const [ringoverContact, setRingoverContact] = useState<{
+    leadId: string;
     name: string;
     phone: string;
   } | null>(null);
@@ -139,9 +141,10 @@ export default function LeadsPage() {
                       {lead.phone && (
                         <button
                           type="button"
-                          aria-label={`Appeler ${lead.fullName} avec Ringover`}
+                          aria-label={`Appeler ${lead.fullName}`}
                           onClick={() =>
                             setRingoverContact({
+                              leadId: String(lead.id),
                               name: lead.fullName,
                               phone: lead.phone ?? "",
                             })
@@ -190,11 +193,21 @@ export default function LeadsPage() {
 
       {ringoverContact && (
         <Suspense fallback={null}>
-          <RingoverDialer
-            contactName={ringoverContact.name}
-            phone={ringoverContact.phone}
-            onClose={() => setRingoverContact(null)}
-          />
+          {currentProject?.callingMode === "browser_recording" ? (
+            <BrowserCallRecorder
+              leadId={ringoverContact.leadId}
+              contactName={ringoverContact.name}
+              phone={ringoverContact.phone}
+              onCancel={() => setRingoverContact(null)}
+              onFinished={() => setRingoverContact(null)}
+            />
+          ) : (
+            <RingoverDialer
+              contactName={ringoverContact.name}
+              phone={ringoverContact.phone}
+              onClose={() => setRingoverContact(null)}
+            />
+          )}
         </Suspense>
       )}
     </section>

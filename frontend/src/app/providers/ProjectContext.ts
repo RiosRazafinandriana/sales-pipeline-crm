@@ -7,6 +7,7 @@ export type ProjectContextValue = {
   loading: boolean;
   error: string | null;
   selectProject: (projectId: string) => void;
+  updateProject: (project: Project) => void;
 };
 
 export const ProjectContext = createContext<ProjectContextValue | null>(null);

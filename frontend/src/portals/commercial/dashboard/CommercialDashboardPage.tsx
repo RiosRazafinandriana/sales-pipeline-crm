@@ -24,6 +24,8 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
+import { BrowserCallRecorder } from "@/features/calling/BrowserCallRecorder";
+import { attachCallRecording } from "@/features/calling/callRecording.api";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { createAppointment } from "@/features/appointments/api/appointment.api";
 import type { Appointment } from "@/features/appointments/model/appointment.types";
@@ -131,6 +133,8 @@ type ActionDialogState = {
   lead: CommercialLead;
   action: CommercialAction;
   sourceRect?: DOMRect;
+  recordingSessionId?: string;
+  recordedDurationSeconds?: number;
 };
 
 type BadgeStore = {
@@ -910,6 +914,7 @@ export default function CommercialDashboardPage() {
     let emailSent = false;
     let persistedAppointment: Appointment | undefined;
     let paymentSummary: QuotePaymentSummary | undefined;
+    const callDuration = dialog.recordedDurationSeconds ?? 0;
 
     setIsExecuting(true);
     setActionError(null);
@@ -963,6 +968,9 @@ export default function CommercialDashboardPage() {
       }
 
       if (targetStatus) {
+        if (result.transitionPayload?.dureeAppel !== undefined) {
+          result.transitionPayload.dureeAppel = callDuration;
+        }
         await updateStatus(
           lead,
           targetStatus,
@@ -970,13 +978,20 @@ export default function CommercialDashboardPage() {
           sourceRect,
           result.transitionPayload,
         );
+        if (dialog.recordingSessionId) {
+          await attachCallRecording(dialog.recordingSessionId);
+        }
       } else if (result.call && !qaSimulation && !result.mockOnly) {
-        await recordCallOutcome({
+        const interaction = await recordCallOutcome({
           leadId: lead.id,
           outcome: result.call.outcome,
           content: result.call.content,
+          durationSeconds: callDuration,
           recontactDate: result.call.recontactDate,
         });
+        if (dialog.recordingSessionId) {
+          await attachCallRecording(dialog.recordingSessionId, interaction.id);
+        }
       }
 
       const optimisticInteractions: LeadInteraction[] = [];
@@ -992,7 +1007,7 @@ export default function CommercialDashboardPage() {
           type: "appel",
           authorType: "commercial",
           content: persistedCallContent,
-          durationSeconds: result.transitionPayload?.dureeAppel ?? 0,
+          durationSeconds: callDuration,
           communicationStatus: persistedCallOutcome,
           createdAt: interactionCreatedAt,
         });
@@ -1806,14 +1821,31 @@ export default function CommercialDashboardPage() {
 
       {ringoverAction && (
         <Suspense fallback={null}>
-          <RingoverDialer
-            contactName={ringoverAction.lead.company}
-            phone={ringoverAction.lead.phone}
-            onClose={() => {
-              setRingoverAction(null);
-              setDialog(ringoverAction);
-            }}
-          />
+          {currentProject?.callingMode === "browser_recording" ? (
+            <BrowserCallRecorder
+              leadId={ringoverAction.lead.id}
+              contactName={ringoverAction.lead.company}
+              phone={ringoverAction.lead.phone}
+              onCancel={() => setRingoverAction(null)}
+              onFinished={({ sessionId, durationSeconds }) => {
+                setRingoverAction(null);
+                setDialog({
+                  ...ringoverAction,
+                  recordingSessionId: sessionId,
+                  recordedDurationSeconds: durationSeconds,
+                });
+              }}
+            />
+          ) : (
+            <RingoverDialer
+              contactName={ringoverAction.lead.company}
+              phone={ringoverAction.lead.phone}
+              onClose={() => {
+                setRingoverAction(null);
+                setDialog(ringoverAction);
+              }}
+            />
+          )}
         </Suspense>
       )}
 

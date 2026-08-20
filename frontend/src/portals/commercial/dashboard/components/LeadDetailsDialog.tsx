@@ -664,6 +664,11 @@ export function LeadDetailsDialog({
                                   <time>{formatDate(activity.createdAt)}</time>
                                 </header>
                                 <p>{activity.description}</p>
+                                {activity.recordingUrl && (
+                                  <audio controls preload="none" src={activity.recordingUrl}>
+                                    Votre navigateur ne peut pas lire cet enregistrement.
+                                  </audio>
+                                )}
                                 {activity.metadata &&
                                   activity.metadata.length > 0 && (
                                     <div>
