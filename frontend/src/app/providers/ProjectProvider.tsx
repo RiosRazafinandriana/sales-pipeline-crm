@@ -151,6 +151,14 @@ export function ProjectProvider({ children }: ProjectProviderProps) {
           selectedProjectId: projectId,
         }));
       },
+      updateProject: (project: Project) => {
+        setState((currentState) => ({
+          ...currentState,
+          projects: currentState.projects.map((candidate) =>
+            candidate.id === project.id ? project : candidate,
+          ),
+        }));
+      },
     };
   }, [state, user]);
 

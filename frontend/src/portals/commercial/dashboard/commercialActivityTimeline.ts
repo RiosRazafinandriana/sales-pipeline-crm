@@ -124,6 +124,7 @@ function interactionToActivity(
             : []),
           ...context,
         ],
+        recordingUrl: interaction.recordingUrl,
       };
     }
     case "rappel":

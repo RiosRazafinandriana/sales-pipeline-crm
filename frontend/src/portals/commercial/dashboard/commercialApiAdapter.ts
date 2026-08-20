@@ -1,4 +1,5 @@
 import apiClient from "@/shared/api/apiClient";
+import { getLeadCallRecordings } from "@/features/calling/callRecording.api";
 import type {
   CommercialLead,
   LeadInteraction,
@@ -423,15 +424,23 @@ export interface CommercialLeadInteractions {
 export async function getCommercialLeadInteractions(
   leadId: string,
 ): Promise<CommercialLeadInteractions> {
-  const response = await apiClient.get<ApiLeadInteractionsResponse>(
-    commercialApiConfig.interactionsByLeadPath(leadId),
-  );
+  const [response, recordings] = await Promise.all([
+    apiClient.get<ApiLeadInteractionsResponse>(commercialApiConfig.interactionsByLeadPath(leadId)),
+    getLeadCallRecordings(leadId).catch(() => []),
+  ]);
   const payload = response.data.data;
+  const recordingByInteraction = new Map(
+    recordings.filter((item) => item.interactionId).map((item) => [item.interactionId, item.playbackUrl]),
+  );
+  const interactions = mapApiLeadInteractions(payload.interactions ?? []).map((interaction) => ({
+    ...interaction,
+    recordingUrl: recordingByInteraction.get(interaction.id),
+  }));
 
   return {
     leadId: payload.leadId,
     callCounts: payload.callCounts ?? { nrp: 0, messagerie: 0 },
-    interactions: mapApiLeadInteractions(payload.interactions ?? []),
+    interactions,
   };
 }
 
@@ -466,8 +475,8 @@ export async function recordCommercialCallOutcome({
   content,
   durationSeconds = 0,
   recontactDate,
-}: RecordCallOutcomeInput): Promise<void> {
-  await apiClient.post(commercialApiConfig.interactionsPath, {
+}: RecordCallOutcomeInput): Promise<{ id: string }> {
+  const { data } = await apiClient.post<{ success: boolean; data: { id: string } }>(commercialApiConfig.interactionsPath, {
     type: "appel",
     qualifiedLeadId: leadId,
     dureeAppel: durationSeconds,
@@ -475,6 +484,7 @@ export async function recordCommercialCallOutcome({
     contenu: content,
     recontactDate,
   });
+  return data.data;
 }
 
 export async function recordCommercialReminder(input: {

@@ -1018,7 +1018,48 @@ ou
 
 Le lead passe automatiquement en traitement s’il était disponible.
 
-## 19.2 Résultats possibles
+L’action est accessible depuis **Mes actions**, la fiche du lead et les cartes
+de la vue **Pipeline commercial**. Quel que soit le point d’entrée, Monetiq
+Flow applique le mode de téléphonie configuré pour le projet actif.
+
+## 19.2 Mode Ringover intégré
+
+Lorsque le projet utilise Ringover, le dialer intégré s’ouvre avec le numéro
+du prospect. À la fermeture du dialer, Monetiq Flow affiche le formulaire de
+résultat d’appel.
+
+## 19.3 Mode casque avec enregistrement navigateur
+
+Lorsque Ringover est désactivé pour le projet, une fenêtre d’enregistrement
+s’ouvre. Ce mode est prévu pour Chrome ou Edge sur ordinateur.
+
+Le commercial doit :
+
+1. informer son interlocuteur de l’enregistrement ;
+2. cliquer sur **Autoriser et enregistrer** ;
+3. autoriser le microphone ;
+4. choisir l’onglet ou le logiciel utilisé pour l’appel et partager son audio ;
+5. vérifier que **Microphone** et **Audio partagé** sont indiqués comme actifs ;
+6. lancer l’appel dans l’outil sélectionné ;
+7. cliquer sur **Appel terminé** à la fin de l’échange.
+
+L’enregistrement commence dès que les sources sont autorisées. Les quelques
+secondes de silence avant la prise d’appel peuvent rester dans le fichier : ce
+choix évite les faux déclenchements et garantit que le début de la conversation
+n’est pas perdu.
+
+Le microphone enregistre la voix du commercial. L’audio partagé enregistre la
+voix distante entendue dans le casque. Si une autorisation est refusée, l’appel
+peut continuer sans enregistrement et son résultat reste saisissable.
+
+Si le lead n’a pas encore d’identifiant exploitable au moment de l’appel, Monetiq Flow conserve quand même l’audio localement et permet de qualifier l’appel sans blocage. L’envoi serveur est tenté uniquement quand le lead peut être rattaché correctement.
+
+Après l’arrêt, le fichier est sauvegardé dans un stockage privé et rattaché
+à l’interaction correspondante. Il est consultable depuis l’historique du
+lead par les utilisateurs autorisés sur le projet et supprimé automatiquement
+après 90 jours.
+
+## 19.4 Résultats possibles
 
 Après l’appel, un résultat doit être choisi :
 
@@ -1033,7 +1074,7 @@ Mauvais contact
 Pas intéressé
 ```
 
-## 19.3 Si le prospect répond
+## 19.5 Si le prospect répond
 
 L’utilisateur choisit la prochaine étape :
 
@@ -1045,7 +1086,7 @@ Planifier un RDV
 Classer comme perdu
 ```
 
-## 19.4 Fin de l’action
+## 19.6 Fin de l’action
 
 Après enregistrement du résultat :
 
@@ -1053,6 +1094,7 @@ Après enregistrement du résultat :
 2. la prochaine action est recalculée ;
 3. la carte peut changer de colonne ;
 4. l’utilisateur libère le lead lorsqu’il a terminé.
+5. l’enregistrement disponible apparaît dans l’historique du lead.
 
 ---
 

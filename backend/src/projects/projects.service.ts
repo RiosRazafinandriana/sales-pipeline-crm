@@ -57,4 +57,15 @@ export class ProjectsService {
 
     return new ProjectDto(project);
   }
+
+  async updateCallingMode(
+    accountId: string,
+    projectId: string,
+    callingMode: 'ringover' | 'browser_recording',
+  ): Promise<ProjectDto> {
+    await this.requireOwnedProject(accountId, projectId);
+    return new ProjectDto(
+      await this.projectsRepository.updateCallingMode(projectId, callingMode),
+    );
+  }
 }

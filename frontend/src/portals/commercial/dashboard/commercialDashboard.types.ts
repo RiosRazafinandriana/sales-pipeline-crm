@@ -36,6 +36,7 @@ export interface LeadInteraction {
   plannedAt?: string;
   durationSeconds?: number;
   communicationStatus?: string;
+  recordingUrl?: string;
   createdAt: string;
 }
 
@@ -117,6 +118,7 @@ export interface LeadActivity {
   description: string;
   createdAt: string;
   metadata?: string[];
+  recordingUrl?: string;
 }
 
 export type QuickActionKind =

@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS "projects" (
 	"project_name" TEXT NOT NULL,
 	"project_slug" TEXT NOT NULL UNIQUE,
 	"status" TEXT DEFAULT 'active',
+	"calling_mode" TEXT NOT NULL DEFAULT 'ringover' CHECK ("calling_mode" IN ('ringover', 'browser_recording')),
 	"custom_fields" JSONB, -- bien réfléchir aux propriétés propres des leads du projet avant d'insérer un projet, format JSON avec clés de propriétés aux valeurs vides
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
@@ -266,6 +267,22 @@ CREATE TABLE IF NOT EXISTS "interactions" (
 	"duree_appel" INT,
 	"statut_communication" TEXT, -- ex: a_repondu, envoyé, nrp, messagerie, non_attribué
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS "call_recordings" (
+	"id" UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	"project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
+	"qualified_lead_id" UUID NOT NULL REFERENCES "qualified_leads"("id") ON DELETE CASCADE,
+	"commercial_id" UUID NOT NULL REFERENCES "commercial_accounts"("id") ON DELETE CASCADE,
+	"interaction_id" UUID NULL REFERENCES "interactions"("id") ON DELETE SET NULL,
+	"storage_path" TEXT NULL UNIQUE,
+	"mime_type" TEXT NULL,
+	"size_bytes" BIGINT NULL CHECK ("size_bytes" IS NULL OR "size_bytes" >= 0),
+	"duration_seconds" INT NOT NULL DEFAULT 0 CHECK ("duration_seconds" >= 0),
+	"status" TEXT NOT NULL DEFAULT 'pending' CHECK ("status" IN ('pending', 'uploaded', 'failed')),
+	"expires_at" TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '90 days'),
+	"created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	"updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Signature électronique interne des devis.

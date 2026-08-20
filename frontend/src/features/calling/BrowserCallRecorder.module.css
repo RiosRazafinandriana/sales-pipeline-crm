@@ -1,0 +1,24 @@
+.backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: rgb(4 12 18 / 72%); backdrop-filter: blur(7px); }
+.modal { width: min(470px, 100%); overflow: hidden; border: 1px solid var(--border-color); border-radius: 18px; background: var(--bg-card); box-shadow: 0 24px 70px rgb(0 0 0 / 35%); }
+.modal header { display: flex; align-items: center; gap: 12px; padding: 20px; border-bottom: 1px solid var(--border-color); }
+.modal header div { flex: 1; }
+.modal header small { color: var(--text-muted); }
+.modal h2 { margin: 2px 0 0; font-size: 19px; }
+.modal header button { border: 0; color: var(--text-muted); background: transparent; cursor: pointer; }
+.modal header button:disabled { opacity: .35; cursor: not-allowed; }
+.icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; color: var(--brand-green-light); background: var(--accent-soft); }
+.phone { padding: 15px 20px 0; color: var(--text-muted); font-weight: 650; }
+.recorder { display: grid; justify-items: center; gap: 8px; margin: 20px; padding: 28px; border-radius: 15px; background: var(--bg-subtle); }
+.recorder time { font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 750; }
+.pulse { width: 54px; height: 54px; display: grid; place-items: center; border-radius: 50%; color: #ef4444; background: rgb(239 68 68 / 12%); }
+.recorder[data-active="true"] .pulse { animation: recordingPulse 1.35s ease-in-out infinite; }
+.sources { display: flex; gap: 10px; padding: 0 20px; }
+.sources span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 999px; color: var(--text-muted); background: var(--bg-subtle); font-size: 12px; }
+.sources span[data-ok="true"] { color: var(--brand-green-light); background: var(--accent-soft); }
+.notice, .warning { margin: 16px 20px 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
+.warning { display: flex; gap: 8px; color: #f59e0b; }
+.modal footer { display: flex; gap: 10px; padding: 20px; }
+.modal footer button, .modal footer a { min-height: 42px; display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 0 14px; border-radius: 10px; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.primary { border: 1px solid var(--accent-border); color: white; background: var(--brand-green); }
+.finish { border: 1px solid rgb(239 68 68 / 35%); color: #ef4444; background: rgb(239 68 68 / 9%); }
+@keyframes recordingPulse { 50% { transform: scale(1.08); box-shadow: 0 0 0 12px rgb(239 68 68 / 5%); } }

@@ -50,6 +50,7 @@ const mockProject: ProjectContextValue = {
       name: "Monetiq Flow",
       slug: "monetiq-flow",
       status: "active",
+      callingMode: "ringover",
     },
   ],
   currentProject: {
@@ -57,10 +58,12 @@ const mockProject: ProjectContextValue = {
     name: "Monetiq Flow",
     slug: "monetiq-flow",
     status: "active",
+    callingMode: "ringover",
   },
   loading: false,
   error: null,
   selectProject: () => undefined,
+  updateProject: () => undefined,
 };
 
 const qaPage = queryParams.get("page");

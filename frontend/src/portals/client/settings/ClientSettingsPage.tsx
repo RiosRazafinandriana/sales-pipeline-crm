@@ -13,8 +13,10 @@ import {
   Send,
   ShieldCheck,
   Users,
+  Phone,
 } from "lucide-react";
 import { useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
 import {
@@ -28,6 +30,7 @@ import {
   type MailAccountUsage,
 } from "@/features/mail-account/api/mailAccount.api";
 import styles from "./ClientSettingsPage.module.css";
+import { updateProjectCallingMode } from "@/entities/project/api/project.api";
 
 const USAGES: Array<{
   value: MailAccountUsage;
@@ -73,7 +76,9 @@ function formatDate(value: string | null): string {
 
 export default function ClientSettingsPage() {
   const [searchParams] = useSearchParams();
-  const { currentProject, projects, selectProject } = useProject();
+  const { currentProject, projects, selectProject, updateProject } = useProject();
+  const [callingPending, setCallingPending] = useState(false);
+  const [callingError, setCallingError] = useState<string | null>(null);
   const callbackProjectId = searchParams.get("projectId");
   const callbackStatus = searchParams.get("status");
 
@@ -141,6 +146,36 @@ export default function ClientSettingsPage() {
         </span>
         <span className={styles.sharedBadge}><ShieldCheck size={13} /> Partagé avec l’équipe</span>
       </div>
+
+      {projectId && currentProject && (
+        <section className={styles.callingPanel}>
+          <span className={styles.callingIcon}><Phone size={18} /></span>
+          <span>
+            <strong>Téléphonie du projet</strong>
+            <small>Choisissez le parcours utilisé par tous les commerciaux de ce projet.</small>
+          </span>
+          <select
+            value={currentProject.callingMode}
+            disabled={callingPending}
+            onChange={async (event) => {
+              const callingMode = event.target.value as typeof currentProject.callingMode;
+              setCallingPending(true);
+              setCallingError(null);
+              try {
+                updateProject(await updateProjectCallingMode(projectId, callingMode));
+              } catch {
+                setCallingError("Le mode de téléphonie n’a pas pu être enregistré.");
+              } finally {
+                setCallingPending(false);
+              }
+            }}
+          >
+            <option value="ringover">Ringover intégré</option>
+            <option value="browser_recording">Casque + enregistrement navigateur</option>
+          </select>
+        </section>
+      )}
+      {callingError && <div className={styles.errorBanner} role="alert"><AlertCircle size={18} />{callingError}</div>}
 
       {!projectId && (
         <div className={styles.selectionBanner} role="status">
