@@ -1,6 +1,11 @@
 {
   "name": "service_cv",
   "version": "0.0.1",
+  "packageManager": "npm@11.9.0",
+  "engines": {
+    "node": ">=24.14.0 <25",
+    "npm": ">=11.9.0 <12"
+  },
   "description": "",
   "author": "",
   "private": true,
