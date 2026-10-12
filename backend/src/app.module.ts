@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { DevisModule } from './devis/devis.module';
-import { UtilisateursModule } from './utilisateurs/utilisateurs.module';
 import { SupabaseModule } from './config/supabase.module';
 import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
@@ -29,7 +28,6 @@ import { CallRecordingsModule } from './call-recordings/call-recordings.module';
     ConfigModule.forRoot({ isGlobal: true }),
     ScheduleModule.forRoot(),
     DevisModule,
-    UtilisateursModule,
     SupabaseModule,
     AuthModule,
     AutomationLogsModule,
