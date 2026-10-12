@@ -1,0 +1,1 @@
+* Do not modify or create files without the user's explicit confirmation or validation.
