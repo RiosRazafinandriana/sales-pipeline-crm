@@ -5,6 +5,7 @@ import {
   IsBoolean,
   IsIn,
   IsInt,
+  IsISO8601,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -28,10 +29,6 @@ export const FOLLOW_UP_STATUSES = [
 export type FollowUpStatus = (typeof FOLLOW_UP_STATUSES)[number];
 
 export class FollowUpStepDto {
-  @IsInt()
-  @Min(1)
-  position!: number;
-
   @IsInt()
   @Min(1)
   @Max(365)
@@ -89,8 +86,7 @@ export class SendFollowUpDto {
 }
 
 export class PostponeFollowUpDto {
-  @IsString()
-  @IsNotEmpty()
+  @IsISO8601()
   scheduledAt!: string;
 }
 

@@ -523,8 +523,8 @@ CREATE TABLE IF NOT EXISTS public.project_services (
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_by UUID NULL,
     updated_by UUID NULL,
-    created_at TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW(),
-    updated_at TIMESTAMP WITH TIME ZONE NULL DEFAULT NOW(),
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
     CONSTRAINT project_services_pkey PRIMARY KEY (id),
     CONSTRAINT project_services_created_by_fkey
         FOREIGN KEY (created_by) REFERENCES public.users (id) ON DELETE SET NULL,

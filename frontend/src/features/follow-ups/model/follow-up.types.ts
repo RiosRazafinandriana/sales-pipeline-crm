@@ -24,10 +24,14 @@ export type FollowUpPolicy = {
   updatedAt: string | null;
 };
 
+export type FollowUpStepInput = Pick<FollowUpStep, "delayDays" | "label">;
+
 export type SaveFollowUpPolicyInput = Pick<
   FollowUpPolicy,
-  "isActive" | "sendTime" | "timezone" | "steps"
->;
+  "isActive" | "sendTime" | "timezone"
+> & {
+  steps: FollowUpStepInput[];
+};
 
 export type FollowUpTask = {
   id: string;

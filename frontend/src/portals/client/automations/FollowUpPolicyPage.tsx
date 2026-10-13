@@ -97,7 +97,7 @@ function PolicyEditor({ projectId }: { projectId: string }) {
   const submit = async () => {
     const steps = [...draft.steps]
       .sort((left, right) => left.delayDays - right.delayDays)
-      .map((step, index) => ({ ...step, position: index + 1 }));
+      .map((step) => ({ delayDays: step.delayDays, label: step.label }));
     await save.mutateAsync({ ...draft, steps });
     setSaved(true);
   };
