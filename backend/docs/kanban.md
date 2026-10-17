@@ -268,7 +268,7 @@ aucune colonne Kanban et aucun statut documentaire.
 
 ### Réponse publique à un devis
 
-Le refus public et la signature appellent maintenant l'orchestration Kanban
+Le refus public et l'acceptation appellent maintenant l'orchestration Kanban
 commune. Selon la colonne courante, elle exécute
 `devis_envoyé → a_repondu` ou `a_relancer → a_repondu` et crée l'interaction
 `reponse_devis`. Des triggers SQL annulent immédiatement les échéances actives
@@ -276,7 +276,7 @@ quand le devis devient `signé`, `refusé` ou `payé`, ou quand le lead atteint
 `a_repondu`, `acquis` ou `perdu`.
 
 La validité juridique de la réponse publique reste prioritaire : si le Kanban
-est momentanément indisponible après une signature, le document signé reste
+est momentanément indisponible après une acceptation, la décision reste
 valide et l'échec de synchronisation est journalisé.
 
 Une réponse détectée hors de la consultation publique peut être signalée par :
@@ -308,7 +308,7 @@ Ce cas est aujourd'hui couvert par `POST /api/commercial/interactions`, qui ins�
 
 Des specs couvrent les services `DevisEnvoyeColumnService` et
 `ARelancerColumnService`, l'orchestration des réponses au devis, ainsi que les
-parcours publics de refus et de signature. Elles vérifient notamment le choix de
+parcours publics de refus et d'acceptation. Elles vérifient notamment le choix de
 la transition selon la colonne source et l'idempotence d'une réponse dupliquée.
 
 Les tests à compléter concernent encore les autres services de colonne, les

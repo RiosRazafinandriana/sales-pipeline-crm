@@ -76,10 +76,10 @@ l'idempotence déjà présents dans l'orchestrateur.
 
 ### Synchronisation du parcours public
 
-Le refus et la signature publics appellent désormais l'orchestration Kanban,
+Les décisions publiques appellent l'orchestration Kanban,
 créent une interaction `reponse_devis` et déplacent le lead vers `a_repondu`.
 La décision documentaire reste volontairement prioritaire : si la transition
-Kanban échoue après une signature ou un refus valide, l'erreur est journalisée
+Kanban échoue après une acceptation ou un refus valide, l'erreur est journalisée
 mais la décision publique n'est pas annulée. Il manque encore une outbox ou un
 job de reprise pour garantir la convergence ultérieure sans intervention.
 
@@ -115,7 +115,7 @@ Les types de retour ne sont donc garantis par aucun schéma généré : une colo
 ## 4. Tests
 
 Le module `devis` couvre désormais par des specs ciblées le refus public, la
-signature et leur synchronisation Kanban. Le module Kanban couvre les services
+acceptation et leur synchronisation Kanban. Le module Kanban couvre les services
 `devis_envoyé`, `a_relancer` et l'orchestrateur idempotent de réponse au devis.
 
 Non couverts :

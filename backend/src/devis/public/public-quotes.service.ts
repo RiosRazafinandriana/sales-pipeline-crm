@@ -70,11 +70,6 @@ export class PublicQuotesService {
     };
   }
 
-  // L'acceptation en un clic a été retirée au profit du tunnel de signature
-  // (`api/public/quotes/:token/signature`). Elle passait le devis en `signé` sur
-  // un simple POST, sans identifier le signataire ni recueillir de consentement :
-  // la maintenir en parallèle aurait suffi à contourner toute la chaîne de preuve.
-
   async reject(token: string, reason: string): Promise<PublicQuoteView> {
     const quote = await this.requireByToken(token);
     if (quote.devis_status === StatutDevis.REFUSE) {

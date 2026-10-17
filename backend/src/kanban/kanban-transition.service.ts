@@ -96,12 +96,12 @@ export class KanbanTransitionService {
   }
 
   /**
-   * Une signature est un jalon à conserver même si une réponse précédente a
+   * Une acceptation est un jalon à conserver même si une réponse précédente a
    * déjà placé le lead dans `a_repondu`. Dans le parcours normal, la transition
    * crée l'interaction et change la colonne atomiquement. Si cette transition a
-   * déjà eu lieu, on ajoute seulement l'événement de signature manquant.
+   * déjà eu lieu, on ajoute seulement l'événement d'acceptation manquant.
    */
-  async recordSignedQuoteResponse(payload: {
+  async recordAcceptedQuoteResponse(payload: {
     idLead: string;
     idQuote: string;
     contenu: string;

@@ -3,7 +3,6 @@ import {
   CheckCircle2,
   Download,
   FileCheck2,
-  FileSignature,
   FileX2,
   LoaderCircle,
   X,
@@ -20,9 +19,6 @@ import {
   getQuoteDocumentFile,
   rejectPublicQuote,
 } from "@/features/quotes/api/quote.api";
-import { getSignatureState } from "@/features/quotes/api/signature.api";
-import SignatureTunnel from "@/features/quotes/ui/signature/SignatureTunnel";
-import { queryKeys } from "@/shared/api/queryKeys";
 import styles from "./QuoteConsultationPage.module.css";
 
 function formatMoney(value: number, currency: string): string {
@@ -45,7 +41,7 @@ type QuoteConsultationPageProps = {
   mode?: "public" | "commercial-preview";
 };
 
-type DecisionMode = "signature" | "refusal" | null;
+type DecisionMode = "refusal" | null;
 
 export default function QuoteConsultationPage({
   mode = "public",
@@ -79,18 +75,6 @@ export default function QuoteConsultationPage({
       queryClient.setQueryData(["public-quote", token], data);
       setDecisionMode(null);
     },
-  });
-
-  // Cet appel ouvre le processus de signature côté serveur. Il ne doit donc
-  // avoir lieu qu'après une action explicite du client, jamais à l'ouverture
-  // du document ni pendant une prévisualisation commerciale.
-  const signatureQuery = useQuery({
-    queryKey: queryKeys.publicQuotes.signature(token ?? ""),
-    queryFn: () => getSignatureState(token as string),
-    enabled:
-      !isCommercialPreview &&
-      Boolean(token) &&
-      decisionMode === "signature",
   });
 
   const quote = quoteQuery.data;
@@ -269,16 +253,6 @@ export default function QuoteConsultationPage({
                 Refuser
               </button>
             )}
-            {!isCommercialPreview && !isRejected && (
-              <button
-                type="button"
-                className={`${styles.primaryButton} ${styles.headerPrimaryButton}`}
-                onClick={() => setDecisionMode("signature")}
-              >
-                <FileSignature size={17} />
-                {isAccepted ? "Voir la signature" : "Signer le devis"}
-              </button>
-            )}
           </div>
         </header>
 
@@ -322,14 +296,10 @@ export default function QuoteConsultationPage({
             <header className={styles.drawerHeader}>
               <div>
                 <span className={styles.drawerEyebrow}>
-                  {decisionMode === "signature" ? "Signature sécurisée" : "Votre décision"}
+                  Votre décision
                 </span>
                 <h2 id="decision-title">
-                  {decisionMode === "signature"
-                    ? isAccepted
-                      ? "Votre devis signé"
-                      : "Signer le devis"
-                    : "Refuser le devis"}
+                  Refuser le devis
                 </h2>
                 <p>Devis {quote.number}</p>
               </div>
@@ -345,27 +315,7 @@ export default function QuoteConsultationPage({
             </header>
 
             <div className={styles.drawerBody}>
-              {decisionMode === "signature" && (
-                <>
-                  {signatureQuery.isLoading && (
-                    <div className={styles.drawerLoading}>
-                      <LoaderCircle size={22} className={styles.spinner} />
-                      <strong>Préparation de la signature…</strong>
-                      <span>Nous sécurisons votre session.</span>
-                    </div>
-                  )}
-                  {signatureQuery.isError && (
-                    <div className={styles.drawerError} role="alert">
-                      La signature ne peut pas être chargée. Fermez ce panneau puis réessayez.
-                    </div>
-                  )}
-                  {signatureQuery.data && !isRejected && (
-                    <SignatureTunnel token={token as string} state={signatureQuery.data} />
-                  )}
-                </>
-              )}
-
-              {decisionMode === "refusal" && !isFinal && (
+              {!isFinal && (
                 <div className={styles.refusalPanel}>
                   <span className={styles.refusalIcon} aria-hidden="true">
                     <FileX2 size={21} />

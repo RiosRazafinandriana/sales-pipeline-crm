@@ -39,9 +39,9 @@ Il n’y a donc **aucune nouvelle liste/colonne Kanban côté backend**. Le suiv
 
 - La fenêtre intuitive d’enregistrement du paiement reste disponible dans les actions, avec : total, déjà payé, solde, montant, date, mode, référence et note.
 - Message explicite dans la fenêtre : l’action enregistre un paiement déjà reçu et n’envoie aucun lien au client.
-- Après une signature, les actions « Appeler », « Envoyer un message », « Planifier un rappel » et « Planifier RDV » restent disponibles.
+- Après une acceptation, les actions « Appeler », « Envoyer un message », « Planifier un rappel » et « Planifier RDV » restent disponibles.
 - Les devis signés avec un solde créent une action « Paiement à suivre » qui revient dans l’onglet d’actions, au sein de la pile opérationnelle.
-- Les rappels post-signature et post-acquisition sont maintenant réellement persistés dans l’historique.
+- Les rappels post-acceptation et post-acquisition sont maintenant réellement persistés dans l’historique.
 
 ### Qualité
 
@@ -63,7 +63,7 @@ Il n’y a donc **aucune nouvelle liste/colonne Kanban côté backend**. Le suiv
 ## Supprimé
 
 - Suppression de la règle incorrecte « Acquis = devis payé ».
-- Suppression des rappels simulés uniquement en mémoire pour les statuts post-signature.
+- Suppression des rappels simulés uniquement en mémoire pour les statuts post-acceptation.
 - Suppression de l’action d’édition sur les devis déjà envoyés, signés, refusés ou payés.
 - Suppression de l’onglet frontend séparé « Paiements à suivre ».
 - Aucun bouton, endpoint ou mécanisme d’envoi de lien de paiement n’a été ajouté.
@@ -72,7 +72,7 @@ Il n’y a donc **aucune nouvelle liste/colonne Kanban côté backend**. Le suiv
 ## Corrections déjà incluses dans le même ensemble de travail
 
 - Signature client simplifiée sans OTP e-mail ni vérification des quatre derniers chiffres du téléphone.
-- Interaction de signature visible dans l’historique et badge dynamique « Devis signé ».
+- Interaction d’acceptation visible dans l’historique et badge dynamique « Devis accepté ».
 - Transitions techniques masquées ou reformulées dans l’historique en événements compréhensibles.
 
 ## Fichiers principaux

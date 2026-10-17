@@ -12,10 +12,8 @@ import {
 /**
  * Résolution d'un devis à partir de son jeton public.
  *
- * Extrait de `PublicQuotesService` pour être partagé avec le tunnel de
- * signature : dupliquer une vérification de jeton et d'expiration ferait courir
- * le risque que les deux copies divergent, et donc qu'un chemin d'accès reste
- * ouvert alors que l'autre a été durci.
+ * Centralise la vérification du jeton et de son expiration pour tous les
+ * parcours publics liés au devis.
  */
 @Injectable()
 export class PublicQuoteTokenResolver {

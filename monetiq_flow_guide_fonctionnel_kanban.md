@@ -1333,7 +1333,7 @@ Badge       : Réponse reçue
 Action      : Lire et traiter
 ```
 
-La réponse peut venir de la consultation publique du devis (signature ou
+La réponse peut venir de la consultation publique du devis (acceptation ou
 refus), ou être signalée par une automatisation lorsqu’elle est reçue par
 e-mail. Dans les deux cas, Monetiq Flow utilise la même transition et crée une
 interaction `Réponse devis` dans l’historique.
@@ -1415,7 +1415,7 @@ Objectif :
 - prendre une décision finale ;
 - confirmer les dernières conditions ;
 - obtenir un accord ;
-- préparer une signature.
+- préparer une décision sur le devis.
 
 Badge :
 

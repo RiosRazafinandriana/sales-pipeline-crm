@@ -115,7 +115,7 @@ describe('KanbanTransitionService', () => {
     expect(process).not.toHaveBeenCalled();
   });
 
-  it('conserve la signature même si une autre réponse avait déjà été traitée', async () => {
+  it("conserve l'acceptation même si une autre réponse avait déjà été traitée", async () => {
     repository.getLeadTreatmentSnapshot.mockResolvedValue({
       lead_status: Column.A_REPONDU,
       version: 14,
@@ -123,13 +123,15 @@ describe('KanbanTransitionService', () => {
     const payload = {
       idLead: 'lead-1',
       idQuote: 'quote-1',
-      contenu: 'Le client a signé le devis DEV-2026-TEST.',
+      contenu: 'Le client a accepté le devis DEV-2026-TEST.',
     };
 
-    await expect(service.recordSignedQuoteResponse(payload)).resolves.toEqual({
-      success: true,
-      alreadyProcessed: true,
-    });
+    await expect(service.recordAcceptedQuoteResponse(payload)).resolves.toEqual(
+      {
+        success: true,
+        alreadyProcessed: true,
+      },
+    );
     expect(interactionsService.recordSystemQuoteResponse).toHaveBeenCalledWith(
       payload.idLead,
       payload.idQuote,

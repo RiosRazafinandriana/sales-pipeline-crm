@@ -48,7 +48,7 @@ const USAGES: Array<{
   {
     value: "quotes",
     label: "Envoi des devis",
-    description: "Propositions et liens de signature",
+    description: "Propositions et liens de consultation",
     icon: FileText,
   },
   {

@@ -464,7 +464,7 @@ export function getAvailableCommercialLeadActions(
     .toLocaleLowerCase("fr");
   const paymentStatus = lead.quote?.paymentStatus ?? "unpaid";
 
-  // Une signature ne clôt pas la relation : appel, e-mail, rappel et RDV restent
+  // Une acceptation ne clôt pas la relation : appel, e-mail, rappel et RDV restent
   // utiles pour organiser acompte, solde, démarrage ou livraison.
   if (lead.phone && !isClosedLost) actions.push(CommercialLeadAction.Call);
   if (lead.email && !isClosedLost) actions.push(CommercialLeadAction.SendMessage);

@@ -15,14 +15,6 @@ export const appRoutes = [
       () => import("@/public/quotes/QuoteConsultationPage"),
     ),
   },
-  // Cible du QR code du devis signé : publique et sans jeton, elle n'expose
-  // qu'un verdict d'intégrité, jamais le devis.
-  {
-    path: "/devis/verification/:signatureId",
-    element: lazyRouteElement(
-      () => import("@/public/quotes/SignatureVerificationPage"),
-    ),
-  },
   {
     path: routes.login,
     element: lazyRouteElement(() => import("@/features/auth/login/LoginPage")),

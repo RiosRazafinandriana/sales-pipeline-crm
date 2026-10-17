@@ -178,15 +178,18 @@ function interactionToActivity(
       const content = interaction.content?.trim();
       const normalizedContent = normalizeBusinessText(content);
 
-      if (normalizedContent.includes("signe le devis")) {
+      if (
+        normalizedContent.includes("accepte le devis") ||
+        normalizedContent.includes("signe le devis")
+      ) {
         return {
           id: `interaction-${interaction.id}`,
-          type: "signature",
-          title: "Devis signé par le client",
+          type: "quote",
+          title: "Devis accepté par le client",
           description:
-            content || "La signature électronique du client a été enregistrée.",
+            content || "L’acceptation du devis par le client a été enregistrée.",
           createdAt: interaction.createdAt,
-          metadata: ["Signature électronique enregistrée", ...context],
+          metadata: ["Acceptation enregistrée", ...context],
         };
       }
 

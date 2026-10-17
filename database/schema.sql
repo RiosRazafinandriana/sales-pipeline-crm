@@ -109,9 +109,6 @@ CREATE TABLE IF NOT EXISTS "quote_templates" (
 	"logo_path" TEXT,
     "logo_mime_type" TEXT,
 	"cover_image_path" TEXT,
-	"signature_strong_threshold_amount" NUMERIC NULL CHECK (
-		"signature_strong_threshold_amount" IS NULL OR "signature_strong_threshold_amount" >= 0
-	),
 	"updated_by" UUID REFERENCES "users"("id") ON DELETE SET NULL,
 	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
 	"updated_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -283,74 +280,6 @@ CREATE TABLE IF NOT EXISTS "call_recordings" (
 	"expires_at" TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '90 days'),
 	"created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 	"updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Signature électronique interne des devis.
--- Un processus par devis. `project_id` est dénormalisé : `devis` n'en porte pas,
--- et joindre qualified_leads à chaque lecture d'une table de preuve serait coûteux.
-CREATE TABLE IF NOT EXISTS "quote_signatures" (
-    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    "devis_id" UUID NOT NULL UNIQUE REFERENCES "devis"("id") ON DELETE CASCADE,
-    "project_id" UUID NOT NULL REFERENCES "projects"("id") ON DELETE CASCADE,
-    "status" TEXT NOT NULL DEFAULT 'pending'
-        CHECK ("status" IN ('pending', 'identified', 'otp_sent', 'signed', 'refused', 'expired', 'legacy')),
-    -- Identité déclarée, figée au moment de la signature.
-    "signer_full_name" TEXT,
-    "signer_role" TEXT,
-    "signer_email" TEXT,
-    "signer_phone_last4" TEXT,
-    -- `consent_text` conserve le texte exact affiché : sans lui, impossible de
-    -- prouver à quoi le signataire a consenti.
-    "consent_text" TEXT,
-    "handwritten_mention" TEXT,
-    "signature_image_path" TEXT,
-    -- Empreintes des trois documents de la chaîne probatoire.
-    "source_document_path" TEXT,
-    "source_document_sha256" TEXT,
-    "signed_document_path" TEXT,
-    "signed_document_sha256" TEXT,
-    "evidence_document_path" TEXT,
-    "evidence_document_sha256" TEXT,
-    -- Second facteur. Le code n'est jamais stocké en clair : bcrypt, comme les
-    -- refresh tokens (auth.service.ts), le sel est embarqué dans le hash.
-    "otp_hash" TEXT,
-    "otp_expires_at" TIMESTAMPTZ,
-    "otp_attempts" INT NOT NULL DEFAULT 0,
-    "otp_sent_count" INT NOT NULL DEFAULT 0,
-    "otp_channel" TEXT CHECK ("otp_channel" IS NULL OR "otp_channel" IN ('email', 'sms')),
-    -- Horodatage RFC 3161. Jeton stocké opaque : c'est lui la preuve.
-    "signed_at" TIMESTAMPTZ,
-    "tsa_token" TEXT,
-    "tsa_authority" TEXT,
-    "tsa_generated_at" TIMESTAMPTZ,
-    -- Ancre de la chaîne d'audit : hash du dernier événement journalisé.
-    "events_head_hash" TEXT,
-    "created_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
--- Journal d'audit chaîné. ON DELETE RESTRICT volontaire : on ne détruit pas une
--- preuve en supprimant le processus qui l'a produite.
-CREATE TABLE IF NOT EXISTS "quote_signature_events" (
-    "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    "signature_id" UUID NOT NULL REFERENCES "quote_signatures"("id") ON DELETE RESTRICT,
-    "sequence" INT NOT NULL,
-    "type" TEXT NOT NULL CHECK ("type" IN (
-        'link_generated', 'email_sent', 'document_viewed', 'document_downloaded',
-        'identity_declared', 'otp_requested', 'otp_failed', 'otp_validated',
-        'consent_given', 'signature_applied', 'evidence_sealed', 'timestamped',
-        'timestamp_skipped', 'refused', 'legacy_acceptance'
-    )),
-    "occurred_at" TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    "ip" INET,
-    "user_agent" TEXT,
-    "payload" JSONB NOT NULL DEFAULT '{}'::JSONB,
-    -- hash = sha256(sequence | type | occurred_at | ip | user_agent |
-    -- canonical(payload) | previous_hash). Toute réécriture d'un événement casse
-    -- la chaîne de tous les suivants.
-    "previous_hash" TEXT NOT NULL,
-    "hash" TEXT NOT NULL,
-    CONSTRAINT "uq_quote_signature_events_sequence" UNIQUE ("signature_id", "sequence")
 );
 
 -- CREATE TABLE IF NOT EXISTS "reponses" (
@@ -616,10 +545,6 @@ CREATE INDEX IF NOT EXISTS "relances_project_status_scheduled_idx"
 CREATE INDEX IF NOT EXISTS "follow_up_steps_policy_position_idx"
     ON "follow_up_policy_steps" ("policy_id", "position");
 
-CREATE INDEX IF NOT EXISTS idx_quote_signatures_project_status
-	ON quote_signatures USING BTREE (project_id, status);
-CREATE INDEX IF NOT EXISTS idx_quote_signature_events_signature
-	ON quote_signature_events USING BTREE (signature_id, sequence);
 
 -- =============================================================================
 -- FONCTIONS
@@ -1109,89 +1034,6 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.increment_quote_signature_otp_attempts(
-    p_signature_id UUID
-)
-RETURNS INT
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_attempts INT;
-BEGIN
-    UPDATE public.quote_signatures
-       SET otp_attempts = otp_attempts + 1,
-           updated_at = NOW()
-     WHERE id = p_signature_id
-    RETURNING otp_attempts INTO v_attempts;
-
-    IF v_attempts IS NULL THEN
-        RAISE EXCEPTION 'Signature % introuvable.', p_signature_id
-            USING ERRCODE = 'no_data_found';
-    END IF;
-
-    RETURN v_attempts;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.quote_signature_events_append_only()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-BEGIN
-    RAISE EXCEPTION
-        'quote_signature_events est append-only : % interdit sur une preuve de signature.',
-        TG_OP
-        USING ERRCODE = 'restrict_violation';
-END;
-$$;
-
--- Écriture unique sur les colonnes probatoires : une colonne encore NULL peut
--- être renseignée, une colonne déjà renseignée ne change plus. Le scellement se
--- faisant en deux UPDATE dont le second a lieu alors que le statut vaut déjà
--- 'signed', une règle indexée sur le statut bloquerait les signatures légitimes.
-CREATE OR REPLACE FUNCTION public.quote_signatures_freeze_evidence()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-AS $$
-DECLARE
-    v_column TEXT;
-BEGIN
-    -- Les chemins sont gelés au même titre que les empreintes : garder
-    -- l'empreinte intacte en faisant pointer le chemin sur un autre fichier
-    -- reviendrait au même résultat pour qui veut substituer un document.
-    v_column := CASE
-        WHEN OLD.source_document_sha256 IS NOT NULL
-             AND NEW.source_document_sha256 IS DISTINCT FROM OLD.source_document_sha256
-            THEN 'source_document_sha256'
-        WHEN OLD.source_document_path IS NOT NULL
-             AND NEW.source_document_path IS DISTINCT FROM OLD.source_document_path
-            THEN 'source_document_path'
-        WHEN OLD.signed_document_sha256 IS NOT NULL
-             AND NEW.signed_document_sha256 IS DISTINCT FROM OLD.signed_document_sha256
-            THEN 'signed_document_sha256'
-        WHEN OLD.signed_document_path IS NOT NULL
-             AND NEW.signed_document_path IS DISTINCT FROM OLD.signed_document_path
-            THEN 'signed_document_path'
-        WHEN OLD.evidence_document_sha256 IS NOT NULL
-             AND NEW.evidence_document_sha256 IS DISTINCT FROM OLD.evidence_document_sha256
-            THEN 'evidence_document_sha256'
-        WHEN OLD.evidence_document_path IS NOT NULL
-             AND NEW.evidence_document_path IS DISTINCT FROM OLD.evidence_document_path
-            THEN 'evidence_document_path'
-        ELSE NULL
-    END;
-
-    IF v_column IS NOT NULL THEN
-        RAISE EXCEPTION
-            'quote_signatures.% est scellee : une piece probatoire ne se reecrit pas (signature %).',
-            v_column, OLD.id
-            USING ERRCODE = 'restrict_violation';
-    END IF;
-
-    RETURN NEW;
-END;
-$$;
-
 -- Les mutations sont publiées dans un canal Supabase privé. Le backend est le
 -- seul abonné à ce canal et retransmet ensuite les événements via SSE aux
 -- commerciaux autorisés sur le projet.
@@ -1341,16 +1183,6 @@ DROP TRIGGER IF EXISTS appointments_kanban_broadcast ON appointments;
 CREATE TRIGGER appointments_kanban_broadcast
 AFTER INSERT OR UPDATE OR DELETE ON appointments
 FOR EACH ROW EXECUTE FUNCTION kanban_broadcast_appointment_change();
-
-DROP TRIGGER IF EXISTS quote_signature_events_no_rewrite ON quote_signature_events;
-CREATE TRIGGER quote_signature_events_no_rewrite
-BEFORE UPDATE OR DELETE ON quote_signature_events
-FOR EACH ROW EXECUTE FUNCTION public.quote_signature_events_append_only();
-
-DROP TRIGGER IF EXISTS quote_signatures_evidence_no_rewrite ON quote_signatures;
-CREATE TRIGGER quote_signatures_evidence_no_rewrite
-BEFORE UPDATE ON quote_signatures
-FOR EACH ROW EXECUTE FUNCTION public.quote_signatures_freeze_evidence();
 
 -- =============================================================================
 -- PERMISSIONS (GRANT/REVOKE)
@@ -1582,7 +1414,6 @@ ON CONFLICT (id) DO UPDATE SET
     public = EXCLUDED.public,
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
-
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-template-assets', 'quote-template-assets', false, 5242880,
         ARRAY['image/png', 'image/jpeg'])
@@ -1590,7 +1421,6 @@ ON CONFLICT (id) DO UPDATE SET
     public = EXCLUDED.public,
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
-
 -- Images embarquées dans les devis, plafonnées à 2 Mo.
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('quote-assets', 'quote-assets', false, 2097152,
@@ -1599,11 +1429,4 @@ ON CONFLICT (id) DO UPDATE SET
     public = EXCLUDED.public,
     file_size_limit = EXCLUDED.file_size_limit,
     allowed_mime_types = EXCLUDED.allowed_mime_types;
-
--- Tracés de signature. Bucket dédié plutôt que réutilisation de `quote-assets` :
--- ce sont des pièces probatoires, dont la rétention et la suppression n'obéissent
--- pas aux mêmes règles que les images décoratives d'un devis.
-INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-VALUES ('quote-signature-assets', 'quote-signature-assets', false, 2097152,
-        ARRAY['image/png'])
-ON CONFLICT (id) DO NOTHING;
+-- Fin du schéma.

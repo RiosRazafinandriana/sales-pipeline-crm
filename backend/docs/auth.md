@@ -58,5 +58,5 @@ secret rotatif ou une signature de webhook.
 - lecture et modification du plan : rôles `client` et `commercial`, avec accès
   au projet ;
 - lecture, report, annulation et envoi de la file : rôle `commercial` ;
-- consultation publique, signature et refus d'un devis : routes publiques
+- consultation publique et refus d'un devis : routes publiques
   protégées par le token sécurisé du devis et les contrôles du parcours public.

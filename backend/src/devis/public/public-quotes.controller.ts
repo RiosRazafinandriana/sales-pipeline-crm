@@ -27,9 +27,6 @@ export class PublicQuotesController {
     response.end(file.content);
   }
 
-  // POST :token/accept a été retiré : voir PublicQuotesService.
-  // La signature passe désormais par api/public/quotes/:token/signature.
-
   @Post(':token/reject')
   async reject(
     @Param('token') token: string,

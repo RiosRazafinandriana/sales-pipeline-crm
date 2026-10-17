@@ -46,7 +46,7 @@ préparée automatiquement, mais son envoi exige une validation commerciale. Le
 lead reste dans `a_relancer`, le devis reste `envoyé`, et chaque envoi est tracé
 dans les interactions.
 
-Une signature, un refus public ou une réponse signalée par e-mail déplace le
+Une décision publique ou une réponse signalée par e-mail déplace le
 lead vers `a_repondu` et annule les relances encore actives. Le signalement d'une
 réponse externe est idempotent afin d'éviter les interactions en double.
 

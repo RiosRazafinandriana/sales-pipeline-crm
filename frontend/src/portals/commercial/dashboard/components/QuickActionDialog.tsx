@@ -193,12 +193,10 @@ export function QuickActionDialog({
   const mailAccountQuery = useMailAccount(currentProject?.id);
   const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
   const consultationLine = publicQuoteShareUrl
-    ? `\n\nVous pouvez consulter et signer le devis en ligne :\n${publicQuoteShareUrl}`
+    ? `\n\nVous pouvez consulter le devis en ligne :\n${publicQuoteShareUrl}`
     : "";
-  // Sans ce lien, le destinataire ne peut pas signer : le devis repartirait
-  // vers une signature hors de l'outil, ce que le tunnel vise précisément à
-  // supprimer. On bloque l'envoi plutôt que de laisser la ligne disparaître
-  // silencieusement du message.
+  // Sans ce lien, le destinataire ne peut pas consulter le devis en ligne. On
+  // bloque l'envoi plutôt que de laisser la ligne disparaître silencieusement.
   const isQuoteEmail =
     action.primaryKind === "send-quote" ||
     action.primaryKind === "validate-follow-up";
@@ -1400,7 +1398,7 @@ export function QuickActionDialog({
                     {
                       value: "rdv_closing" as const,
                       label: "RDV closing",
-                      description: "Décision ou signature",
+                      description: "Décision sur le devis",
                       icon: BriefcaseBusiness,
                     },
                   ].map((item) => {
@@ -1689,9 +1687,9 @@ export function QuickActionDialog({
           {missingShareLink && (
             <div className={styles.dialogError} role="alert">
               <CircleAlert size={16} />
-              Le lien de signature de ce devis n’est pas encore disponible.
+              Le lien de consultation de ce devis n’est pas encore disponible.
               Rouvrez la fiche dans quelques instants : sans ce lien, le client
-              ne pourrait pas signer en ligne.
+              ne pourrait pas consulter le devis en ligne.
             </div>
           )}
 

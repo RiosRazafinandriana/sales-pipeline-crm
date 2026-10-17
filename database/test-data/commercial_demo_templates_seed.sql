@@ -81,7 +81,6 @@ inserted_quote_template AS (
     logo_path,
     logo_mime_type,
     cover_image_path,
-    signature_strong_threshold_amount,
     updated_by
   )
   SELECT
@@ -119,7 +118,6 @@ inserted_quote_template AS (
     NULL,
     NULL,
     NULL,
-    1500,
     du.id
   FROM target_project tp
   LEFT JOIN demo_user du ON TRUE

@@ -20,18 +20,6 @@ async function bootstrap() {
   // nombre d'éléments/pages.
   app.useBodyParser('json', { limit: '15mb' });
 
-  // Les journaux de signature de devis consignent l'IP du signataire, qui est un
-  // élément du faisceau de preuve. Derrière un reverse proxy, `req.ip` renvoie
-  // l'adresse du proxy tant que ce réglage n'est pas posé : toutes les
-  // signatures partageraient alors la même IP.
-  //
-  // Le nombre de sauts est explicite et non `true` : faire confiance à toute la
-  // chaîne X-Forwarded-For laisserait un client falsifier son adresse.
-  const trustedProxyHops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
-  if (Number.isInteger(trustedProxyHops) && trustedProxyHops > 0) {
-    app.set('trust proxy', trustedProxyHops);
-  }
-
   const allowedOrigins = (process.env.ALLOWED_ORIGINS || '').split(',');
 
   if (process.env.FRONTEND_URL_LOCAL) {

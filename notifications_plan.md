@@ -2,14 +2,14 @@
 
 ## Résumé
 
-Mettre en place un système unifié de notifications pour les alertes métier les plus utiles du projet, avec deux canaux au départ: in-app et e-mail. Le cœur du système doit couvrir les rappels, les retards, les signatures de devis et les paiements à suivre, avec une mise à jour temps réel légère dans l’interface quand l’utilisateur est connecté.
+Mettre en place un système unifié de notifications pour les alertes métier les plus utiles du projet, avec deux canaux au départ: in-app et e-mail. Le cœur du système doit couvrir les rappels, les retards, les acceptations de devis et les paiements à suivre, avec une mise à jour temps réel légère dans l’interface quand l’utilisateur est connecté.
 
 ## Changements clés
 
 - Créer un modèle de notification centralisé, lié au projet, au lead et au devis quand c’est pertinent.
 - Définir des déclencheurs métier précis :
   - rappel planifié ou en retard
-  - devis signé
+  - devis accepté
   - paiement partiel ou paiement complet
   - tâche de relance en attente
   - échéance dépassée
@@ -28,7 +28,7 @@ Mettre en place un système unifié de notifications pour les alertes métier le
   - API de lecture, marquage lu/non lu, suppression/archivage
   - envoi e-mail asynchrone pour les notifications critiques
 - Intégration métier :
-  - brancher les événements déjà présents : relances, retards, signature, paiement, échéances
+  - brancher les événements déjà présents : relances, retards, acceptation, paiement, échéances
   - ne pas recréer des règles parallèles si le backend produit déjà l’événement source
 - Frontend :
   - badge compteur dans le header
@@ -51,7 +51,7 @@ Mettre en place un système unifié de notifications pour les alertes métier le
 
 ## Hypothèses retenues
 
-- Priorité initiale : rappels, retards, signature et paiements.
+- Priorité initiale : rappels, retards, acceptation des devis et paiements.
 - Canaux initiaux : in-app + e-mail.
 - Temps réel : léger, pas de push mobile au début.
 - On réutilise la base métier et le panneau existant plutôt que de créer un nouveau système séparé.

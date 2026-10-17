@@ -245,7 +245,7 @@ Une seconde transition couvre désormais une réponse reçue pendant le cycle :
 - `a_relancer - a_repondu`
 
 Elle est portée par `ARelancerColumnService`, crée une interaction
-`reponse_devis` et une interaction de changement de statut. Une signature ou un
+`reponse_devis` et une interaction de changement de statut. Une acceptation ou un
 refus depuis la consultation publique utilise cette transition. Les triggers SQL
 annulent immédiatement les relances encore actives lorsqu'un devis devient
 `signé`, `refusé` ou `payé`, ou lorsque le lead devient `a_repondu`, `acquis` ou
@@ -278,6 +278,6 @@ L'orchestrateur choisit automatiquement `devis_envoyé → a_repondu` ou
 - l'envoi crée une interaction historisée
 - le devis reste `envoyé` pendant tout le cycle de relance
 - la fin du plan n'entraîne jamais une perte automatique
-- une réponse, une signature ou un refus annule les relances actives restantes
+- une réponse, une acceptation ou un refus annule les relances actives restantes
 - toutes les transitions Kanban passent par le même exécuteur et sont protégées par la version de la carte
 - `DEVIS_ENVOYE_VERS_A_RELANCER` utilise la même règle de colonne en manuel et en automatique

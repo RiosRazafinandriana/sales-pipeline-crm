@@ -73,7 +73,6 @@ const ACTIVITY_ICONS = {
   message: Mail,
   quote: FileText,
   consultation: Eye,
-  signature: FileCheck2,
   payment: HandCoins,
   reminder: RefreshCw,
   appointment: CalendarClock,
@@ -601,7 +600,7 @@ export function LeadDetailsDialog({
                 <div>
                   <h3>Historique des actions</h3>
                   <p>
-                    Appels, messages, devis, signatures, rappels et rendez-vous.
+                    Appels, messages, devis, décisions, rappels et rendez-vous.
                   </p>
                 </div>
                 <span>
