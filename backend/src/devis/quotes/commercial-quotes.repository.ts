@@ -108,6 +108,11 @@ type QueryResult<T> = {
   error: PostgrestError | null;
 };
 
+export type PublicQuoteDecisionResult = {
+  outcome: 'accepted' | 'already_accepted' | 'rejected' | 'already_rejected';
+  decidedAt: string | null;
+};
+
 export interface InsertGeneratedQuote {
   id: string;
   leadId: string;
@@ -581,51 +586,37 @@ export class CommercialQuotesRepository {
     return data === true;
   }
 
-  async markPublicAccepted(quoteId: string, acceptedAt: string): Promise<void> {
-    const { error } = await this.supabase
-      .from('devis')
-      .update({
-        devis_status: StatutDevis.SIGNE,
-        signed_at: acceptedAt,
-        public_accepted_at: acceptedAt,
-        public_rejected_at: null,
-        public_rejection_reason: null,
-      })
-      .eq('id', quoteId);
+  async recordPublicDecision(input: {
+    quoteId: string;
+    decision: 'accept' | 'reject';
+    decidedAt: string;
+    rejectionReason?: string;
+    ip: string | null;
+    userAgent: string | null;
+  }): Promise<PublicQuoteDecisionResult> {
+    const rawResult: unknown = await this.supabase.rpc(
+      'record_public_quote_decision',
+      {
+        p_quote_id: input.quoteId,
+        p_decision: input.decision,
+        p_decided_at: input.decidedAt,
+        p_rejection_reason: input.rejectionReason ?? null,
+        p_ip: input.ip,
+        p_user_agent: input.userAgent,
+      },
+    );
+    const { data, error } =
+      rawResult as QueryResult<PublicQuoteDecisionResult | null>;
 
-    if (error) {
+    if (error || !data) {
       this.fail(
-        'markPublicAccepted',
-        error.message,
-        "Impossible d'enregistrer l'acceptation du devis.",
+        'recordPublicDecision',
+        error?.message ?? 'Résultat vide.',
+        `Impossible d'enregistrer la décision sur le devis.`,
       );
     }
-  }
 
-  async markPublicRejected(
-    quoteId: string,
-    rejectedAt: string,
-    reason: string,
-  ): Promise<void> {
-    const { error } = await this.supabase
-      .from('devis')
-      .update({
-        devis_status: StatutDevis.REFUSE,
-        rejected_at: rejectedAt,
-        rejection_reason: reason,
-        public_rejected_at: rejectedAt,
-        public_rejection_reason: reason,
-        public_accepted_at: null,
-      })
-      .eq('id', quoteId);
-
-    if (error) {
-      this.fail(
-        'markPublicRejected',
-        error.message,
-        "Impossible d'enregistrer le refus du devis.",
-      );
-    }
+    return data;
   }
 
   async cleanupDocument(path: string): Promise<void> {

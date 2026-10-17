@@ -3,6 +3,10 @@ import type { PublicQuoteRecord } from '../quotes/commercial-quotes.repository';
 import { PublicQuotesService } from './public-quotes.service';
 
 describe('PublicQuotesService', () => {
+  const requestContext = {
+    ip: '203.0.113.10',
+    userAgent: 'Jest',
+  };
   const quote: PublicQuoteRecord = {
     id: 'quote-id',
     qualified_lead_id: 'lead-id',
@@ -35,7 +39,10 @@ describe('PublicQuotesService', () => {
   function setup(firstConsultation: boolean) {
     const repository = {
       markPublicViewed: jest.fn().mockResolvedValue(firstConsultation),
-      markPublicRejected: jest.fn().mockResolvedValue(undefined),
+      recordPublicDecision: jest.fn().mockResolvedValue({
+        outcome: 'rejected',
+        decidedAt: '2026-08-07T10:00:00.000Z',
+      }),
     };
     const tokenResolver = {
       requireByToken: jest.fn().mockResolvedValue(quote),
@@ -99,12 +106,107 @@ describe('PublicQuotesService', () => {
       kanbanTransitions as never,
     );
 
-    await service.reject('public-token', 'Budget reporté');
+    await service.reject('public-token', 'Budget reporté', requestContext);
 
     expect(kanbanTransitions.recordQuoteResponse).toHaveBeenCalledWith({
       idLead: 'lead-id',
       idQuote: quote.id,
       contenu: `Le client a refusé le devis ${quote.devis_number}. Motif : Budget reporté`,
+    });
+  });
+
+  it('accepte le devis et conserve la transition métier existante', async () => {
+    const context = setup(false);
+    context.repository.recordPublicDecision.mockResolvedValue({
+      outcome: 'accepted',
+      decidedAt: '2026-08-07T10:30:00.000Z',
+    });
+    const kanbanTransitions = {
+      recordAcceptedQuoteResponse: jest
+        .fn()
+        .mockResolvedValue({ success: true, alreadyProcessed: false }),
+    };
+    const service = new PublicQuotesService(
+      context.repository as never,
+      context.tokenResolver as never,
+      kanbanTransitions as never,
+    );
+
+    const result = await service.accept('public-token', requestContext);
+
+    expect(context.repository.recordPublicDecision).toHaveBeenCalledWith({
+      quoteId: quote.id,
+      decision: 'accept',
+      decidedAt: expect.any(String),
+      ip: requestContext.ip,
+      userAgent: requestContext.userAgent,
+    });
+    expect(kanbanTransitions.recordAcceptedQuoteResponse).toHaveBeenCalledWith({
+      idLead: 'lead-id',
+      idQuote: quote.id,
+      contenu: `Le client a accepté le devis ${quote.devis_number}.`,
+    });
+    expect(result.status).toBe(StatutDevis.SIGNE);
+    expect(result.consultation.acceptedAt).toBe('2026-08-07T10:30:00.000Z');
+  });
+
+  it("ne rejoue pas la transition d'une acceptation idempotente", async () => {
+    const context = setup(false);
+    context.repository.recordPublicDecision.mockResolvedValue({
+      outcome: 'already_accepted',
+      decidedAt: '2026-08-07T10:30:00.000Z',
+    });
+    const kanbanTransitions = {
+      recordAcceptedQuoteResponse: jest.fn(),
+    };
+    const service = new PublicQuotesService(
+      context.repository as never,
+      context.tokenResolver as never,
+      kanbanTransitions as never,
+    );
+
+    await expect(
+      service.accept('public-token', requestContext),
+    ).resolves.toMatchObject({ status: StatutDevis.SIGNE });
+    expect(
+      kanbanTransitions.recordAcceptedQuoteResponse,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("refuse l'acceptation d'un devis déjà refusé", async () => {
+    const context = setup(false);
+    context.repository.recordPublicDecision.mockResolvedValue({
+      outcome: 'rejected',
+      decidedAt: '2026-08-07T10:30:00.000Z',
+    });
+
+    await expect(
+      context.service.accept('public-token', requestContext),
+    ).rejects.toThrow('Ce devis a déjà été refusé.');
+  });
+
+  it("conserve l'acceptation lorsque la synchronisation Kanban échoue", async () => {
+    const context = setup(false);
+    context.repository.recordPublicDecision.mockResolvedValue({
+      outcome: 'accepted',
+      decidedAt: '2026-08-07T10:30:00.000Z',
+    });
+    const kanbanTransitions = {
+      recordAcceptedQuoteResponse: jest
+        .fn()
+        .mockRejectedValue(new Error('Kanban indisponible')),
+    };
+    const service = new PublicQuotesService(
+      context.repository as never,
+      context.tokenResolver as never,
+      kanbanTransitions as never,
+    );
+
+    await expect(
+      service.accept('public-token', requestContext),
+    ).resolves.toMatchObject({
+      status: StatutDevis.SIGNE,
+      consultation: { acceptedAt: '2026-08-07T10:30:00.000Z' },
     });
   });
 });

@@ -12,6 +12,7 @@ import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { env } from "@/app/config/env";
 import {
+  acceptPublicQuote,
   downloadQuoteDocument,
   downloadPublicQuoteDocument,
   getCommercialQuotePreview,
@@ -41,7 +42,7 @@ type QuoteConsultationPageProps = {
   mode?: "public" | "commercial-preview";
 };
 
-type DecisionMode = "refusal" | null;
+type DecisionMode = "acceptance" | "refusal" | null;
 
 export default function QuoteConsultationPage({
   mode = "public",
@@ -71,6 +72,14 @@ export default function QuoteConsultationPage({
 
   const rejectMutation = useMutation({
     mutationFn: () => rejectPublicQuote(token as string, rejectReason.trim()),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["public-quote", token], data);
+      setDecisionMode(null);
+    },
+  });
+
+  const acceptMutation = useMutation({
+    mutationFn: () => acceptPublicQuote(token as string),
     onSuccess: (data) => {
       queryClient.setQueryData(["public-quote", token], data);
       setDecisionMode(null);
@@ -109,7 +118,11 @@ export default function QuoteConsultationPage({
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !rejectMutation.isPending) {
+      if (
+        event.key === "Escape" &&
+        !rejectMutation.isPending &&
+        !acceptMutation.isPending
+      ) {
         setDecisionMode(null);
       }
     };
@@ -119,7 +132,7 @@ export default function QuoteConsultationPage({
       document.body.style.overflow = previousBodyOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [decisionMode, rejectMutation.isPending]);
+  }, [acceptMutation.isPending, decisionMode, rejectMutation.isPending]);
 
   const activePreviewDocumentUrl = previewDocumentQuery.data
     ? previewDocumentUrl
@@ -128,7 +141,9 @@ export default function QuoteConsultationPage({
   const consultationState = useMemo(() => {
     if (!quote) return "";
     if (isCommercialPreview) return "Aperçu interne";
-    if (quote.consultation.acceptedAt) return "Accepté";
+    if (quote.consultation.acceptedAt) {
+      return `Accepté le ${formatDate(quote.consultation.acceptedAt)}`;
+    }
     if (quote.consultation.rejectedAt) return "Refusé";
     return "Prêt à consulter";
   }, [isCommercialPreview, quote]);
@@ -186,7 +201,8 @@ export default function QuoteConsultationPage({
   const viewerDocumentUrl = documentUrl
     ? `${documentUrl}${documentUrl.includes("#") ? "&" : "#"}zoom=100&page=1`
     : undefined;
-  const recipientFirstName = quote.lead.name.trim().split(/\s+/)[0] || quote.lead.name;
+  const recipientFirstName =
+    quote.lead.name.trim().split(/\s+/)[0] || quote.lead.name;
 
   const downloadDocument = () => {
     if (isCommercialPreview) {
@@ -230,7 +246,9 @@ export default function QuoteConsultationPage({
           <div className={styles.headerActions}>
             <span
               className={styles.statusPill}
-              data-state={isAccepted ? "accepted" : isRejected ? "rejected" : "pending"}
+              data-state={
+                isAccepted ? "accepted" : isRejected ? "rejected" : "pending"
+              }
             >
               {isAccepted && <CheckCircle2 size={14} />}
               {isRejected && <FileX2 size={14} />}
@@ -245,13 +263,23 @@ export default function QuoteConsultationPage({
               <span>Télécharger</span>
             </button>
             {!isCommercialPreview && !isFinal && (
-              <button
-                type="button"
-                className={styles.headerRefuseButton}
-                onClick={() => setDecisionMode("refusal")}
-              >
-                Refuser
-              </button>
+              <>
+                <button
+                  type="button"
+                  className={styles.headerRefuseButton}
+                  onClick={() => setDecisionMode("refusal")}
+                >
+                  Refuser
+                </button>
+                <button
+                  type="button"
+                  className={styles.primaryButton}
+                  onClick={() => setDecisionMode("acceptance")}
+                >
+                  <CheckCircle2 size={17} />
+                  Accepter le devis
+                </button>
+              </>
             )}
           </div>
         </header>
@@ -274,7 +302,6 @@ export default function QuoteConsultationPage({
             )}
           </div>
         </article>
-
       </div>
 
       {decisionMode && !isCommercialPreview && (
@@ -284,7 +311,9 @@ export default function QuoteConsultationPage({
             className={styles.drawerBackdrop}
             aria-label="Fermer le panneau"
             onClick={() => {
-              if (!rejectMutation.isPending) setDecisionMode(null);
+              if (!rejectMutation.isPending && !acceptMutation.isPending) {
+                setDecisionMode(null);
+              }
             }}
           />
           <section
@@ -295,11 +324,11 @@ export default function QuoteConsultationPage({
           >
             <header className={styles.drawerHeader}>
               <div>
-                <span className={styles.drawerEyebrow}>
-                  Votre décision
-                </span>
+                <span className={styles.drawerEyebrow}>Votre décision</span>
                 <h2 id="decision-title">
-                  Refuser le devis
+                  {decisionMode === "acceptance"
+                    ? "Accepter le devis"
+                    : "Refuser le devis"}
                 </h2>
                 <p>Devis {quote.number}</p>
               </div>
@@ -307,7 +336,7 @@ export default function QuoteConsultationPage({
                 type="button"
                 className={styles.closeButton}
                 aria-label="Fermer"
-                disabled={rejectMutation.isPending}
+                disabled={rejectMutation.isPending || acceptMutation.isPending}
                 onClick={() => setDecisionMode(null)}
               >
                 <X size={20} />
@@ -315,7 +344,52 @@ export default function QuoteConsultationPage({
             </header>
 
             <div className={styles.drawerBody}>
-              {!isFinal && (
+              {!isFinal && decisionMode === "acceptance" && (
+                <div className={styles.acceptancePanel}>
+                  <span className={styles.acceptanceIcon} aria-hidden="true">
+                    <CheckCircle2 size={21} />
+                  </span>
+                  <div>
+                    <h3>Confirmer votre acceptation</h3>
+                    <p>
+                      En confirmant, vous acceptez la proposition commerciale{" "}
+                      {quote.number} pour un montant de{" "}
+                      {formatMoney(quote.amountTtc, quote.currency)} TTC.
+                    </p>
+                  </div>
+                  {acceptMutation.isError && (
+                    <div className={styles.drawerError} role="alert">
+                      L’acceptation n’a pas pu être enregistrée. Veuillez
+                      réessayer.
+                    </div>
+                  )}
+                  <div className={styles.acceptanceActions}>
+                    <button
+                      type="button"
+                      className={styles.cancelButton}
+                      disabled={acceptMutation.isPending}
+                      onClick={() => setDecisionMode(null)}
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.acceptButton}
+                      disabled={acceptMutation.isPending}
+                      onClick={() => acceptMutation.mutate()}
+                    >
+                      {acceptMutation.isPending ? (
+                        <LoaderCircle size={16} className={styles.spinner} />
+                      ) : (
+                        <CheckCircle2 size={16} />
+                      )}
+                      Confirmer l’acceptation
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {!isFinal && decisionMode === "refusal" && (
                 <div className={styles.refusalPanel}>
                   <span className={styles.refusalIcon} aria-hidden="true">
                     <FileX2 size={21} />
@@ -323,7 +397,8 @@ export default function QuoteConsultationPage({
                   <div>
                     <h3>Confirmer votre refus</h3>
                     <p>
-                      Indiquez brièvement votre motif. Il sera transmis à votre interlocuteur.
+                      Indiquez brièvement votre motif. Il sera transmis à votre
+                      interlocuteur.
                     </p>
                   </div>
                   <label htmlFor="reject-reason">Motif du refus</label>
@@ -353,7 +428,10 @@ export default function QuoteConsultationPage({
                     <button
                       type="button"
                       className={styles.dangerButton}
-                      disabled={rejectMutation.isPending || rejectReason.trim().length < 5}
+                      disabled={
+                        rejectMutation.isPending ||
+                        rejectReason.trim().length < 5
+                      }
                       onClick={() => rejectMutation.mutate()}
                     >
                       {rejectMutation.isPending ? (

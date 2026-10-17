@@ -5,6 +5,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { StatutDevis } from 'src/domain';
+import type { RequestContext } from 'src/common/http/request-context.decorator';
 import { KanbanTransitionService } from 'src/kanban/kanban-transition.service';
 import {
   CommercialQuotesRepository,
@@ -70,32 +71,112 @@ export class PublicQuotesService {
     };
   }
 
-  async reject(token: string, reason: string): Promise<PublicQuoteView> {
+  async accept(
+    token: string,
+    context: RequestContext,
+  ): Promise<PublicQuoteView> {
     const quote = await this.requireByToken(token);
-    if (quote.devis_status === StatutDevis.REFUSE) {
-      return this.toView(quote, token);
+    const acceptedAt = new Date().toISOString();
+    const result = await this.repository.recordPublicDecision({
+      quoteId: quote.id,
+      decision: 'accept',
+      decidedAt: acceptedAt,
+      ip: context.ip,
+      userAgent: context.userAgent,
+    });
+
+    if (result.outcome === 'rejected') {
+      throw new ForbiddenException('Ce devis a déjà été refusé.');
     }
-    if (quote.devis_status === StatutDevis.SIGNE) {
+
+    const effectiveAt = result.decidedAt ?? acceptedAt;
+    if (result.outcome === 'accepted') {
+      await this.recordAcceptedQuoteResponse(quote);
+    }
+
+    return this.toView(
+      {
+        ...quote,
+        devis_status:
+          quote.devis_status === StatutDevis.PAYE
+            ? StatutDevis.PAYE
+            : StatutDevis.SIGNE,
+        public_accepted_at: effectiveAt,
+        public_rejected_at: null,
+        public_rejection_reason: null,
+        signed_at: quote.signed_at ?? effectiveAt,
+      },
+      token,
+    );
+  }
+
+  async reject(
+    token: string,
+    reason: string,
+    context: RequestContext,
+  ): Promise<PublicQuoteView> {
+    const quote = await this.requireByToken(token);
+    const rejectedAt = new Date().toISOString();
+    const trimmedReason = reason.trim();
+    const result = await this.repository.recordPublicDecision({
+      quoteId: quote.id,
+      decision: 'reject',
+      decidedAt: rejectedAt,
+      rejectionReason: trimmedReason,
+      ip: context.ip,
+      userAgent: context.userAgent,
+    });
+
+    if (
+      result.outcome === 'accepted' ||
+      result.outcome === 'already_accepted'
+    ) {
       throw new ForbiddenException('Ce devis a déjà été accepté.');
     }
-    await this.repository.markPublicRejected(
-      quote.id,
-      new Date().toISOString(),
-      reason.trim(),
-    );
-    await this.recordQuoteResponse(
-      quote,
-      `Le client a refusé le devis ${quote.devis_number}. Motif : ${reason.trim()}`,
-    );
+
+    const effectiveAt = result.decidedAt ?? rejectedAt;
+    const effectiveReason =
+      result.outcome === 'already_rejected'
+        ? (quote.public_rejection_reason ?? trimmedReason)
+        : trimmedReason;
+    if (result.outcome === 'rejected') {
+      await this.recordQuoteResponse(
+        quote,
+        `Le client a refusé le devis ${quote.devis_number}. Motif : ${trimmedReason}`,
+      );
+    }
+
     return this.toView(
       {
         ...quote,
         devis_status: StatutDevis.REFUSE,
-        public_rejected_at: new Date().toISOString(),
-        public_rejection_reason: reason.trim(),
+        public_rejected_at: effectiveAt,
+        public_rejection_reason: effectiveReason,
       },
       token,
     );
+  }
+
+  private async recordAcceptedQuoteResponse(
+    quote: PublicQuoteRecord,
+  ): Promise<void> {
+    const lead = Array.isArray(quote.qualified_leads)
+      ? quote.qualified_leads[0]
+      : quote.qualified_leads;
+    if (!lead || !this.kanbanTransitions) return;
+
+    try {
+      await this.kanbanTransitions.recordAcceptedQuoteResponse({
+        idLead: lead.id,
+        idQuote: quote.id,
+        contenu: `Le client a accepté le devis ${quote.devis_number}.`,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Devis ${quote.id} accepté mais transition Kanban impossible.`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   private requireByToken(token: string): Promise<PublicQuoteRecord> {

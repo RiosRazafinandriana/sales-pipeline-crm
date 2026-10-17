@@ -150,10 +150,12 @@
 
 .statusPill,
 .secondaryButton,
+.primaryButton,
 .headerRefuseButton,
 .refuseButton,
 .cancelButton,
 .dangerButton,
+.acceptButton,
 .closeButton {
   display: inline-flex;
   min-height: 40px;
@@ -188,15 +190,20 @@
 }
 
 .secondaryButton,
+.primaryButton,
 .headerRefuseButton,
 .refuseButton,
 .cancelButton,
 .dangerButton,
+.acceptButton,
 .closeButton {
   appearance: none;
   cursor: pointer;
   text-decoration: none;
-  transition: background 150ms ease, border-color 150ms ease, transform 150ms ease;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
 }
 
 .secondaryButton {
@@ -224,7 +231,16 @@
   background: transparent;
 }
 
+.primaryButton {
+  padding: 9px 13px;
+  color: #ffffff;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.18);
+}
+
 .secondaryButton:active,
+.primaryButton:active,
 .headerRefuseButton:active,
 .refuseButton:active,
 .cancelButton:active,
@@ -352,6 +368,7 @@
 
 .closeButton:disabled,
 .dangerButton:disabled,
+.acceptButton:disabled,
 .cancelButton:disabled {
   cursor: not-allowed;
   opacity: 0.5;
@@ -385,7 +402,8 @@
   line-height: 1.5;
 }
 
-.refusalPanel {
+.refusalPanel,
+.acceptancePanel {
   display: grid;
   gap: 13px;
   padding: 15px;
@@ -394,7 +412,8 @@
   background: rgba(18, 29, 23, 0.78);
 }
 
-.refusalIcon {
+.refusalIcon,
+.acceptanceIcon {
   display: grid;
   width: 42px;
   height: 42px;
@@ -404,12 +423,19 @@
   background: rgba(240, 93, 104, 0.12);
 }
 
-.refusalPanel h3 {
+.acceptanceIcon {
+  color: #8ee6c3;
+  background: rgba(52, 171, 126, 0.14);
+}
+
+.refusalPanel h3,
+.acceptancePanel h3 {
   margin: 0;
   font-size: 1rem;
 }
 
-.refusalPanel p {
+.refusalPanel p,
+.acceptancePanel p {
   margin: 5px 0 0;
   color: #9aa9a1;
   font-size: 0.75rem;
@@ -448,11 +474,24 @@
   gap: 8px;
 }
 
+.acceptanceActions {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 8px;
+}
+
 .dangerButton {
   padding: 9px 12px;
   color: #fff0f1;
   border: 1px solid rgba(240, 93, 104, 0.42);
   background: rgba(206, 54, 66, 0.82);
+}
+
+.acceptButton {
+  padding: 9px 12px;
+  color: #ffffff;
+  border: 1px solid var(--accent);
+  background: var(--accent);
 }
 
 .centeredState {
@@ -482,15 +521,22 @@
 }
 
 @keyframes spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; }
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes slideUp {
-  from { transform: translateY(28px); opacity: 0; }
+  from {
+    transform: translateY(28px);
+    opacity: 0;
+  }
 }
 
 @media (min-width: 720px) {
@@ -521,7 +567,8 @@
     padding: 16px;
   }
 
-  .refusalPanel {
+  .refusalPanel,
+  .acceptancePanel {
     padding: 18px;
   }
 }
@@ -575,15 +622,18 @@
   .headerRefuseButton {
     display: inline-flex;
   }
-
 }
 
 @keyframes slideLeft {
-  from { transform: translateX(34px); opacity: 0; }
+  from {
+    transform: translateX(34px);
+    opacity: 0;
+  }
 }
 
 @media (hover: hover) {
   .secondaryButton:hover,
+  .primaryButton:hover,
   .headerRefuseButton:hover,
   .refuseButton:hover,
   .cancelButton:hover,
@@ -593,6 +643,11 @@
     background: rgba(255, 255, 255, 0.1);
   }
 
+  .primaryButton:hover,
+  .acceptButton:hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -603,6 +658,7 @@
   }
 
   .secondaryButton,
+  .primaryButton,
   .headerRefuseButton,
   .refuseButton,
   .cancelButton,

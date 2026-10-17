@@ -35,14 +35,19 @@ export async function saveQuoteTemplate(
   return data.data;
 }
 
-export async function listQuoteTemplates(projectId: string): Promise<QuoteTemplate[]> {
+export async function listQuoteTemplates(
+  projectId: string,
+): Promise<QuoteTemplate[]> {
   const { data } = await apiClient.get<ApiEnvelope<QuoteTemplate[]>>(
     `/api/commercial/quote-templates/${projectId}/list/all`,
   );
   return data.data;
 }
 
-export async function createQuoteTemplate(projectId: string, input: SaveQuoteTemplateInput): Promise<QuoteTemplate> {
+export async function createQuoteTemplate(
+  projectId: string,
+  input: SaveQuoteTemplateInput,
+): Promise<QuoteTemplate> {
   const { data } = await apiClient.post<ApiEnvelope<QuoteTemplate>>(
     `/api/commercial/quote-templates/${projectId}`,
     input,
@@ -50,7 +55,11 @@ export async function createQuoteTemplate(projectId: string, input: SaveQuoteTem
   return data.data;
 }
 
-export async function updateQuoteTemplate(projectId: string, templateId: string, input: SaveQuoteTemplateInput): Promise<QuoteTemplate> {
+export async function updateQuoteTemplate(
+  projectId: string,
+  templateId: string,
+  input: SaveQuoteTemplateInput,
+): Promise<QuoteTemplate> {
   const { data } = await apiClient.put<ApiEnvelope<QuoteTemplate>>(
     `/api/commercial/quote-templates/${projectId}/${templateId}`,
     input,
@@ -58,21 +67,36 @@ export async function updateQuoteTemplate(projectId: string, templateId: string,
   return data.data;
 }
 
-export async function setDefaultQuoteTemplate(projectId: string, templateId: string): Promise<QuoteTemplate> {
+export async function setDefaultQuoteTemplate(
+  projectId: string,
+  templateId: string,
+): Promise<QuoteTemplate> {
   const { data } = await apiClient.patch<ApiEnvelope<QuoteTemplate>>(
     `/api/commercial/quote-templates/${projectId}/${templateId}/default`,
   );
   return data.data;
 }
 
-export async function deleteQuoteTemplate(projectId: string, templateId: string): Promise<void> {
-  await apiClient.delete(`/api/commercial/quote-templates/${projectId}/${templateId}`);
+export async function deleteQuoteTemplate(
+  projectId: string,
+  templateId: string,
+): Promise<void> {
+  await apiClient.delete(
+    `/api/commercial/quote-templates/${projectId}/${templateId}`,
+  );
 }
 
-export async function uploadQuoteTemplateAsset(projectId: string, kind: "logo" | "cover", file: File): Promise<QuoteTemplate> {
+export async function uploadQuoteTemplateAsset(
+  projectId: string,
+  kind: "logo" | "cover",
+  file: File,
+): Promise<QuoteTemplate> {
   const body = new FormData();
   body.append("file", file);
-  const { data } = await apiClient.post<ApiEnvelope<QuoteTemplate>>(`/api/commercial/quote-templates/${projectId}/assets/${kind}`, body);
+  const { data } = await apiClient.post<ApiEnvelope<QuoteTemplate>>(
+    `/api/commercial/quote-templates/${projectId}/assets/${kind}`,
+    body,
+  );
   return data.data;
 }
 
@@ -123,7 +147,9 @@ export async function getPublicQuote(
   return data.data;
 }
 
-export async function downloadPublicQuoteDocument(token: string): Promise<void> {
+export async function downloadPublicQuoteDocument(
+  token: string,
+): Promise<void> {
   const { data } = await apiClient.get<Blob>(
     `/api/public/quotes/${token}/document`,
     { responseType: "blob" },
@@ -145,6 +171,15 @@ export async function rejectPublicQuote(
   const { data } = await apiClient.post<ApiEnvelope<PublicQuoteConsultation>>(
     `/api/public/quotes/${token}/reject`,
     { reason },
+  );
+  return data.data;
+}
+
+export async function acceptPublicQuote(
+  token: string,
+): Promise<PublicQuoteConsultation> {
+  const { data } = await apiClient.post<ApiEnvelope<PublicQuoteConsultation>>(
+    `/api/public/quotes/${token}/accept`,
   );
   return data.data;
 }
@@ -205,8 +240,7 @@ export function getQuoteApiErrorMessage(
 ): string {
   if (!axios.isAxiosError(error)) return fallback;
   const apiError = error.response?.data as
-    | { error?: unknown; message?: unknown }
-    | undefined;
+    { error?: unknown; message?: unknown } | undefined;
   if (Array.isArray(apiError?.message)) {
     const messages = apiError.message.filter(
       (message): message is string => typeof message === "string",

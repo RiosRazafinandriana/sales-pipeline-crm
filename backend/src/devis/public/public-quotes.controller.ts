@@ -1,6 +1,10 @@
 import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { Public } from 'src/auth/public.decorator';
+import {
+  CurrentRequestContext,
+  type RequestContext,
+} from 'src/common/http/request-context.decorator';
 import { PublicQuotesService } from './public-quotes.service';
 import { RejectPublicQuoteDto } from './dto/public-quote-decision.dto';
 
@@ -31,8 +35,18 @@ export class PublicQuotesController {
   async reject(
     @Param('token') token: string,
     @Body() dto: RejectPublicQuoteDto,
+    @CurrentRequestContext() context: RequestContext,
   ) {
-    const data = await this.service.reject(token, dto.reason);
+    const data = await this.service.reject(token, dto.reason, context);
+    return { success: true, data };
+  }
+
+  @Post(':token/accept')
+  async accept(
+    @Param('token') token: string,
+    @CurrentRequestContext() context: RequestContext,
+  ) {
+    const data = await this.service.accept(token, context);
     return { success: true, data };
   }
 }
