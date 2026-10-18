@@ -1,8 +1,5 @@
 import {
-  BarChart3,
   Bot,
-  CreditCard,
-  FileText,
   Settings,
   UserCog,
   Users,
@@ -29,22 +26,6 @@ export const clientNavigation: NavigationItem[] = [
     to: "/client/automations/policy",
     icon: Bot,
     permission: "automations:read",
-  },
-  {
-    label: "Devis",
-    to: "/client/quotes",
-    icon: FileText,
-    permission: "quotes:read",
-  },
-  {
-    label: "Paiements",
-    to: "/client/payments",
-    icon: CreditCard,
-  },
-  {
-    label: "Rapports",
-    to: "/client/reports",
-    icon: BarChart3,
   },
   {
     label: "Commerciaux",
