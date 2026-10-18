@@ -13,11 +13,6 @@ export const queryKeys = {
   },
 
   leads: {
-    all: (projectId: string) => ["projects", projectId, "leads"] as const,
-    list: (projectId: string, filters?: unknown) =>
-      filters
-        ? (["projects", projectId, "leads", "list", filters] as const)
-        : (["projects", projectId, "leads", "list"] as const),
     dashboard: (projectId: string, filters?: unknown) =>
       filters
         ? ([
@@ -28,8 +23,6 @@ export const queryKeys = {
             filters,
           ] as const)
         : (["projects", projectId, "qualified-leads", "dashboard"] as const),
-    detail: (projectId: string, leadId: string) =>
-      ["projects", projectId, "leads", leadId] as const,
   },
 
   interactions: {

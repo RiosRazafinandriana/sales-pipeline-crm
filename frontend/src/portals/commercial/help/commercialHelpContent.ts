@@ -1,7 +1,6 @@
 export type HelpCategoryId =
   | "demarrer"
   | "actions"
-  | "leads"
   | "pipeline"
   | "devis"
   | "agenda"
@@ -46,11 +45,6 @@ export const helpCategories: Array<{
     id: "actions",
     label: "Mes actions",
     description: "Traiter les priorités, appels et rappels.",
-  },
-  {
-    id: "leads",
-    label: "Suivre les leads",
-    description: "Qualifier une opportunité et collaborer.",
   },
   {
     id: "pipeline",
@@ -153,37 +147,11 @@ export const helpArticles: HelpArticle[] = [
     mobileNote: "L’enregistrement des deux voix n’est pas pris en charge sur mobile. Vous pouvez toujours saisir le résultat de l’appel.",
     appPath: "/commercial/dashboard",
     appLabel: "Traiter un appel",
-    nextArticleId: "suivre-un-lead",
+    nextArticleId: "comprendre-le-pipeline-commercial",
     captures: [
       {
         src: "/help-captures/traiter-un-appel-desktop.png",
         alt: "Capture de l’action d’appel avec le résultat de l’appel et le commentaire de suivi",
-        label: "Capture bureau",
-      },
-    ],
-  },
-  {
-    id: "suivre-un-lead",
-    categoryId: "leads",
-    title: "Lire et suivre la fiche d’un lead",
-    summary: "Centralisez le contexte, les interactions et le statut d’une opportunité.",
-    objective: "Prendre une décision en connaissant l’historique complet du prospect.",
-    keywords: ["lead", "prospect", "fiche", "historique", "pipeline", "commentaire"],
-    steps: [
-      "Ouvrez « Leads » ou sélectionnez une carte dans le Pipeline commercial.",
-      "Vérifiez les coordonnées, la qualification, le score et le potentiel du prospect.",
-      "Lisez les derniers commentaires et interactions avant de contacter le prospect.",
-      "Ajoutez votre commentaire puis réalisez l’action proposée depuis la fiche.",
-    ],
-    expected: "La fiche explique clairement la dernière action réalisée et la prochaine étape attendue.",
-    tip: "Le Pipeline indique l’étape de vente ; Mes actions indique ce que vous devez faire maintenant.",
-    appPath: "/commercial/leads",
-    appLabel: "Ouvrir les Leads",
-    nextArticleId: "comprendre-le-pipeline-commercial",
-    captures: [
-      {
-        src: "/help-captures/suivre-un-lead-desktop.png",
-        alt: "Capture de la fiche lead avec historique, commentaires et actions",
         label: "Capture bureau",
       },
     ],

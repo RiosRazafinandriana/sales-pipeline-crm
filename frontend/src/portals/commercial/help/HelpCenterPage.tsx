@@ -13,7 +13,6 @@ import {
   Monitor,
   Search,
   Settings,
-  Users,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -30,7 +29,6 @@ import styles from "./HelpCenterPage.module.css";
 const categoryIcons: Record<HelpCategoryId, typeof BookOpen> = {
   demarrer: Monitor,
   actions: ListChecks,
-  leads: Users,
   pipeline: Columns3,
   devis: FileText,
   agenda: CalendarDays,

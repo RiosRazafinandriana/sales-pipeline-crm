@@ -1812,9 +1812,6 @@ export default function CommercialDashboardPage() {
             publicQuoteLinkLoading={
               publicLinkLoadingId === detailsLead.quote?.id
             }
-            onOpenFullLead={() =>
-              navigate(`/commercial/leads/${detailsLead.id}`)
-            }
           />
         </Suspense>
       )}

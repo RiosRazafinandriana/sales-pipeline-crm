@@ -108,7 +108,6 @@ type LeadDetailsDialogProps = {
   onRetryInteractions: () => void;
   onDownloadQuote: () => void;
   publicQuoteLinkLoading: boolean;
-  onOpenFullLead: () => void;
 };
 
 function getInitials(value: string): string {
@@ -178,7 +177,6 @@ export function LeadDetailsDialog({
   onRetryInteractions,
   onDownloadQuote,
   publicQuoteLinkLoading,
-  onOpenFullLead,
 }: LeadDetailsDialogProps) {
   const [comment, setComment] = useState("");
   const [linkCopyState, setLinkCopyState] = useState<
@@ -712,11 +710,6 @@ export function LeadDetailsDialog({
               )}
             </section>
 
-            <footer className={styles.detailsFooter}>
-              <button type="button" onClick={onOpenFullLead}>
-                Ouvrir la fiche complète
-              </button>
-            </footer>
           </main>
 
           <aside className={styles.commentsPanel}>

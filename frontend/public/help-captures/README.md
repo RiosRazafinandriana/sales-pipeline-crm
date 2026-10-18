@@ -7,7 +7,6 @@ Fichiers attendus:
 - `prise-en-main-desktop.png`
 - `priorites-du-jour-desktop.png`
 - `traiter-un-appel-desktop.png`
-- `suivre-un-lead-desktop.png`
 - `pipeline-commercial-debut-desktop.png`
 - `pipeline-commercial-suite-desktop.png`
 - `creer-et-envoyer-un-devis-desktop.png`

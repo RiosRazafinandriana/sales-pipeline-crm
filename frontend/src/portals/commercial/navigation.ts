@@ -5,7 +5,6 @@ import {
   CircleHelp,
   ListChecks,
   Settings,
-  Users,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/shared/constants/permissions";
@@ -22,12 +21,6 @@ export const commercialNavigation: CommercialNavigationItem[] = [
     label: "Mes actions",
     to: "/commercial/dashboard",
     icon: ListChecks,
-  },
-  {
-    label: "Leads",
-    to: "/commercial/leads",
-    icon: Users,
-    permission: "leads:read",
   },
   {
     label: "Devis",

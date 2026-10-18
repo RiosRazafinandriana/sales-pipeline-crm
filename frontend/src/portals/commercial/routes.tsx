@@ -20,12 +20,8 @@ export const commercialRoutes = {
       ),
     },
     {
-      path: "leads",
-      element: lazyRouteElement(() => import("./leads/LeadsPage")),
-    },
-    {
-      path: "leads/:leadId",
-      element: lazyRouteElement(() => import("./leads/LeadDetailsPage")),
+      path: "leads/*",
+      element: <Navigate to="/commercial/dashboard?view=pipeline" replace />,
     },
     {
       path: "devis",
