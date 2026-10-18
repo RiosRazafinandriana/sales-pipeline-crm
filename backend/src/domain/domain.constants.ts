@@ -42,7 +42,6 @@ export enum Transition {
 
   // À relancer
   A_RELANCER_VERS_A_REPONDU = `${Column.A_RELANCER} - ${Column.A_REPONDU}`,
-  A_RELANCER_VERS_DEVIS_ENVOYE = `${Column.A_RELANCER} - ${Column.DEVIS_ENVOYE}`, // n'est pas implémentée délibérément pour le moment
   A_RELANCER_VERS_PERDU = `${Column.A_RELANCER} - ${Column.PERDU}`,
 }
 
