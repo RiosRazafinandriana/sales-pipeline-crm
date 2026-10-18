@@ -1,8 +1,8 @@
 import styles from "./ClientDashboardPage.module.css";
-import ActivityChart from "./widgets/ActivityChart/ActivityChart";
 import LeadsTable from "./widgets/LeadsTable/LeadsTable";
 import PipelineChart from "./widgets/PipelineChart/PipelineChart";
-import SummaryPanel from "./widgets/SummaryPanel/SummaryPanel";
+import QuotePerformanceChart from "./widgets/QuotePerformance/QuotePerformanceChart";
+import QuotePerformanceSummary from "./widgets/QuotePerformance/QuotePerformanceSummary";
 import StatsGrid from "./widgets/StatsGrid/StatsGrid";
 import { ScaleLoader } from "react-spinners";
 import { useState } from "react";
@@ -38,8 +38,8 @@ export default function ClientDashboardPage() {
 
         <div className={styles.analyticsGrid}>
           <PipelineChart />
-          <ActivityChart />
-          <SummaryPanel />
+          <QuotePerformanceChart />
+          <QuotePerformanceSummary />
         </div>
       </div>
     </section>

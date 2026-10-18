@@ -38,21 +38,9 @@ export const clientRoutes = {
           ),
         },
         {
-          path: "automations",
-          element: lazyRouteElement(
-            () => import("./automations/AutomationsListPage"),
-          ),
-        },
-        {
           path: "automations/policy",
           element: lazyRouteElement(
             () => import("./automations/FollowUpPolicyPage"),
-          ),
-        },
-        {
-          path: "automations/:automationId",
-          element: lazyRouteElement(
-            () => import("./automations/AutomationDetailPage"),
           ),
         },
       ],

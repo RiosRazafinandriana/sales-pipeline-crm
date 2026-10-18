@@ -368,51 +368,6 @@ CREATE TABLE IF NOT EXISTS "relances" (
     "updated_at" TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE IF NOT EXISTS "make_automations" (
-    -- Identifiants
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    scenario_id VARCHAR(255) UNIQUE NOT NULL, -- L'ID du scénario sur Make (ex: 123456)
-    
-    -- Informations de base
-    name VARCHAR(255) NOT NULL,              
-    description TEXT,                       
-    folder_name VARCHAR(255),               
-    project_id UUID REFERENCES "projects"("id") ON DELETE CASCADE,
-    -- État et Configuration
-    is_active BOOLEAN DEFAULT true,          
-    webhook_url TEXT,                        
-    
-  
-    last_run_at TIMESTAMPTZ,               
-    last_status VARCHAR(50),                 
-    error_message TEXT,                     
-	
-    
-    -- Horodatage Supabase
-    created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-    updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
--- Schéma proposé pour la table `automation_logs`
--- Gardez l'upsert sur `imt_id` tel qu'utilisé par le backend.
-
-CREATE TABLE IF NOT EXISTS automation_logs (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  imt_id VARCHAR(255) UNIQUE NOT NULL,
-  execution_id VARCHAR(255) NOT NULL,
-  scenario_id VARCHAR(255),
-  scenario_name VARCHAR(255),
-  event_type VARCHAR(255),
-  status_code INTEGER,
-  timestamp_utc TIMESTAMPTZ NOT NULL,
-  duration_ms INTEGER DEFAULT 0,
-  operations_consumed INTEGER DEFAULT 0,
-  transfer_bytes BIGINT DEFAULT 0,
-  error_details TEXT,
-  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
-  updated_at TIMESTAMPTZ DEFAULT now() NOT NULL
-);
-
 -- 1. Création de la table pour les comptes e-mail
 CREATE TABLE IF NOT EXISTS public.mail_accounts (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -507,15 +462,6 @@ CREATE INDEX IF NOT EXISTS idx_quote_payments_quote_paid_at ON quote_payments (d
 CREATE INDEX IF NOT EXISTS idx_devis_payment_follow_up ON devis (payment_status, last_payment_at DESC)
 	WHERE devis_status IN ('signé', 'payé');
 
--- Index pour accélérer les recherches par statut Make.
--- Cet index est protégé par IF NOT EXISTS pour garantir l'idempotence du script.
-CREATE INDEX IF NOT EXISTS idx_make_automations_status ON public.make_automations(last_status);
-CREATE INDEX IF NOT EXISTS idx_automation_logs_timestamp_utc ON automation_logs (timestamp_utc);
-CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_id ON automation_logs (scenario_id);
--- Vue journée du portail client : logs d'un scénario sur une plage horaire.
-CREATE INDEX IF NOT EXISTS idx_automation_logs_scenario_timestamp ON automation_logs (scenario_id, timestamp_utc);
--- Résolution d'un scénario par son projet (isolation tenant).
-CREATE INDEX IF NOT EXISTS idx_make_automations_project ON public.make_automations (project_id);
 CREATE INDEX IF NOT EXISTS "idx_qualified_leads_project_status" ON "qualified_leads"("project_id", "lead_status");
 CREATE INDEX IF NOT EXISTS "idx_qualified_leads_treatment_expiry"
 	ON "qualified_leads"("treatment_expires_at")

@@ -49,24 +49,6 @@ export const queryKeys = {
     list: (projectId: string) => ["projects", projectId, "services"] as const,
   },
 
-  automations: {
-    all: (projectId: string) => ["projects", projectId, "automations"] as const,
-    list: (projectId: string) =>
-      ["projects", projectId, "automations", "list"] as const,
-    detail: (projectId: string, automationId: string, day?: string) =>
-      day
-        ? (["projects", projectId, "automations", automationId, day] as const)
-        : (["projects", projectId, "automations", automationId] as const),
-    logs: (projectId: string, range?: string) =>
-      range
-        ? (["projects", projectId, "automations", "logs", range] as const)
-        : (["projects", projectId, "automations", "logs"] as const),
-    summary: (projectId: string, range?: string) =>
-      range
-        ? (["projects", projectId, "automations", "summary", range] as const)
-        : (["projects", projectId, "automations", "summary"] as const),
-  },
-
   activities: {
     all: (projectId: string) => ["projects", projectId, "activities"] as const,
     list: (projectId: string) =>

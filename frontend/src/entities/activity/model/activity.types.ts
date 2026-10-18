@@ -21,4 +21,25 @@ export type DashboardStats = {
     chartPoints: number[];
   };
   commerciauxCount: number;
+  quotePerformance: {
+    monthly: Array<{
+      month: string;
+      sentCount: number;
+      sentAmount: number;
+      signedCount: number;
+      signedAmount: number;
+    }>;
+    conversion: {
+      currentRate: number | null;
+      previousRate: number | null;
+      evolutionPercentage: number | null;
+      signedCount: number;
+      sentCount: number;
+    };
+    pending: {
+      count: number;
+      amount: number;
+      oldestSentAt: string | null;
+    };
+  };
 };

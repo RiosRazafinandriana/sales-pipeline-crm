@@ -12,6 +12,11 @@ type StatsGridProps = {
 
 const DEFAULT_CHANGE = "+ 0 %";
 
+function formatChange(value: number): string {
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toLocaleString("fr-FR")} %`;
+}
+
 const fallbackPoints = {
   nouveauxLeads: [17, 21, 20, 28, 25, 31, 29, 36, 34, 39, 35, 43, 40],
   agents: [21, 24, 22, 27, 25, 29, 26, 32, 30, 36, 33, 38, 35],
@@ -26,9 +31,9 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
 
   return [
     {
-      title: "C.A potentiel",
+      title: "Montant potentiel",
       value: formatCurrency(stats.chiffreAffaires.currentValue),
-      change: `+${stats.chiffreAffaires.evolutionPercentage} %`,
+      change: formatChange(stats.chiffreAffaires.evolutionPercentage),
       icon: Banknote,
       tone: "violet",
       points: stats.chiffreAffaires.chartPoints,
@@ -36,7 +41,7 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
     {
       title: "Nouveaux leads",
       value: String(newLead.total),
-      change: `+${newLead.evolutionPercentage} %`,
+      change: formatChange(newLead.evolutionPercentage),
       icon: Magnet,
       tone: "blue",
       points: newLead.chartPoints.length
@@ -46,7 +51,7 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
     {
       title: "Devis en cours",
       value: String(stats.devisEnvoyes.currentValue),
-      change: `+${stats.devisEnvoyes.evolutionPercentage} %`,
+      change: formatChange(stats.devisEnvoyes.evolutionPercentage),
       icon: Send,
       tone: "cyan",
       points: stats.devisEnvoyes.chartPoints,
@@ -54,15 +59,15 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
     {
       title: "Devis signés",
       value: String(stats.devisAcceptes.currentValue),
-      change: `+${stats.devisAcceptes.evolutionPercentage} %`,
+      change: formatChange(stats.devisAcceptes.evolutionPercentage),
       icon: FileCheck,
       tone: "emerald",
       points: stats.devisAcceptes.chartPoints,
     },
     {
       title: "Devis rejetés",
-      value: String(stats.devisAcceptes.currentValue),
-      change: `+${stats.devisAcceptes.evolutionPercentage} %`,
+      value: String(stats.devisRefuses.currentValue),
+      change: formatChange(stats.devisRefuses.evolutionPercentage),
       icon: FileX,
       tone: "rose",
       points: stats.devisRefuses.chartPoints,
