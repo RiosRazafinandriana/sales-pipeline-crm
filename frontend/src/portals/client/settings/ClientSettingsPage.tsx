@@ -170,7 +170,7 @@ export default function ClientSettingsPage() {
               }
             }}
           >
-            <option value="ringover">Ringover intégré</option>
+            <option value="fake_softphone">Softphone de démonstration</option>
             <option value="browser_recording">Casque + enregistrement navigateur</option>
           </select>
         </section>

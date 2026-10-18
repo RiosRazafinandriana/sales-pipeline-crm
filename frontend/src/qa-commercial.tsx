@@ -50,7 +50,7 @@ const mockProject: ProjectContextValue = {
       name: "Monetiq Flow",
       slug: "monetiq-flow",
       status: "active",
-      callingMode: "ringover",
+      callingMode: "fake_softphone",
     },
   ],
   currentProject: {
@@ -58,7 +58,7 @@ const mockProject: ProjectContextValue = {
     name: "Monetiq Flow",
     slug: "monetiq-flow",
     status: "active",
-    callingMode: "ringover",
+    callingMode: "fake_softphone",
   },
   loading: false,
   error: null,

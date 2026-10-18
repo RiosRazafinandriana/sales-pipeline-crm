@@ -61,7 +61,7 @@ export class ProjectsService {
   async updateCallingMode(
     accountId: string,
     projectId: string,
-    callingMode: 'ringover' | 'browser_recording',
+    callingMode: 'fake_softphone' | 'browser_recording',
   ): Promise<ProjectDto> {
     await this.requireOwnedProject(accountId, projectId);
     return new ProjectDto(

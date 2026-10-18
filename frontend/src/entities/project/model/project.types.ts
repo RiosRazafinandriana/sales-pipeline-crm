@@ -3,5 +3,5 @@ export type Project = {
   name: string;
   slug: string;
   status: string;
-  callingMode: "ringover" | "browser_recording";
+  callingMode: "fake_softphone" | "browser_recording";
 };

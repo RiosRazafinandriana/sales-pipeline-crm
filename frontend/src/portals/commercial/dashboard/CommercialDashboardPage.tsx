@@ -119,9 +119,9 @@ const QuoteCreationDialog = lazy(() =>
     default: module.QuoteCreationDialog,
   })),
 );
-const RingoverDialer = lazy(() =>
-  import("@/features/calling/RingoverDialer").then((module) => ({
-    default: module.RingoverDialer,
+const FakeSoftphone = lazy(() =>
+  import("@/features/calling/FakeSoftphone").then((module) => ({
+    default: module.FakeSoftphone,
   })),
 );
 
@@ -300,7 +300,7 @@ export default function CommercialDashboardPage() {
   const [bucketFilter, setBucketFilter] = useState<BucketFilter>("all");
   const [priorityOnly, setPriorityOnly] = useState(false);
   const [dialog, setDialog] = useState<ActionDialogState | null>(null);
-  const [ringoverAction, setRingoverAction] =
+  const [callAction, setCallAction] =
     useState<ActionDialogState | null>(null);
   const [quoteLead, setQuoteLead] = useState<CommercialLead | null>(null);
   const [transitionCue, setTransitionCue] = useState<TransitionCue | null>(
@@ -617,7 +617,7 @@ export default function CommercialDashboardPage() {
       );
       return;
     }
-    setRingoverAction({
+    setCallAction({
       lead,
       action: cloneCommercialActionWithKind(
         action,
@@ -1816,30 +1816,34 @@ export default function CommercialDashboardPage() {
         </Suspense>
       )}
 
-      {ringoverAction && (
+      {callAction && (
         <Suspense fallback={null}>
           {currentProject?.callingMode === "browser_recording" ? (
             <BrowserCallRecorder
-              leadId={ringoverAction.lead.id}
-              contactName={ringoverAction.lead.company}
-              phone={ringoverAction.lead.phone}
-              onCancel={() => setRingoverAction(null)}
+              leadId={callAction.lead.id}
+              contactName={callAction.lead.company}
+              phone={callAction.lead.phone}
+              onCancel={() => setCallAction(null)}
               onFinished={({ sessionId, durationSeconds }) => {
-                setRingoverAction(null);
+                setCallAction(null);
                 setDialog({
-                  ...ringoverAction,
+                  ...callAction,
                   recordingSessionId: sessionId,
                   recordedDurationSeconds: durationSeconds,
                 });
               }}
             />
           ) : (
-            <RingoverDialer
-              contactName={ringoverAction.lead.company}
-              phone={ringoverAction.lead.phone}
-              onClose={() => {
-                setRingoverAction(null);
-                setDialog(ringoverAction);
+            <FakeSoftphone
+              contactName={callAction.lead.company}
+              phone={callAction.lead.phone}
+              onCancel={() => setCallAction(null)}
+              onFinished={({ durationSeconds }) => {
+                setCallAction(null);
+                setDialog({
+                  ...callAction,
+                  recordedDurationSeconds: durationSeconds,
+                });
               }}
             />
           )}

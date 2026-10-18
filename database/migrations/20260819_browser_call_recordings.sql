@@ -1,6 +1,6 @@
 ALTER TABLE projects
-  ADD COLUMN IF NOT EXISTS calling_mode TEXT NOT NULL DEFAULT 'ringover'
-  CHECK (calling_mode IN ('ringover', 'browser_recording'));
+  ADD COLUMN IF NOT EXISTS calling_mode TEXT NOT NULL DEFAULT 'fake_softphone'
+  CHECK (calling_mode IN ('fake_softphone', 'browser_recording'));
 
 CREATE TABLE IF NOT EXISTS call_recordings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

@@ -120,7 +120,7 @@ export class ProjectsRepository {
 
   async updateCallingMode(
     projectId: string,
-    callingMode: 'ringover' | 'browser_recording',
+    callingMode: 'fake_softphone' | 'browser_recording',
   ): Promise<ProjectRecord> {
     const { data, error } = await this.supabase
       .from('projects')

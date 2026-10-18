@@ -1,0 +1,202 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: var(--bg-overlay);
+  backdrop-filter: blur(4px);
+}
+
+.softphone {
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card-elevated);
+  box-shadow: var(--shadow-lg);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.header div {
+  display: grid;
+  gap: 2px;
+}
+
+.header small {
+  color: var(--text-muted);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.header strong {
+  font-family: var(--font-heading);
+}
+
+.header button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+}
+
+.header button:hover:not(:disabled),
+.header button:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--border-default);
+  outline: none;
+  background: var(--bg-hover);
+}
+
+.header button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.contact {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 30px 20px 24px;
+  text-align: center;
+}
+
+.avatar {
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 7px;
+  color: var(--text-inverse);
+  border-radius: 50%;
+  background: var(--brand-green);
+  font-family: var(--font-heading);
+  font-size: 25px;
+  font-weight: 800;
+}
+
+.contact h2,
+.contact p {
+  margin: 0;
+}
+
+.contact h2 {
+  font-family: var(--font-heading);
+  font-size: 20px;
+}
+
+.contact p {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.status {
+  min-height: 22px;
+  margin-top: 6px;
+  color: var(--brand-green-light);
+  font-size: 12px;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  justify-content: center;
+  gap: 9px;
+  padding: 0 20px 22px;
+}
+
+.keypad button {
+  width: 48px;
+  height: 48px;
+  color: var(--text-primary);
+  cursor: pointer;
+  border: 1px solid var(--border-default);
+  border-radius: 50%;
+  background: var(--bg-muted);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.controls {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 12px 16px 22px;
+}
+
+.controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  cursor: pointer;
+  border: 0;
+  font-weight: 800;
+}
+
+.callButton,
+.hangupButton {
+  min-height: 48px;
+  padding: 0 20px;
+  color: #fff;
+  border-radius: 999px;
+}
+
+.callButton {
+  background: var(--brand-green);
+}
+
+.hangupButton {
+  flex-direction: column;
+  width: 66px;
+  height: 66px;
+  padding: 0;
+  background: var(--status-danger);
+  font-size: 9px;
+}
+
+.secondaryButton {
+  flex-direction: column;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  color: var(--text-primary);
+  border-radius: 50%;
+  background: var(--bg-muted);
+  font-size: 9px;
+}
+
+.secondaryButton[aria-pressed="true"] {
+  color: var(--text-inverse);
+  background: var(--brand-green);
+}
+
+.softphone footer {
+  padding: 11px 16px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-muted);
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: center;
+}

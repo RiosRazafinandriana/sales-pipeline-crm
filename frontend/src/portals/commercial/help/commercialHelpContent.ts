@@ -133,7 +133,7 @@ export const helpArticles: HelpArticle[] = [
     keywords: ["appel", "nrp", "rappel", "telephone", "resultat appel", "enregistrement", "casque", "audio", "pipeline"],
     steps: [
       "Depuis Mes actions, la fiche lead ou une carte du Pipeline commercial, cliquez sur « Appeler ».",
-      "Si Ringover est activé pour le projet, utilisez le dialer intégré. Sinon, cliquez sur « Autoriser et enregistrer » dans la fenêtre d’enregistrement.",
+      "Si le softphone de démonstration est activé, simulez l’appel puis raccrochez. Sinon, cliquez sur « Autoriser et enregistrer » dans la fenêtre d’enregistrement.",
       "Autorisez le microphone, choisissez l’onglet ou le logiciel d’appel et activez le partage de son audio. Les indicateurs « Microphone » et « Audio partagé » deviennent verts lorsque les deux voix peuvent être enregistrées.",
       "Dès que les sources sont autorisées, l’enregistrement et le chronomètre commencent. Démarrez alors l’appel dans votre outil ; les quelques secondes de silence avant la réponse sont conservées sans empêcher l’enregistrement.",
       "À la fin, cliquez sur « Appel terminé ». En cas de refus d’autorisation ou si le lead n’a pas encore un identifiant exploitable, vous pouvez poursuivre sans envoi serveur et qualifier quand même l’appel.",

@@ -1022,16 +1022,17 @@ L’action est accessible depuis **Mes actions**, la fiche du lead et les cartes
 de la vue **Pipeline commercial**. Quel que soit le point d’entrée, Monetiq
 Flow applique le mode de téléphonie configuré pour le projet actif.
 
-## 19.2 Mode Ringover intégré
+## 19.2 Softphone de démonstration
 
-Lorsque le projet utilise Ringover, le dialer intégré s’ouvre avec le numéro
-du prospect. À la fermeture du dialer, Monetiq Flow affiche le formulaire de
-résultat d’appel.
+Lorsque le projet utilise le softphone de démonstration, une interface visuelle
+s’ouvre avec le numéro du prospect. Elle simule la sonnerie, la connexion et la
+durée, mais n’émet aucun appel réel. Après avoir raccroché, Monetiq Flow affiche
+le formulaire de résultat d’appel.
 
 ## 19.3 Mode casque avec enregistrement navigateur
 
-Lorsque Ringover est désactivé pour le projet, une fenêtre d’enregistrement
-s’ouvre. Ce mode est prévu pour Chrome ou Edge sur ordinateur.
+Lorsque l’enregistrement navigateur est activé pour le projet, une fenêtre
+d’enregistrement s’ouvre. Ce mode est prévu pour Chrome ou Edge sur ordinateur.
 
 Le commercial doit :
 

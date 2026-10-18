@@ -4,7 +4,7 @@ export interface ProjectRecord {
   project_name: string;
   project_slug: string;
   status: string;
-  calling_mode: 'ringover' | 'browser_recording';
+  calling_mode: 'fake_softphone' | 'browser_recording';
 }
 
 export class ProjectDto {
@@ -12,7 +12,7 @@ export class ProjectDto {
   name: string;
   slug: string;
   status: string;
-  callingMode: 'ringover' | 'browser_recording';
+  callingMode: 'fake_softphone' | 'browser_recording';
 
   constructor(project: ProjectRecord) {
     this.id = project.id;

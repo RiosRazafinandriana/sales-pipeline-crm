@@ -19,7 +19,7 @@ describe('CallRecordingsService', () => {
   };
 
   function setup(
-    callingMode: 'ringover' | 'browser_recording' = 'browser_recording',
+    callingMode: 'fake_softphone' | 'browser_recording' = 'browser_recording',
   ) {
     const repository = {
       findLead: jest
@@ -66,7 +66,7 @@ describe('CallRecordingsService', () => {
       commercial_id: user.id,
     });
 
-    const disabled = setup('ringover');
+    const disabled = setup('fake_softphone');
     await expect(
       disabled.service.createSession('lead-1', user),
     ).rejects.toBeInstanceOf(BadRequestException);

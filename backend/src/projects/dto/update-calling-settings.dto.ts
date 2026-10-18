@@ -1,6 +1,6 @@
 import { IsIn } from 'class-validator';
 
 export class UpdateCallingSettingsDto {
-  @IsIn(['ringover', 'browser_recording'])
-  callingMode!: 'ringover' | 'browser_recording';
+  @IsIn(['fake_softphone', 'browser_recording'])
+  callingMode!: 'fake_softphone' | 'browser_recording';
 }
