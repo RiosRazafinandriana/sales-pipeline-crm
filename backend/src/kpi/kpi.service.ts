@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { KpiRepository, DevisKpiRow } from './kpi.repository';
-import { KpiDashboardDto } from './dto/kpi-dashboard.dto';
+import { KpiDashboardDto, QuotePerformance } from './dto/kpi-dashboard.dto';
 import {
   generateLast12MonthKeys,
   calculateChartAndEvolution,
@@ -44,7 +44,89 @@ export class KpiService {
     const stats = this.computeDevisStats(devisRows, clesMois);
     const newLead = this.computeNewLeadStat(leadsRows, clesMois);
 
-    return { stats, newLead, commerciauxCount };
+    const quotePerformance = this.computeQuotePerformance(devisRows, clesMois);
+
+    return { stats, newLead, commerciauxCount, quotePerformance };
+  }
+
+  private computeQuotePerformance(
+    devisRows: DevisKpiRow[],
+    monthKeys: string[],
+  ): QuotePerformance {
+    const monthly = monthKeys.map((month) => ({
+      month,
+      sentCount: 0,
+      sentAmount: 0,
+      signedCount: 0,
+      signedAmount: 0,
+    }));
+    const byMonth = new Map(monthly.map((item) => [item.month, item]));
+    let pendingCount = 0;
+    let pendingAmount = 0;
+    let oldestSentAt: string | null = null;
+
+    for (const quote of devisRows) {
+      const amount = Number(quote.amount_ttc || 0);
+      const sentMonth = this.monthKey(quote.sent_at);
+      const signedMonth = this.monthKey(quote.signed_at);
+
+      if (sentMonth) {
+        const bucket = byMonth.get(sentMonth);
+        if (bucket) {
+          bucket.sentCount += 1;
+          bucket.sentAmount += amount;
+        }
+      }
+
+      if (
+        signedMonth &&
+        (quote.devis_status === StatutDevis.SIGNE ||
+          quote.devis_status === StatutDevis.PAYE)
+      ) {
+        const bucket = byMonth.get(signedMonth);
+        if (bucket) {
+          bucket.signedCount += 1;
+          bucket.signedAmount += amount;
+        }
+      }
+
+      if (quote.devis_status === StatutDevis.ENVOYE) {
+        pendingCount += 1;
+        pendingAmount += amount;
+        if (quote.sent_at && (!oldestSentAt || quote.sent_at < oldestSentAt)) {
+          oldestSentAt = quote.sent_at;
+        }
+      }
+    }
+
+    const current = monthly.at(-1);
+    const previous = monthly.at(-2);
+    const rate = (sent: number, signed: number) =>
+      sent > 0 ? Number(((signed / sent) * 100).toFixed(1)) : null;
+    const currentRate = rate(
+      current?.sentCount ?? 0,
+      current?.signedCount ?? 0,
+    );
+    const previousRate = rate(
+      previous?.sentCount ?? 0,
+      previous?.signedCount ?? 0,
+    );
+    const evolutionPercentage =
+      currentRate === null || previousRate === null
+        ? null
+        : Number((currentRate - previousRate).toFixed(1));
+
+    return {
+      monthly,
+      conversion: {
+        currentRate,
+        previousRate,
+        evolutionPercentage,
+        signedCount: current?.signedCount ?? 0,
+        sentCount: current?.sentCount ?? 0,
+      },
+      pending: { count: pendingCount, amount: pendingAmount, oldestSentAt },
+    };
   }
 
   private computeDevisStats(
@@ -69,7 +151,9 @@ export class KpiService {
       const montant = Number(devis.amount_ttc || 0);
       const estRefuse = devis.devis_status === StatutDevis.REFUSE;
       const estEnvoye = devis.devis_status === StatutDevis.ENVOYE;
-      const estSigne = devis.devis_status === StatutDevis.SIGNE;
+      const estSigne =
+        devis.devis_status === StatutDevis.SIGNE ||
+        devis.devis_status === StatutDevis.PAYE;
 
       // Le total et le CA excluent les devis refusés.
       if (!estRefuse) {
@@ -95,7 +179,10 @@ export class KpiService {
     const caCalc = calculateChartAndEvolution(structureCa, clesMois);
     const totalCalc = calculateChartAndEvolution(structureTotal, clesMois);
     const envoyesCalc = calculateChartAndEvolution(structureEnvoyes, clesMois);
-    const acceptesCalc = calculateChartAndEvolution(structureAcceptes, clesMois);
+    const acceptesCalc = calculateChartAndEvolution(
+      structureAcceptes,
+      clesMois,
+    );
     const refusesCalc = calculateChartAndEvolution(structureRefuses, clesMois);
 
     return {

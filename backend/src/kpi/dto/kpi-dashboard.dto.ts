@@ -21,10 +21,35 @@ export interface NewLeadStat {
   chartPoints: number[];
 }
 
+export interface QuotePerformanceMonth {
+  month: string;
+  sentCount: number;
+  sentAmount: number;
+  signedCount: number;
+  signedAmount: number;
+}
+
+export interface QuotePerformance {
+  monthly: QuotePerformanceMonth[];
+  conversion: {
+    currentRate: number | null;
+    previousRate: number | null;
+    evolutionPercentage: number | null;
+    signedCount: number;
+    sentCount: number;
+  };
+  pending: {
+    count: number;
+    amount: number;
+    oldestSentAt: string | null;
+  };
+}
+
 // Réponse complète permettant au frontend de construire toutes les cards
 // du dashboard en un seul appel API.
 export interface KpiDashboardDto {
   stats: KpiStats;
   newLead: NewLeadStat;
   commerciauxCount: number;
+  quotePerformance: QuotePerformance;
 }

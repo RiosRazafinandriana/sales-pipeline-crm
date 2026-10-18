@@ -7,7 +7,6 @@ import { ConfigModule } from '@nestjs/config';
 import { AuthModule } from './auth/auth.module';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuthGuard } from './auth/auth.guard';
-import { AutomationLogsModule } from './automation/automation-logs.module';
 import { QualifiedLeadsModule } from './qualified-leads/qualified-leads.module';
 import { ProjectsModule } from './projects/projects.module';
 import { KpiModule } from './kpi/kpi.module';
@@ -30,7 +29,6 @@ import { CallRecordingsModule } from './call-recordings/call-recordings.module';
     DevisModule,
     SupabaseModule,
     AuthModule,
-    AutomationLogsModule,
     QualifiedLeadsModule,
     ProjectsModule,
     KpiModule,

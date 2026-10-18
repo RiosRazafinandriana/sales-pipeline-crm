@@ -28,17 +28,6 @@ Tout `projectId`, `leadId` ou `quoteId` qui arrive par la query, l'URL ou le bod
 
 Le même service d'insertion est aussi utilisé pour tracer un message après `POST /api/commercial/mail/send` : l'envoi du mail est bien attribué à l'utilisateur authentifié, mais le rattachement de l'interaction au lead reste sans contrôle tenant.
 
-### Aucun contrôle de rôle sur les métriques historiques
-
-`src/automation/automation-logs.controller.ts` n'a **ni `@UseGuards(RolesGuard)` ni `@Roles()`**. Seul l'`AuthGuard` global s'applique, donc tout utilisateur authentifié y accède, client comme commercial.
-
-- `GET /api/automation-metrics` et `/summary` : `projectId` est optionnel ; l'omettre renvoie les métriques tous projets confondus. Même présent, il n'est pas contrôlé avec `requireAccessibleProject`.
-- `POST /api/automation-metrics/sync` : déclenche une synchronisation Make sans aucun contrôle de rôle.
-
-Le `RolesGuard` bloque par défaut quand aucun rôle n'est déclaré, mais seulement s'il est branché. Ici il ne l'est pas, donc cette protection ne joue pas.
-
----
-
 ## 2. Intégrité des transitions kanban
 
 ### Appels internes du moteur de transition
@@ -144,11 +133,3 @@ Postgres réelle.
 Le lint complet en lecture seule (`eslint "{src,apps,libs,test}/**/*.ts"`, sans `--fix`) remonte 537 problèmes : 535 erreurs et 2 avertissements. Il inclut une erreur de configuration parce que `test/app.e2e-spec.ts` n'est pas inclus dans le projet TypeScript utilisé par ESLint.
 
 Le script `npm run lint` applique directement `--fix`, et aucune configuration CI n'est versionnée dans le dépôt. Tant que le lint reste massivement rouge et qu'aucune vérification non destructive ne bloque les régressions, il ne joue pas son rôle de garde-fou.
-
----
-
-## 6. Automatisations
-
-Le cron horaire appelle `syncMakeLogs(2)`, mais le paramètre `lookbackHours` n'est plus utilisé : chaque synchronisation recharge deux mois de logs pour chaque scénario actif. Outre l'erreur `no-unused-vars`, ce comportement augmente inutilement le volume d'appels Make et de données retraitées.
-
-La migration `20260805_automation_day_indexes.sql` indique que l'index simple sur `scenario_id` devient redondant après la création de l'index composite, mais reporte explicitement sa suppression. La migration et `database/schema.sql` sont alignés en conservant encore les deux. Il reste à décider si le coût d'écriture justifie de supprimer l'index simple, puis à appliquer cette décision dans une nouvelle migration et dans le schéma canonique.
