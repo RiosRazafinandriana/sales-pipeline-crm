@@ -16,7 +16,7 @@
 
 .eyebrow {
   color: var(--brand-green-light);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -35,7 +35,7 @@
   max-width: 620px;
   margin: 8px 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.55;
 }
 
@@ -84,7 +84,7 @@
   max-width: 520px;
   margin: 8px auto 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.6;
 }
 
@@ -95,7 +95,7 @@
   border: 1px solid var(--border-default);
   border-radius: 999px;
   background: var(--bg-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 

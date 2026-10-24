@@ -43,7 +43,7 @@
   border: 1px solid color-mix(in srgb, var(--status-danger) 26%, transparent);
   border-radius: 999px;
   background: var(--status-danger-bg);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -58,7 +58,7 @@
 .panel p {
   margin: 12px auto 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.65;
 }
 
@@ -78,7 +78,7 @@
   padding: 0 15px;
   cursor: pointer;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   text-decoration: none;
 }

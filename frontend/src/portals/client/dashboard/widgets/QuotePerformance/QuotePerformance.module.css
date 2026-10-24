@@ -9,33 +9,33 @@
 .chartPanel { padding: 18px; min-width: 0; }
 .heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .heading h2 { margin: 0; color: var(--text-primary); font-family: var(--font-heading); font-size: 14px; }
-.heading p { margin: 4px 0 0; color: var(--text-muted); font-size: 10px; }
+.heading p { margin: 4px 0 0; color: var(--text-muted); font-size: 12px; }
 .modeSwitch { display: inline-flex; padding: 2px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-muted); }
-.modeSwitch button { padding: 5px 8px; border: 0; border-radius: var(--radius-xs); color: var(--text-muted); background: transparent; cursor: pointer; font-size: 9px; font-weight: 700; }
+.modeSwitch button { padding: 5px 8px; border: 0; border-radius: var(--radius-xs); color: var(--text-muted); background: transparent; cursor: pointer; font-size: 11px; font-weight: 700; }
 .modeSwitch .active { color: var(--text-primary); background: var(--bg-card-elevated); box-shadow: var(--shadow-sm); }
-.legend { display: flex; justify-content: flex-end; gap: 14px; margin-top: 10px; color: var(--text-secondary); font-size: 9px; }
+.legend { display: flex; justify-content: flex-end; gap: 14px; margin-top: 10px; color: var(--text-secondary); font-size: 11px; }
 .legend span { display: inline-flex; align-items: center; gap: 5px; }
 .legend i { width: 8px; height: 8px; border-radius: 50%; }
 .sentMarker { background: var(--status-new); }
 .signedMarker { background: var(--status-success); }
 .chart { display: block; width: 100%; min-height: 176px; margin-top: 2px; overflow: visible; }
 .gridLine { stroke: var(--border-subtle); stroke-width: 1; }
-.axisText { fill: var(--text-muted); font-size: 8px; text-transform: capitalize; }
+.axisText { fill: var(--text-muted); font-size: 10px; text-transform: capitalize; }
 .sentLine, .signedLine { fill: none; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .sentLine { stroke: var(--status-new); }
 .signedLine { stroke: var(--status-success); }
 .sentDot { fill: var(--status-new); }
 .signedDot { fill: var(--status-success); }
-.state { margin: auto 0; padding: 44px 12px; color: var(--text-muted); font-size: 12px; text-align: center; }
+.state { margin: auto 0; padding: 44px 12px; color: var(--text-muted); font-size: 14px; text-align: center; }
 
 .summaryPanel { display: grid; grid-template-rows: repeat(2, minmax(0, 1fr)); overflow: hidden; }
 .summaryCard { padding: 17px; }
 .summaryCard + .summaryCard { border-top: 1px solid var(--border-subtle); }
-.cardTitle { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 10px; font-weight: 700; }
+.cardTitle { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; font-weight: 700; }
 .icon { width: 28px; height: 28px; display: grid; place-items: center; color: var(--brand-green-light); border-radius: 8px; background: color-mix(in srgb, var(--brand-green) 12%, var(--bg-muted)); }
 .summaryCard strong { display: block; margin-top: 13px; color: var(--text-primary); font-family: var(--font-heading); font-size: 23px; font-variant-numeric: tabular-nums; }
-.summaryCard p { margin: 5px 0; color: var(--text-secondary); font-size: 10px; }
-.summaryCard > span { font-size: 9px; font-weight: 700; }
+.summaryCard p { margin: 5px 0; color: var(--text-secondary); font-size: 12px; }
+.summaryCard > span { font-size: 11px; font-weight: 700; }
 .positive { color: var(--status-success); }
 .negative { color: var(--status-danger); }
 .muted { color: var(--text-muted); }

@@ -85,7 +85,7 @@
   margin: 0;
   color: var(--sidebar-text-primary);
   font-family: var(--font-heading);
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -177,7 +177,7 @@
   width: 34px;
   height: 34px;
   border-radius: var(--radius-sm);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .workspaceCopy {
@@ -196,7 +196,7 @@
 .workspaceLabel {
   margin-bottom: 3px;
   color: var(--sidebar-text-muted);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -204,7 +204,7 @@
 
 .workspaceCopy strong {
   color: var(--sidebar-text-primary);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -263,7 +263,7 @@
   width: 27px;
   height: 27px;
   border-radius: 7px;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .tenantButton:not(.tenantButtonActive) .tenantInitial {
@@ -281,7 +281,7 @@
   display: block;
   overflow: hidden;
   color: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -296,7 +296,7 @@
   padding: 0 9px 8px;
   overflow: hidden;
   color: var(--sidebar-text-muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -317,7 +317,7 @@
   gap: 10px;
   padding: 0 11px;
   color: var(--sidebar-text-secondary);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 500;
   text-decoration: none;
   border: 1px solid transparent;
@@ -370,7 +370,7 @@
   display: grid;
   place-items: center;
   color: var(--color-white);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   border: 1px solid
     color-mix(in srgb, var(--brand-green-light) 36%, transparent);
@@ -393,14 +393,14 @@
 
 .profileInfo strong {
   color: var(--sidebar-text-primary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .profileInfo span {
   margin-top: 3px;
   color: var(--sidebar-text-muted);
-  font-size: 9px;
+  font-size: 11px;
   text-transform: capitalize;
 }
 
@@ -512,7 +512,7 @@
 .headerHeading p {
   margin: 6px 0 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 
@@ -561,7 +561,7 @@
   border: 2px solid var(--bg-header);
   border-radius: 999px;
   background: var(--brand-green);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
 }
 
@@ -582,12 +582,12 @@
 
 .notificationPanel strong {
   color: var(--text-primary);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .notificationPanel span {
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -612,7 +612,7 @@
     color-mix(in srgb, var(--brand-green-light) 30%, transparent);
   border-radius: 50%;
   background: var(--brand-green-dark);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -631,14 +631,14 @@
 .headerProfileCopy strong {
   max-width: 122px;
   color: var(--text-primary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .headerProfileCopy small {
   margin-top: 3px;
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .headerTitle {
@@ -656,7 +656,7 @@
   gap: 6px;
   padding: 5px 10px;
   color: var(--text-secondary);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   border: 1px solid var(--border-default);
   border-radius: 999px;

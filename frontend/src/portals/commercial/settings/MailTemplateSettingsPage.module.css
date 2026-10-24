@@ -111,7 +111,7 @@
   border: 1px solid rgba(69, 214, 155, 0.25);
   border-radius: 999px;
   background: rgba(25, 166, 108, 0.11);
-  font-size: 7px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
@@ -121,7 +121,7 @@
   margin: 3px 0 0;
   overflow: hidden;
   color: #71847a;
-  font-size: 9px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -154,7 +154,7 @@
   gap: 6px;
   margin-top: 2px;
   color: #63776c;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .saveState > span {
@@ -267,8 +267,8 @@
   gap: 2px;
 }
 
-.simpleIntro strong { font-size: 10px; }
-.simpleIntro small { color: #71847a; font-size: 8px; }
+.simpleIntro strong { font-size: 12px; }
+.simpleIntro small { color: #71847a; font-size: 10px; }
 
 .quickVariables {
   min-width: 0;
@@ -281,7 +281,7 @@
 
 .quickVariables > span {
   color: #71847a;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 750;
   text-transform: uppercase;
 }
@@ -312,7 +312,7 @@
 }
 
 .advancedModeButton { flex: 0 0 auto; }
-.advancedBanner { justify-content: space-between; color: #8ba096; font-size: 9px; }
+.advancedBanner { justify-content: space-between; color: #8ba096; font-size: 11px; }
 .advancedBanner span { display: inline-flex; align-items: center; gap: 7px; }
 
 .studio[data-mode="simple"] .workspace {
@@ -369,7 +369,7 @@
 
 .subjectField > span {
   color: #7f9388;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -416,7 +416,7 @@
   background: rgba(10, 28, 20, 0.97);
   color: #bcecd6;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.38);
-  font-size: 10px;
+  font-size: 12px;
   animation: noticeIn 220ms ease-out;
 }
 
@@ -505,12 +505,12 @@
 
 .paletteIntro strong {
   color: #dbe9e1;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .paletteIntro span {
   color: #65786e;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.45;
 }
 
@@ -576,13 +576,13 @@
 .canvasStatus {
   gap: 7px;
   color: #9caf9f;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
 .canvasStatus small {
   color: #50635a;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 500;
 }
 
@@ -616,7 +616,7 @@
 .zoomLabel {
   min-width: 84px;
   color: #52675b;
-  font-size: 8px;
+  font-size: 10px;
   text-align: right;
 }
 
@@ -657,12 +657,12 @@
 }
 
 .loadingOverlay strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .loadingOverlay span {
   color: #6d8076;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .inspectorHeader {
@@ -682,7 +682,7 @@
 
 .inspectorHeader span {
   color: #5c7166;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -691,7 +691,7 @@
 .inspectorHeader strong {
   overflow: hidden;
   color: #d5e3dc;
-  font-size: 10px;
+  font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -724,12 +724,12 @@
 
 .variableIntro strong {
   color: #b7e9d2;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .variableIntro span {
   color: #718b7e;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1.5;
 }
 
@@ -758,25 +758,25 @@
 .variableBuilderTitle strong,
 .variableListHeader strong {
   color: #cfdfd7;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .variableBuilderTitle span {
   color: #5e7368;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .variableBuilder label {
   display: grid;
   gap: 5px;
   color: #71867b;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
 }
 
 .variableBuilder label small {
   color: #4f6258;
-  font-size: 7px;
+  font-size: 9px;
   font-weight: 500;
 }
 
@@ -875,7 +875,7 @@
   color: #5fd9a4;
   border-radius: 999px;
   background: rgba(25, 166, 108, 0.11);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
 }
 
@@ -885,7 +885,7 @@
   color: #5a6f64;
   border: 1px dashed var(--studio-line);
   border-radius: 10px;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1.5;
   text-align: center;
 }
@@ -916,17 +916,17 @@
 
 .variableCard strong {
   color: #c5d7cd;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .variableCard code {
   color: #49c58e;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .variableIdentity > span {
   color: #53675c;
-  font-size: 7px;
+  font-size: 9px;
 }
 
 .variableActions {
@@ -966,7 +966,7 @@
   padding: 10px;
   color: #5d7167;
   border-left: 2px solid #285e46;
-  font-size: 8px;
+  font-size: 10px;
   line-height: 1.55;
 }
 
@@ -1010,7 +1010,7 @@
 .previewModal header span,
 .codeTitle span {
   color: #4fca93;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -1090,7 +1090,7 @@
   color: #9a8e64;
   border-bottom: 1px solid rgba(190, 154, 75, 0.12);
   background: rgba(190, 154, 75, 0.055);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .codeModal footer {
@@ -1105,7 +1105,7 @@
 
 .codeModal footer > span {
   color: #60746a;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .codeModal footer > div {
@@ -1228,13 +1228,13 @@
 .studio :global(.gjs-block-label strong) {
   margin-top: 4px;
   color: #b8c9c0;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .studio :global(.gjs-block-label small) {
   margin-top: 3px;
   color: #566a60;
-  font-size: 7px;
+  font-size: 9px;
   line-height: 1.35;
 }
 
@@ -1284,13 +1284,13 @@
   box-sizing: border-box;
   padding: 5px;
   font-family: var(--font-interface);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .studio :global(.gjs-sm-label),
 .studio :global(.gjs-sm-field) {
   color: #789086;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .studio :global(.gjs-field),
@@ -1320,7 +1320,7 @@
 
 .studio :global(.gjs-trt-trait__wrp-label) {
   color: #82968b;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .studio :global(.gjs-layer) {

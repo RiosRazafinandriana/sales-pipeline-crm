@@ -78,7 +78,7 @@
   display: block;
   margin-top: 3px;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -94,7 +94,7 @@
   align-items: center;
   gap: 7px;
   color: var(--brand-green-light);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -146,7 +146,7 @@
 
 .benefits span {
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.45;
 }
 
@@ -154,7 +154,7 @@
   display: block;
   margin-bottom: 3px;
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .loginPanel {
@@ -188,7 +188,7 @@
 .formIntro {
   margin: 12px 0 34px;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.55;
 }
 
@@ -211,7 +211,7 @@
 
 .field label {
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
 }
 
@@ -221,7 +221,7 @@
   cursor: pointer;
   border: 0;
   background: transparent;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -267,7 +267,7 @@
   border: 0;
   outline: 0;
   background: transparent;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .inputShell input::placeholder {
@@ -307,7 +307,7 @@
   border: 1px solid color-mix(in srgb, var(--status-danger) 42%, transparent);
   border-radius: 10px;
   background: var(--status-danger-bg);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -329,7 +329,7 @@
   border: 1px solid var(--brand-green);
   border-radius: var(--radius-md);
   background: var(--brand-green);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 700;
   transition:
     border-color var(--duration-fast) var(--ease-standard),
@@ -362,7 +362,7 @@
   gap: 8px;
   margin-top: 22px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .secureNote svg {

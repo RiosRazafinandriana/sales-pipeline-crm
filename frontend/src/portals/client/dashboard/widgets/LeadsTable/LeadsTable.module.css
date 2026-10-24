@@ -50,7 +50,7 @@
   border-radius: 999px;
   color: var(--brand-green-light);
   background: var(--accent-soft);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -91,7 +91,7 @@
   outline: 0;
   color: var(--text-primary);
   background: transparent;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .searchBox input::placeholder {
@@ -122,7 +122,7 @@
   color: var(--text-inverse);
   background: var(--brand-green);
   cursor: pointer;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -153,7 +153,7 @@
 
 .table th {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -162,7 +162,7 @@
 .table td {
   border-bottom: 1px solid var(--border-subtle);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .row {
@@ -190,7 +190,7 @@
   color: var(--brand-green-light);
   background: var(--accent-soft);
   font-family: var(--font-heading);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 800;
 }
 
@@ -210,13 +210,13 @@
 
 .clientInfo strong {
   color: var(--text-primary);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
 }
 
 .clientInfo small {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .amount {
@@ -236,7 +236,7 @@
   padding: 3px 8px;
   border: 1px solid var(--border-subtle);
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -306,12 +306,12 @@
 }
 
 .scoreNum strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .scoreNum small {
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .scoreLabelHigh {
@@ -367,7 +367,7 @@
   flex-shrink: 0;
   border-radius: var(--radius-xs);
   color: var(--color-white);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -408,7 +408,7 @@
 .pageIndicator {
   margin: 0;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -439,7 +439,7 @@
 .pageSize {
   padding: 0 30px 0 10px;
   cursor: pointer;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .error {

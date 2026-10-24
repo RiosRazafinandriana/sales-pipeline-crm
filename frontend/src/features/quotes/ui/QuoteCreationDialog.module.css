@@ -62,7 +62,7 @@
 .title small,
 .panelHeader small {
   color: var(--brand-green-light);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 850;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -79,7 +79,7 @@
 .title p {
   margin: 2px 0 0;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .templateChooser {
@@ -108,7 +108,7 @@
 
 .templateChooser small {
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 750;
   text-transform: uppercase;
 }
@@ -123,7 +123,7 @@
   outline: 0;
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 750;
   text-overflow: ellipsis;
 }
@@ -150,7 +150,7 @@
   border: 1px solid var(--border-default);
   border-radius: 8px;
   background: var(--bg-muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
 }
 
@@ -218,7 +218,7 @@
 .previewToolbar small {
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -229,7 +229,7 @@
   align-items: center;
   gap: 6px;
   color: var(--brand-green-light);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
 }
@@ -294,7 +294,7 @@
 .panelHeader p {
   margin: 3px 0 0;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .panelHeader button {
@@ -341,7 +341,7 @@
   color: #fff;
   border-radius: 50%;
   background: var(--brand-green);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 850;
 }
 
@@ -353,7 +353,7 @@
 
 .clientCard small {
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 10px;
   text-transform: uppercase;
 }
 
@@ -365,13 +365,13 @@
 }
 
 .clientCard strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .clientCard p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .clientCard > svg {
@@ -405,7 +405,7 @@
   border: 1px solid var(--accent-border);
   border-radius: 50%;
   background: var(--accent-soft);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 850;
 }
 
@@ -417,7 +417,7 @@
 .sectionHeading p {
   margin: 2px 0 0;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .fullField,
@@ -432,7 +432,7 @@
 .twoColumns label > span:first-child,
 .line label > span:first-child {
   color: var(--text-secondary);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
 }
 
@@ -448,7 +448,7 @@
   outline: none;
   background: var(--bg-input);
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .form textarea {
@@ -485,7 +485,7 @@
   right: 9px;
   transform: translateY(-50%);
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 10px;
   pointer-events: none;
 }
 
@@ -503,7 +503,7 @@
   align-items: center;
   gap: 5px;
   color: var(--brand-green-light);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
 }
 
@@ -527,7 +527,7 @@
   top: 8px;
   right: 9px;
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
 }
 
@@ -576,7 +576,7 @@
   border: 1px dashed var(--accent-border);
   border-radius: 7px;
   background: var(--accent-soft);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 750;
 }
 
@@ -599,7 +599,7 @@
   border: 1px solid var(--border-default);
   border-radius: 7px;
   background: var(--bg-muted);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   text-align: center;
   text-decoration: none;
@@ -614,7 +614,7 @@
   color: var(--status-danger);
   border-top: 1px solid var(--danger-border);
   background: var(--danger-soft);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .footer {
@@ -653,11 +653,11 @@
 
 .totals small {
   color: var(--text-muted);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .totals strong {
-  font-size: 10px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -668,7 +668,7 @@
 
 .grandTotal strong {
   color: var(--brand-gold-light);
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .actions {
@@ -685,7 +685,7 @@
   padding: 0 13px;
   cursor: pointer;
   border-radius: 8px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
   text-decoration: none;
 }
@@ -722,7 +722,7 @@
   gap: 10px;
   padding: 32px;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .missingState {
@@ -780,7 +780,7 @@
 
 .designerDialog > header small {
   color: var(--brand-green-light);
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -793,7 +793,7 @@
 .designerDialog > header p {
   margin: 0;
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .designerDialog > header button {
@@ -835,7 +835,7 @@
   border: 1px solid var(--border-default);
   border-radius: 7px;
   background: var(--bg-muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .designerDialog > footer button:last-child {
@@ -903,7 +903,7 @@
   }
 
   .templateChooser select {
-    font-size: 9px;
+    font-size: 11px;
   }
 
   .previewToolbar {
@@ -969,7 +969,7 @@
 
   .submit {
     padding: 0 10px !important;
-    font-size: 9px !important;
+    font-size: 11px !important;
   }
 
   .designerDialog {

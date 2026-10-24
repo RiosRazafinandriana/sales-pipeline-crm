@@ -35,7 +35,7 @@
 
 .header small {
   color: var(--text-muted);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -105,14 +105,14 @@
 
 .contact p {
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .status {
   min-height: 22px;
   margin-top: 6px;
   color: var(--brand-green-light);
-  font-size: 12px;
+  font-size: 14px;
 }
 
 .keypad {
@@ -172,7 +172,7 @@
   height: 66px;
   padding: 0;
   background: var(--status-danger);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .secondaryButton {
@@ -183,7 +183,7 @@
   color: var(--text-primary);
   border-radius: 50%;
   background: var(--bg-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .secondaryButton[aria-pressed="true"] {
@@ -196,7 +196,7 @@
   color: var(--text-muted);
   border-top: 1px solid var(--border-subtle);
   background: var(--bg-muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.4;
   text-align: center;
 }
