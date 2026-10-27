@@ -144,4 +144,79 @@ export class AdminProjectsRepository {
       throw new InternalServerErrorException('Impossible de créer le projet.');
     return data;
   }
+
+  async update(
+    id: string,
+    input: {
+      project_name?: string;
+      calling_mode?: 'fake_softphone' | 'browser_recording';
+      status?: 'active' | 'archived';
+      archived_at?: string | null;
+      updated_at: string;
+    },
+  ): Promise<AdminProjectRecord> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .update(input)
+      .eq('id', id)
+      .select(PROJECT_SELECT)
+      .single();
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de modifier le projet.',
+      );
+    return data;
+  }
+
+  async countQualifiedLeads(projectId: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('qualified_leads')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', projectId);
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de compter les leads.',
+      );
+    return count ?? 0;
+  }
+
+  async countQuotes(projectId: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('devis')
+      .select('id, qualified_leads!inner(project_id)', {
+        count: 'exact',
+        head: true,
+      })
+      .eq('qualified_leads.project_id', projectId);
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de compter les devis.',
+      );
+    return count ?? 0;
+  }
+
+  async countAppointments(projectId: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('appointments')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', projectId);
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de compter les rendez-vous.',
+      );
+    return count ?? 0;
+  }
+
+  async countPendingFollowUps(projectId: string): Promise<number> {
+    const { count, error } = await this.supabase
+      .from('relances')
+      .select('id', { count: 'exact', head: true })
+      .eq('project_id', projectId)
+      .in('status', ['scheduled', 'pending_approval', 'sending']);
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de compter les relances.',
+      );
+    return count ?? 0;
+  }
 }

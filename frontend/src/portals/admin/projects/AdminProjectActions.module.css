@@ -1,0 +1,18 @@
+.detailActions { display: flex; gap: 7px; }
+.detailActions button { min-height: 36px; display: inline-flex; align-items: center; gap: 6px; padding: 0 11px; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-muted); color: var(--text-secondary); cursor: pointer; font-weight: 700; }
+.detailActions .archiveButton { color: var(--status-danger); border-color: var(--danger-border); background: var(--danger-soft); }
+.detailActions .reactivateButton { color: var(--status-success); }
+.detailActions button:disabled { opacity: .5; cursor: not-allowed; }
+.danger { min-height: 38px; padding: 0 13px; color: var(--color-white); border: 1px solid var(--status-danger); border-radius: var(--radius-sm); background: var(--status-danger); cursor: pointer; font-weight: 700; }
+.readonlyGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.readonlyGrid div { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-surface); }
+.readonlyGrid span { color: var(--text-muted); font-size: 11px; text-transform: uppercase; }
+.readonlyGrid strong { font-size: 13px; }
+.inlineLoading { min-height: 160px; display: grid; place-items: center; align-content: center; gap: 10px; color: var(--text-muted); }
+.confirmText { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.impactGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; }
+.impactGrid div { display: grid; gap: 4px; padding: 10px 6px; text-align: center; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-surface); }
+.impactGrid strong { font-size: 20px; }
+.impactGrid span { color: var(--text-muted); font-size: 11px; }
+.warning { margin: 0; padding: 9px 10px; border: 1px solid var(--warning-border); border-radius: var(--radius-sm); background: var(--warning-soft); color: var(--text-secondary); font-size: 13px; }
+@media(max-width:760px) { .detailActions { width: 100%; order: 4; } .impactGrid { grid-template-columns: repeat(2, 1fr); } .readonlyGrid { grid-template-columns: 1fr; } }

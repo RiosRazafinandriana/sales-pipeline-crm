@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 import apiClient from "@/shared/api/apiClient";
-import type { AdminProject, AdminProjectDetail, AdminProjectOptions, CreateAdminProjectInput } from "../model/adminProject.types";
+import type { AdminProject, AdminProjectDetail, AdminProjectOptions, AdminProjectStatus, CreateAdminProjectInput, ProjectArchiveImpact, UpdateAdminProjectInput } from "../model/adminProject.types";
 
 type Envelope<T> = { success: boolean; data: T };
 const url = "/api/admin/projects";
@@ -22,6 +22,21 @@ export async function getAdminProjectOptions(): Promise<AdminProjectOptions> {
 
 export async function createAdminProject(input: CreateAdminProjectInput): Promise<AdminProjectDetail> {
   const { data } = await apiClient.post<Envelope<AdminProjectDetail>>(url, input);
+  return data.data;
+}
+
+export async function updateAdminProject(id: string, input: UpdateAdminProjectInput): Promise<AdminProjectDetail> {
+  const { data } = await apiClient.patch<Envelope<AdminProjectDetail>>(`${url}/${id}`, input);
+  return data.data;
+}
+
+export async function getProjectArchiveImpact(id: string): Promise<ProjectArchiveImpact> {
+  const { data } = await apiClient.get<Envelope<ProjectArchiveImpact>>(`${url}/${id}/archive-impact`);
+  return data.data;
+}
+
+export async function setAdminProjectStatus(id: string, status: AdminProjectStatus): Promise<AdminProjectDetail> {
+  const { data } = await apiClient.patch<Envelope<AdminProjectDetail>>(`${url}/${id}/status`, { status });
   return data.data;
 }
 

@@ -7,14 +7,40 @@ import {
 
 describe('AdminProjectsService', () => {
   const findAccount = jest.fn();
+  const findProject = jest.fn();
   const createProject = jest.fn();
+  const updateProject = jest.fn();
+  const listAssignments = jest.fn();
+  const countQualifiedLeads = jest.fn();
+  const countQuotes = jest.fn();
+  const countAppointments = jest.fn();
+  const countPendingFollowUps = jest.fn();
   const repository = {
     findAccount,
+    findProject,
     create: createProject,
+    update: updateProject,
+    listAssignments,
+    countQualifiedLeads,
+    countQuotes,
+    countAppointments,
+    countPendingFollowUps,
   } as unknown as jest.Mocked<AdminProjectsRepository>;
   const service = new AdminProjectsService(repository);
 
   beforeEach(() => jest.clearAllMocks());
+
+  const project = {
+    id: '74e31419-49b0-4c64-9596-25da4d26a21e',
+    account_id: 'd6194d59-66df-4e49-8d7f-f7738a4cc487',
+    project_name: 'Projet',
+    project_slug: 'projet',
+    status: 'active' as const,
+    calling_mode: 'fake_softphone' as const,
+    created_at: '2026-10-27T00:00:00Z',
+    updated_at: '2026-10-27T00:00:00Z',
+    archived_at: null,
+  };
 
   it('normalise un nom accentué en slug stable', () => {
     expect(normalizeProjectSlug(' Célébrations & Voyages 2026 ')).toBe(
@@ -73,6 +99,51 @@ describe('AdminProjectsService', () => {
       calling_mode: 'browser_recording',
       status: 'active',
       custom_fields: {},
+    });
+  });
+
+  it("refuse de modifier le mode d'appel d'un projet archivé", async () => {
+    findProject.mockResolvedValue({ ...project, status: 'archived' });
+
+    await expect(
+      service.update(project.id, { callingMode: 'browser_recording' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(updateProject).not.toHaveBeenCalled();
+  });
+
+  it('refuse de réactiver un projet dont le client est inactif', async () => {
+    findProject.mockResolvedValue({ ...project, status: 'archived' });
+    findAccount.mockResolvedValue({
+      id: project.account_id,
+      account_name: 'Client',
+      is_active: false,
+    });
+
+    await expect(
+      service.setStatus(project.id, { status: 'active' }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(updateProject).not.toHaveBeenCalled();
+  });
+
+  it("agrège les dépendances avant l'archivage", async () => {
+    findProject.mockResolvedValue(project);
+    listAssignments.mockResolvedValue([
+      { project_id: project.id, commercial_id: 'commercial-1' },
+      { project_id: project.id, commercial_id: 'commercial-2' },
+    ]);
+    countQualifiedLeads.mockResolvedValue(14);
+    countQuotes.mockResolvedValue(5);
+    countAppointments.mockResolvedValue(3);
+    countPendingFollowUps.mockResolvedValue(2);
+
+    await expect(service.archiveImpact(project.id)).resolves.toMatchObject({
+      counts: {
+        assignedCommercials: 2,
+        qualifiedLeads: 14,
+        quotes: 5,
+        appointments: 3,
+        pendingFollowUps: 2,
+      },
     });
   });
 });

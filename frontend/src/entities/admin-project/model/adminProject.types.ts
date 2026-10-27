@@ -28,3 +28,22 @@ export type CreateAdminProjectInput = {
 export type AdminProjectOptions = {
   accounts: { id: string; name: string }[];
 };
+
+export type UpdateAdminProjectInput = Partial<{
+  name: string;
+  callingMode: AdminProjectCallingMode;
+}>;
+
+export type ProjectArchiveImpact = {
+  projectId: string;
+  projectName: string;
+  status: AdminProjectStatus;
+  counts: {
+    assignedCommercials: number;
+    qualifiedLeads: number;
+    quotes: number;
+    appointments: number;
+    pendingFollowUps: number;
+  };
+  warnings: string[];
+};

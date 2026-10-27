@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryKeys";
-import type { CreateAdminProjectInput } from "../model/adminProject.types";
-import { createAdminProject, getAdminProject, getAdminProjectOptions, getAdminProjects } from "./adminProject.api";
+import type { AdminProjectStatus, CreateAdminProjectInput, UpdateAdminProjectInput } from "../model/adminProject.types";
+import { createAdminProject, getAdminProject, getAdminProjectOptions, getAdminProjects, getProjectArchiveImpact, setAdminProjectStatus, updateAdminProject } from "./adminProject.api";
 
 export function useAdminProjects() {
   return useQuery({ queryKey: queryKeys.adminProjects.list, queryFn: getAdminProjects });
@@ -15,10 +15,29 @@ export function useAdminProjectOptions() {
   return useQuery({ queryKey: queryKeys.adminProjects.options, queryFn: getAdminProjectOptions });
 }
 
-export function useCreateAdminProject() {
+export function useProjectArchiveImpact(id: string | undefined, enabled: boolean) {
+  return useQuery({ queryKey: queryKeys.adminProjects.archiveImpact(id ?? ""), queryFn: () => getProjectArchiveImpact(id!), enabled: Boolean(id) && enabled });
+}
+
+function useInvalidateAdminProjects() {
   const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: queryKeys.adminProjects.all });
+}
+
+export function useCreateAdminProject() {
+  const invalidate = useInvalidateAdminProjects();
   return useMutation({
     mutationFn: (input: CreateAdminProjectInput) => createAdminProject(input),
-    onSuccess: () => client.invalidateQueries({ queryKey: queryKeys.adminProjects.all }),
+    onSuccess: invalidate,
   });
+}
+
+export function useUpdateAdminProject() {
+  const invalidate = useInvalidateAdminProjects();
+  return useMutation({ mutationFn: ({ id, input }: { id: string; input: UpdateAdminProjectInput }) => updateAdminProject(id, input), onSuccess: invalidate });
+}
+
+export function useSetAdminProjectStatus() {
+  const invalidate = useInvalidateAdminProjects();
+  return useMutation({ mutationFn: ({ id, status }: { id: string; status: AdminProjectStatus }) => setAdminProjectStatus(id, status), onSuccess: invalidate });
 }

@@ -10,6 +10,8 @@ import {
 import type {
   CreateAdminProjectDto,
   ListAdminProjectsQueryDto,
+  SetAdminProjectStatusDto,
+  UpdateAdminProjectDto,
 } from './dto/admin-project.dto';
 
 export type AdminProjectView = {
@@ -27,6 +29,20 @@ export type AdminProjectView = {
 
 export type AdminProjectDetailView = AdminProjectView & {
   assignedCommercials: { id: string; name: string; isActive: boolean }[];
+};
+
+export type ProjectArchiveImpact = {
+  projectId: string;
+  projectName: string;
+  status: 'active' | 'archived';
+  counts: {
+    assignedCommercials: number;
+    qualifiedLeads: number;
+    quotes: number;
+    appointments: number;
+    pendingFollowUps: number;
+  };
+  warnings: string[];
 };
 
 export function normalizeProjectSlug(value: string): string {
@@ -131,6 +147,94 @@ export class AdminProjectsService {
         .filter((account) => account.is_active)
         .map((account) => ({ id: account.id, name: account.account_name })),
     };
+  }
+
+  async update(
+    id: string,
+    dto: UpdateAdminProjectDto,
+  ): Promise<AdminProjectDetailView> {
+    if (dto.name === undefined && dto.callingMode === undefined) {
+      throw new BadRequestException('Aucune modification valide fournie.');
+    }
+    const project = await this.repository.findProject(id);
+    if (!project) throw new NotFoundException('Projet introuvable.');
+    if (project.status === 'archived' && dto.callingMode !== undefined) {
+      throw new BadRequestException(
+        "Réactivez le projet avant de modifier son mode d'appel.",
+      );
+    }
+    await this.repository.update(id, {
+      ...(dto.name !== undefined && { project_name: dto.name.trim() }),
+      ...(dto.callingMode !== undefined && { calling_mode: dto.callingMode }),
+      updated_at: new Date().toISOString(),
+    });
+    return this.detail(id);
+  }
+
+  async archiveImpact(id: string): Promise<ProjectArchiveImpact> {
+    const project = await this.repository.findProject(id);
+    if (!project) throw new NotFoundException('Projet introuvable.');
+    const [
+      assignments,
+      qualifiedLeads,
+      quotes,
+      appointments,
+      pendingFollowUps,
+    ] = await Promise.all([
+      this.repository.listAssignments([id]),
+      this.repository.countQualifiedLeads(id),
+      this.repository.countQuotes(id),
+      this.repository.countAppointments(id),
+      this.repository.countPendingFollowUps(id),
+    ]);
+    return {
+      projectId: project.id,
+      projectName: project.project_name,
+      status: project.status,
+      counts: {
+        assignedCommercials: assignments.length,
+        qualifiedLeads,
+        quotes,
+        appointments,
+        pendingFollowUps,
+      },
+      warnings: [
+        ...(pendingFollowUps > 0
+          ? [
+              `${pendingFollowUps} relance${pendingFollowUps > 1 ? 's sont' : ' est'} encore en attente.`,
+            ]
+          : []),
+        ...(appointments > 0
+          ? [
+              `Le projet contient ${appointments} rendez-vous conservés dans l'historique.`,
+            ]
+          : []),
+      ],
+    };
+  }
+
+  async setStatus(
+    id: string,
+    dto: SetAdminProjectStatusDto,
+  ): Promise<AdminProjectDetailView> {
+    const project = await this.repository.findProject(id);
+    if (!project) throw new NotFoundException('Projet introuvable.');
+    if (project.status === dto.status) return this.detail(id);
+    if (dto.status === 'active') {
+      const account = await this.repository.findAccount(project.account_id);
+      if (!account || !account.is_active) {
+        throw new BadRequestException(
+          'Réactivez le client propriétaire avant de réactiver ce projet.',
+        );
+      }
+    }
+    const now = new Date().toISOString();
+    await this.repository.update(id, {
+      status: dto.status,
+      archived_at: dto.status === 'archived' ? now : null,
+      updated_at: now,
+    });
+    return this.detail(id);
   }
 
   private view(

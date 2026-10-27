@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   UseGuards,
@@ -14,6 +15,8 @@ import { AdminProjectsService } from './admin-projects.service';
 import {
   CreateAdminProjectDto,
   ListAdminProjectsQueryDto,
+  SetAdminProjectStatusDto,
+  UpdateAdminProjectDto,
 } from './dto/admin-project.dto';
 
 @Controller('api/admin/projects')
@@ -37,8 +40,29 @@ export class AdminProjectsController {
     return { success: true, data: await this.service.detail(id) };
   }
 
+  @Get(':id/archive-impact')
+  async archiveImpact(@Param('id', ParseUUIDPipe) id: string) {
+    return { success: true, data: await this.service.archiveImpact(id) };
+  }
+
   @Post()
   async create(@Body() dto: CreateAdminProjectDto) {
     return { success: true, data: await this.service.create(dto) };
+  }
+
+  @Patch(':id')
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateAdminProjectDto,
+  ) {
+    return { success: true, data: await this.service.update(id, dto) };
+  }
+
+  @Patch(':id/status')
+  async setStatus(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetAdminProjectStatusDto,
+  ) {
+    return { success: true, data: await this.service.setStatus(id, dto) };
   }
 }
