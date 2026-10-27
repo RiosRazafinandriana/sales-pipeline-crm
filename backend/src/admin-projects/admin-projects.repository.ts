@@ -1,0 +1,147 @@
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_CLIENT } from '../config/supabase.providers';
+
+export type AdminProjectRecord = {
+  id: string;
+  account_id: string;
+  project_name: string;
+  project_slug: string;
+  status: 'active' | 'archived';
+  calling_mode: 'fake_softphone' | 'browser_recording';
+  created_at: string;
+  updated_at: string;
+  archived_at: string | null;
+};
+
+export type ProjectAccountRecord = {
+  id: string;
+  account_name: string;
+  is_active: boolean | null;
+};
+
+export type AssignedCommercialRecord = {
+  commercial_id: string;
+  project_id: string;
+};
+
+export type CommercialRecord = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  is_active: boolean | null;
+};
+
+const PROJECT_SELECT =
+  'id, account_id, project_name, project_slug, status, calling_mode, created_at, updated_at, archived_at';
+
+@Injectable()
+export class AdminProjectsRepository {
+  constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: SupabaseClient,
+  ) {}
+
+  async listProjects(): Promise<AdminProjectRecord[]> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select(PROJECT_SELECT)
+      .order('created_at', { ascending: false });
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de charger les projets.',
+      );
+    return data ?? [];
+  }
+
+  async findProject(id: string): Promise<AdminProjectRecord | null> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .select(PROJECT_SELECT)
+      .eq('id', id)
+      .maybeSingle();
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de charger le projet.',
+      );
+    return data;
+  }
+
+  async listAccounts(): Promise<ProjectAccountRecord[]> {
+    const { data, error } = await this.supabase
+      .from('client_accounts')
+      .select('id, account_name, is_active')
+      .order('account_name');
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de charger les clients.',
+      );
+    return data ?? [];
+  }
+
+  async findAccount(id: string): Promise<ProjectAccountRecord | null> {
+    const { data, error } = await this.supabase
+      .from('client_accounts')
+      .select('id, account_name, is_active')
+      .eq('id', id)
+      .maybeSingle();
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de vérifier le client.',
+      );
+    return data;
+  }
+
+  async listAssignments(
+    projectIds?: string[],
+  ): Promise<AssignedCommercialRecord[]> {
+    if (projectIds?.length === 0) return [];
+    let query = this.supabase
+      .from('commercial_projects')
+      .select('commercial_id, project_id');
+    if (projectIds) query = query.in('project_id', projectIds);
+    const { data, error } = await query;
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de charger les affectations.',
+      );
+    return data ?? [];
+  }
+
+  async listCommercials(ids: string[]): Promise<CommercialRecord[]> {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('commercial_accounts')
+      .select('id, first_name, last_name, is_active')
+      .in('id', ids);
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de charger les commerciaux.',
+      );
+    return data ?? [];
+  }
+
+  async create(input: {
+    account_id: string;
+    project_name: string;
+    project_slug: string;
+    calling_mode: 'fake_softphone' | 'browser_recording';
+    status: 'active';
+    custom_fields: Record<string, never>;
+  }): Promise<AdminProjectRecord> {
+    const { data, error } = await this.supabase
+      .from('projects')
+      .insert(input)
+      .select(PROJECT_SELECT)
+      .single();
+    if (error?.code === '23505')
+      throw new ConflictException('Ce slug est déjà utilisé.');
+    if (error || !data)
+      throw new InternalServerErrorException('Impossible de créer le projet.');
+    return data;
+  }
+}

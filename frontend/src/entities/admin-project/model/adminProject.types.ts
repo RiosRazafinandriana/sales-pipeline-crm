@@ -1,0 +1,30 @@
+export type AdminProjectStatus = "active" | "archived";
+export type AdminProjectCallingMode = "fake_softphone" | "browser_recording";
+
+export type AdminProject = {
+  id: string;
+  name: string;
+  slug: string;
+  status: AdminProjectStatus;
+  callingMode: AdminProjectCallingMode;
+  createdAt: string;
+  updatedAt: string;
+  archivedAt: string | null;
+  account: { id: string; name: string; isActive: boolean };
+  commercialCount: number;
+};
+
+export type AdminProjectDetail = AdminProject & {
+  assignedCommercials: { id: string; name: string; isActive: boolean }[];
+};
+
+export type CreateAdminProjectInput = {
+  accountId: string;
+  name: string;
+  slug: string;
+  callingMode: AdminProjectCallingMode;
+};
+
+export type AdminProjectOptions = {
+  accounts: { id: string; name: string }[];
+};

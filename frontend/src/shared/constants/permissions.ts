@@ -9,7 +9,8 @@ export type Permission =
   | "automations:read"
   | "commercials:manage"
   | "users:manage"
-  | "tenants:manage";
+  | "tenants:manage"
+  | "projects:manage";
 
 export const rolePermissions: Record<AppRole, Permission[]> = {
   [ROLES.admin]: [
@@ -20,6 +21,7 @@ export const rolePermissions: Record<AppRole, Permission[]> = {
     "commercials:manage",
     "users:manage",
     "tenants:manage",
+    "projects:manage",
   ],
   [ROLES.client]: [
     "client:access",

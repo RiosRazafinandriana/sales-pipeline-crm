@@ -21,5 +21,13 @@ export const adminRoutes = {
       path: "users",
       element: lazyRouteElement(() => import("./users/AdminUsersPage")),
     },
+    {
+      path: "projects",
+      element: lazyRouteElement(() => import("./projects/AdminProjectsPage")),
+    },
+    {
+      path: "projects/:projectId",
+      element: lazyRouteElement(() => import("./projects/AdminProjectDetailPage")),
+    },
   ],
 };

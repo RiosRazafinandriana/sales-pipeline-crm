@@ -72,10 +72,12 @@ CREATE TABLE IF NOT EXISTS "projects" (
 	"account_id" UUID NOT NULL REFERENCES "client_accounts"("id") ON DELETE CASCADE,
 	"project_name" TEXT NOT NULL,
 	"project_slug" TEXT NOT NULL UNIQUE,
-	"status" TEXT DEFAULT 'active',
+	"status" TEXT NOT NULL DEFAULT 'active' CHECK ("status" IN ('active', 'archived')),
 	"calling_mode" TEXT NOT NULL DEFAULT 'fake_softphone' CHECK ("calling_mode" IN ('fake_softphone', 'browser_recording')),
 	"custom_fields" JSONB, -- bien réfléchir aux propriétés propres des leads du projet avant d'insérer un projet, format JSON avec clés de propriétés aux valeurs vides
-	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+	"created_at" TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+	"updated_at" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+	"archived_at" TIMESTAMP WITH TIME ZONE
 );
 
 CREATE TABLE IF NOT EXISTS "commercial_projects" (
@@ -448,6 +450,7 @@ ON CONFLICT (role_name) DO NOTHING;
 -- =============================================================================
 
 CREATE INDEX IF NOT EXISTS "idx_commercial_projects_project" ON "commercial_projects"("project_id");
+CREATE INDEX IF NOT EXISTS "idx_projects_account_status" ON "projects"("account_id", "status");
 -- Liste des commerciaux d'un client, actifs d'abord (portail client).
 CREATE INDEX IF NOT EXISTS "idx_commercial_accounts_account" ON "commercial_accounts"("account_id", "is_active");
 CREATE INDEX IF NOT EXISTS "idx_devis_qualified_lead_id" ON "devis"("qualified_lead_id");

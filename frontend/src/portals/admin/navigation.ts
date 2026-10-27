@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  FolderKanban,
   Settings,
   Shield,
   Users,
@@ -28,6 +29,12 @@ export const adminNavigation: AdminNavigationItem[] = [
     to: "/admin/users",
     icon: Users,
     permission: "users:manage",
+  },
+  {
+    label: "Projets",
+    to: "/admin/projects",
+    icon: FolderKanban,
+    permission: "projects:manage",
   },
   { label: "Permissions", to: "/admin/permissions", icon: Shield },
   { label: "Paramètres", to: "/admin/settings", icon: Settings },

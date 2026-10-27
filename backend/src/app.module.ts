@@ -22,6 +22,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { FollowUpsModule } from './follow-ups/follow-ups.module';
 import { CallRecordingsModule } from './call-recordings/call-recordings.module';
 import { AdminUsersModule } from './admin-users/admin-users.module';
+import { AdminProjectsModule } from './admin-projects/admin-projects.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { AdminUsersModule } from './admin-users/admin-users.module';
     FollowUpsModule,
     CallRecordingsModule,
     AdminUsersModule,
+    AdminProjectsModule,
   ],
   controllers: [AppController],
   providers: [
