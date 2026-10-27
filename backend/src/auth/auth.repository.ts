@@ -109,11 +109,13 @@ export class AuthRepository {
     userId: string,
     firstName: string,
     lastName: string,
+    accountId: string,
   ): Promise<void> {
     const { error } = await this.supabase.from('commercial_accounts').insert({
       id: userId,
       first_name: firstName,
       last_name: lastName,
+      account_id: accountId,
     });
 
     if (error) {

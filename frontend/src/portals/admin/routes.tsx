@@ -17,5 +17,9 @@ export const adminRoutes = {
       path: "dashboard",
       element: lazyRouteElement(() => import("./dashboard/AdminDashboardPage")),
     },
+    {
+      path: "users",
+      element: lazyRouteElement(() => import("./users/AdminUsersPage")),
+    },
   ],
 };

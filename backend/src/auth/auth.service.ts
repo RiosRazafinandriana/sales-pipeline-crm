@@ -86,7 +86,9 @@ export class AuthService {
   }
 
   // Réservé à l'admin. Ne renvoie pas de tokens (voir register).
-  async registerCommercial(dto: RegisterCommercialDto): Promise<CreatedAccount> {
+  async registerCommercial(
+    dto: RegisterCommercialDto,
+  ): Promise<CreatedAccount> {
     const existing = await this.authRepository.findByEmail(dto.email);
     if (existing) {
       throw new ConflictException('Un compte existe déjà avec cet email');
@@ -106,6 +108,7 @@ export class AuthService {
         user.id,
         dto.first_name,
         dto.last_name,
+        dto.account_id,
       );
     } catch (err) {
       await this.authRepository.deleteUser(user.id);
