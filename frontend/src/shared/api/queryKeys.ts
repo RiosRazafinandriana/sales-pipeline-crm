@@ -2,6 +2,7 @@ export const queryKeys = {
   adminUsers: {
     all: ["admin-users"] as const,
     list: ["admin-users", "list"] as const,
+    detail: (id: string) => ["admin-users", id] as const,
   },
 
   projects: {

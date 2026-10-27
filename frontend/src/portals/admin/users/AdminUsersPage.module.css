@@ -3,7 +3,7 @@
 .pageHeader span { color: var(--brand-green-light); font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
 .pageHeader h1 { margin: 8px 0 0; font-size: 27px; letter-spacing: -.04em; }
 .pageHeader p { margin: 8px 0 0; color: var(--text-secondary); }
-.primary, .statusButton, .dialogFooter button { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; cursor: pointer; border-radius: var(--radius-sm); font: inherit; font-size: 13px; font-weight: 700; }
+.primary, .statusButton, .editButton, .dialogFooter button { min-height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 13px; cursor: pointer; border-radius: var(--radius-sm); font: inherit; font-size: 13px; font-weight: 700; }
 .primary { color: var(--text-inverse); border: 1px solid var(--brand-green); background: var(--brand-green); }
 .notice { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding: 10px 12px; color: var(--text-secondary); border: 1px solid var(--accent-border); border-radius: var(--radius-sm); background: var(--accent-soft); font-size: 13px; }
 .notice button { display: grid; border: 0; color: inherit; background: transparent; cursor: pointer; }
@@ -27,15 +27,25 @@
 .active { color: var(--status-success); background: var(--status-success-bg); }
 .inactive { color: var(--status-neutral); background: var(--status-neutral-bg); }
 .statusButton { color: var(--text-secondary); border: 1px solid var(--border-default); background: var(--bg-muted); }
+.editButton { color: var(--brand-green-light); border: 1px solid var(--accent-border); background: var(--accent-soft); }
+.rowActions { display: flex; gap: 6px; justify-content: flex-end; }
 .statusButton:disabled { opacity: .5; cursor: not-allowed; }
 .state { min-height: 280px; display: grid; place-items: center; align-content: center; gap: 8px; margin-top: 18px; text-align: center; border: 1px solid var(--border-subtle); border-radius: var(--radius-md); background: var(--bg-surface); }
 .state h2, .state p { margin: 0; }.state p { color: var(--text-muted); }
 .backdrop { position: fixed; inset: 0; z-index: 70; border: 0; background: var(--bg-overlay); backdrop-filter: blur(4px); }
 .dialog { position: fixed; top: 50%; left: 50%; z-index: 71; width: min(620px, calc(100vw - 32px)); max-height: calc(100dvh - 28px); display: flex; flex-direction: column; transform: translate(-50%, -50%); border: 1px solid var(--border-default); border-radius: var(--radius-xl); background: var(--bg-card-elevated); box-shadow: var(--shadow-lg); }
+.editDialog { width: min(720px, calc(100vw - 32px)); }
+.dialogState { min-height: 260px; display: grid; place-items: center; align-content: center; gap: 12px; color: var(--text-muted); }
 .dialogHeader { display: flex; align-items: flex-start; justify-content: space-between; padding: 17px 19px; border-bottom: 1px solid var(--border-subtle); }
 .dialogHeader > div { display: flex; align-items: center; gap: 11px; }.dialogHeader h2, .dialogHeader p { margin: 0; }.dialogHeader p { margin-top: 3px; color: var(--text-muted); font-size: 13px; }
 .dialogHeader > button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-muted); color: var(--text-secondary); cursor: pointer; }
 .form { min-height: 0; display: flex; flex-direction: column; }.formBody { display: grid; gap: 13px; padding: 18px 19px; overflow-y: auto; }
+.formBody h3 { margin: 2px 0 0; color: var(--text-primary); font-size: 14px; }
+.formSection { display: grid; gap: 10px; margin-top: 5px; padding-top: 15px; border-top: 1px solid var(--border-subtle); }
+.projectList { max-height: 190px; display: grid; gap: 4px; overflow-y: auto; padding: 8px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); background: var(--bg-surface); }
+.projectList label { display: flex; grid-template-columns: none; align-items: center; gap: 9px; padding: 7px; border-radius: var(--radius-xs); }
+.projectList label:hover { background: var(--bg-hover); }.projectList input { width: 15px; min-height: 15px; }.projectList small { margin-left: auto; }
+.muted { margin: 0; color: var(--text-muted); font-size: 13px; }.secondaryAction { justify-self: start; min-height: 36px; padding: 0 12px; color: var(--text-secondary); border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-muted); cursor: pointer; font-weight: 700; }
 .form label { display: grid; gap: 6px; }.form label > span:first-child { color: var(--text-secondary); font-size: 12px; font-weight: 700; }
 .form input, .form select { width: 100%; min-height: 38px; padding: 8px 10px; color: var(--text-primary); border: 1px solid var(--border-default); border-radius: var(--radius-sm); background: var(--bg-muted); font: inherit; }
 .twoColumns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }.password { position: relative; display: block; }.password input { padding-right: 42px; }.password button { position: absolute; right: 6px; top: 4px; width: 30px; height: 30px; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }

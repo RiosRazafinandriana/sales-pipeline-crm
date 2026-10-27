@@ -2,8 +2,10 @@ import { isAxiosError } from "axios";
 import apiClient from "@/shared/api/apiClient";
 import type {
   AdminUser,
+  AdminUserDetail,
   CreateAdminClientInput,
   CreateAdminCommercialInput,
+  UpdateAdminUserInput,
 } from "../model/adminUser.types";
 
 type Envelope<T> = { success: boolean; data: T };
@@ -27,6 +29,25 @@ export async function createAdminCommercial(input: CreateAdminCommercialInput) {
 export async function setAdminUserStatus(id: string, isActive: boolean) {
   const { data } = await apiClient.patch<Envelope<AdminUser>>(`${url}/${id}/status`, { isActive });
   return data.data;
+}
+
+export async function getAdminUser(id: string): Promise<AdminUserDetail> {
+  const { data } = await apiClient.get<Envelope<AdminUserDetail>>(`${url}/${id}`);
+  return data.data;
+}
+
+export async function updateAdminUser(id: string, input: UpdateAdminUserInput) {
+  const { data } = await apiClient.patch<Envelope<AdminUserDetail>>(`${url}/${id}`, input);
+  return data.data;
+}
+
+export async function setAdminUserProjects(id: string, projectIds: string[]) {
+  const { data } = await apiClient.patch<Envelope<AdminUserDetail>>(`${url}/${id}/projects`, { projectIds });
+  return data.data;
+}
+
+export async function resetAdminUserPassword(id: string, password: string) {
+  await apiClient.patch(`${url}/${id}/password`, { password });
 }
 
 export function adminUserError(error: unknown, fallback: string): string {

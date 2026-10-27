@@ -18,7 +18,10 @@ import {
   CreateAdminClientDto,
   CreateAdminCommercialDto,
   ListAdminUsersQueryDto,
+  ResetAdminUserPasswordDto,
+  SetAdminUserProjectsDto,
   SetAdminUserStatusDto,
+  UpdateAdminUserDto,
 } from './dto/admin-user.dto';
 
 @Controller('api/admin/users')
@@ -40,6 +43,36 @@ export class AdminUsersController {
   @Post('commercial')
   async createCommercial(@Body() dto: CreateAdminCommercialDto) {
     return { success: true, data: await this.service.createCommercial(dto) };
+  }
+
+  @Get(':id')
+  async detail(@Param('id', ParseUUIDPipe) id: string) {
+    return { success: true, data: await this.service.detail(id) };
+  }
+
+  @Patch(':id')
+  async update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateAdminUserDto,
+  ) {
+    return { success: true, data: await this.service.update(id, dto) };
+  }
+
+  @Patch(':id/password')
+  async resetPassword(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ResetAdminUserPasswordDto,
+  ) {
+    await this.service.resetPassword(id, dto);
+    return { success: true };
+  }
+
+  @Patch(':id/projects')
+  async setProjects(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetAdminUserProjectsDto,
+  ) {
+    return { success: true, data: await this.service.setProjects(id, dto) };
   }
 
   @Patch(':id/status')
