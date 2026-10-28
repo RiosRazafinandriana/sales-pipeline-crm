@@ -1,12 +1,4 @@
-import {
-  BarChart3,
-  Building2,
-  FolderKanban,
-  Settings,
-  Shield,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
+import { FolderKanban, Users, type LucideIcon } from "lucide-react";
 import type { Permission } from "@/shared/constants/permissions";
 
 export type AdminNavigationItem = {
@@ -17,13 +9,6 @@ export type AdminNavigationItem = {
 };
 
 export const adminNavigation: AdminNavigationItem[] = [
-  { label: "Dashboard", to: "/admin/dashboard", icon: BarChart3 },
-  {
-    label: "Clients",
-    to: "/admin/clients",
-    icon: Building2,
-    permission: "tenants:manage",
-  },
   {
     label: "Utilisateurs",
     to: "/admin/users",
@@ -36,6 +21,4 @@ export const adminNavigation: AdminNavigationItem[] = [
     icon: FolderKanban,
     permission: "projects:manage",
   },
-  { label: "Permissions", to: "/admin/permissions", icon: Shield },
-  { label: "Paramètres", to: "/admin/settings", icon: Settings },
 ];

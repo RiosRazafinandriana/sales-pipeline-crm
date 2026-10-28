@@ -7,7 +7,7 @@ export function isProjectScopedRole(role: AppRole | string | null | undefined) {
 export function getDashboardPathForRole(role: AppRole | string | null | undefined) {
   switch (role) {
     case ROLES.admin:
-      return "/admin/dashboard";
+      return "/admin/users";
     case ROLES.commercial:
       return "/commercial/dashboard";
     case ROLES.client:

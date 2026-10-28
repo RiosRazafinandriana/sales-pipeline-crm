@@ -12,10 +12,10 @@ export const adminRoutes = {
     </PermissionGuard>
   ),
   children: [
-    { index: true, element: <Navigate to="/admin/dashboard" replace /> },
+    { index: true, element: <Navigate to="/admin/users" replace /> },
     {
       path: "dashboard",
-      element: lazyRouteElement(() => import("./dashboard/AdminDashboardPage")),
+      element: <Navigate to="/admin/users" replace />,
     },
     {
       path: "users",
