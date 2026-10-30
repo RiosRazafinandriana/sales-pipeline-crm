@@ -3,7 +3,7 @@ import {
   Radar,
   CalendarDays,
   CircleHelp,
-  ListChecks,
+  LayoutDashboard,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -18,9 +18,9 @@ export type CommercialNavigationItem = {
 
 export const commercialNavigation: CommercialNavigationItem[] = [
   {
-    label: "Mes actions",
-    to: "/commercial/dashboard",
-    icon: ListChecks,
+    label: "Pipeline",
+    to: "/commercial/dashboard?view=pipeline",
+    icon: LayoutDashboard,
   },
   {
     label: "Devis",

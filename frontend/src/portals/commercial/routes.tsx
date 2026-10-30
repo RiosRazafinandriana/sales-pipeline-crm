@@ -12,7 +12,7 @@ export const commercialRoutes = {
     </PermissionGuard>
   ),
   children: [
-    { index: true, element: <Navigate to="/commercial/dashboard" replace /> },
+    { index: true, element: <Navigate to="/commercial/dashboard?view=pipeline" replace /> },
     {
       path: "dashboard",
       element: lazyRouteElement(

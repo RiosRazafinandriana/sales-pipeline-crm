@@ -9,8 +9,8 @@ import styles from "../portalLayout.module.css";
 
 const routeHeadings = {
   dashboard: {
-    title: "Mes actions commerciales",
-    subtitle: "Priorisez ce qui demande votre attention, sans rien oublier.",
+    title: "Pipeline commercial",
+    subtitle: "Suivez vos opportunités et traitez vos priorités du jour.",
   },
   leads: {
     title: "Leads",

@@ -9,7 +9,7 @@ export function getDashboardPathForRole(role: AppRole | string | null | undefine
     case ROLES.admin:
       return "/admin/users";
     case ROLES.commercial:
-      return "/commercial/dashboard";
+      return "/commercial/dashboard?view=pipeline";
     case ROLES.client:
       return "/client/dashboard";
     default:

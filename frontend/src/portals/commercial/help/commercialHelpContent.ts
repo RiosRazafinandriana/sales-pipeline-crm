@@ -81,7 +81,7 @@ export const helpArticles: HelpArticle[] = [
       "Connectez-vous avec l’adresse e-mail professionnelle qui vous a été communiquée.",
       "Dans la barre latérale, vérifiez le nom affiché sous « Projet actif ».",
       "Si vous travaillez sur plusieurs projets, cliquez sur le projet puis choisissez le bon espace.",
-      "Ouvrez « Mes actions » : c’est votre point de départ quotidien.",
+      "Vous arrivez sur le Pipeline commercial ; ouvrez l’onglet « Mes actions » pour traiter vos priorités du jour.",
     ],
     expected: "Vous consultez uniquement les leads, rendez-vous et devis liés au projet choisi.",
     tip: "Avant de saisir ou d’envoyer une information, vérifiez toujours le projet actif.",
