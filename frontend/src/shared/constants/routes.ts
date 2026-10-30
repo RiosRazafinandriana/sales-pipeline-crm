@@ -3,5 +3,4 @@ export const routes = {
   unauthorized: "/unauthorized",
   clientDashboard: "/client/dashboard",
   adminDashboard: "/admin/users",
-  commercialDashboard: "/commercial/dashboard",
 };
