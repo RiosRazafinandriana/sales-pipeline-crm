@@ -33,11 +33,11 @@ export function ClientHeader() {
         <ThemeToggle compact />
         <div className={styles.headerProfile}>
           <span className={styles.headerAvatar}>
-            {(user?.email ?? "CL").slice(0, 2).toUpperCase()}
+            {(user?.email ?? "RE").slice(0, 2).toUpperCase()}
           </span>
           <span className={styles.headerProfileCopy}>
-            <strong>{user?.email ?? "Client"}</strong>
-            <small>Client</small>
+            <strong>{user?.email ?? "Responsable"}</strong>
+            <small>Responsable</small>
           </span>
         </div>
       </div>

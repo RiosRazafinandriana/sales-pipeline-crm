@@ -41,7 +41,7 @@ export default function AdminUsersPage() {
           <span>Administration</span>
           <h1>Utilisateurs</h1>
           <p>
-            Créez les comptes clients et commerciaux, puis contrôlez leur accès.
+            Créez les comptes responsables et commerciaux, puis contrôlez leur accès.
           </p>
         </div>
         <button className={styles.primary} onClick={() => setCreateOpen(true)}>
@@ -91,7 +91,7 @@ export default function AdminUsersPage() {
                 onChange={(e) => setRole(e.target.value as RoleFilter)}
               >
                 <option value="all">Tous</option>
-                <option value="client">Clients</option>
+                <option value="client">Responsables</option>
                 <option value="commercial">Commerciaux</option>
               </select>
             </label>
@@ -124,7 +124,7 @@ export default function AdminUsersPage() {
                   <tr>
                     <th>Utilisateur</th>
                     <th>Rôle</th>
-                    <th>Client</th>
+                    <th>Responsable</th>
                     <th>Statut</th>
                     <th>Création</th>
                     <th>Actions</th>
@@ -139,7 +139,7 @@ export default function AdminUsersPage() {
                       </td>
                       <td>
                         <span className={styles.role}>
-                          {user.role === "client" ? "Client" : "Commercial"}
+                          {user.role === "client" ? "Responsable" : "Commercial"}
                         </span>
                       </td>
                       <td>

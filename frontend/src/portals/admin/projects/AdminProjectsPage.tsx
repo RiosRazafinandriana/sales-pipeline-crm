@@ -99,7 +99,7 @@ export default function AdminProjectsPage() {
               />
             </label>
             <label>
-              <span>Client</span>
+              <span>Responsable</span>
               <select
                 value={accountId}
                 onChange={(e) => setAccountId(e.target.value)}
@@ -148,7 +148,7 @@ export default function AdminProjectsPage() {
                 <thead>
                   <tr>
                     <th>Projet</th>
-                    <th>Client</th>
+                    <th>Responsable</th>
                     <th>Statut</th>
                     <th>Mode d’appel</th>
                     <th>Commerciaux</th>

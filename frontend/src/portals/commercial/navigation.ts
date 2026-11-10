@@ -1,5 +1,4 @@
 import {
-  FileText,
   Radar,
   CalendarDays,
   CircleHelp,
@@ -22,12 +21,12 @@ export const commercialNavigation: CommercialNavigationItem[] = [
     to: "/commercial/dashboard?view=pipeline",
     icon: LayoutDashboard,
   },
-  {
+  /*{
     label: "Devis",
     to: "/commercial/devis",
     icon: FileText,
     permission: "quotes:read",
-  },
+  },*/
   {
     label: "Agenda",
     to: "/commercial/agenda",

@@ -123,7 +123,7 @@ export function ClientSidebar() {
           )}
         </section>
 
-        <nav className={styles.nav} aria-label="Navigation client">
+        <nav className={styles.nav} aria-label="Navigation responsable">
           <div className={styles.sectionHeader}>Navigation</div>
 
           {clientNavigation
@@ -160,7 +160,7 @@ export function ClientSidebar() {
         <div className={styles.avatar}>{initials}</div>
         <div className={styles.profileInfo}>
           <strong>{email}</strong>
-          <span>{user?.role ?? "Utilisateur"}</span>
+          <span>{user?.role === "client" ? "Responsable" : (user?.role ?? "Utilisateur")}</span>
         </div>
         <button
           className={styles.logoutBtn}

@@ -28,9 +28,9 @@ export default function ClientDashboardPage() {
             <p>Les indicateurs clés de votre activité commerciale.</p>
           </div>
 
-          <button className={styles.reportButton} type="button">
+          {/*<button className={styles.reportButton} type="button">
             Générer un rapport
-          </button>
+          </button>*/}
         </div>
 
         <StatsGrid onLoadingChange={setStatsLoading} />

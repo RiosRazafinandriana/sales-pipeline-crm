@@ -296,7 +296,7 @@ export default function ClientSettingsPage() {
             <div className={styles.sectionHeader}>
               <span>
                 <h2>Adresses disponibles</h2>
-                <p>Comptes Google autorisés par le client.</p>
+                <p>Comptes Google autorisés par le responsable.</p>
               </span>
             </div>
 

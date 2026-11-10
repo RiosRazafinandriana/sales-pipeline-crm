@@ -28,7 +28,7 @@ export function AdminUserCreateDialog({ users, onClose, onSaved }: Props) {
     try {
       if (role === "client") {
         await createClient.mutateAsync({ email: email.trim(), password, accountName: accountName.trim(), contactName: contactName.trim() });
-        onSaved(`Le compte client ${accountName.trim()} a été créé.`);
+        onSaved(`Le compte responsable ${accountName.trim()} a été créé.`);
       } else {
         await createCommercial.mutateAsync({ email: email.trim(), password, firstName: firstName.trim(), lastName: lastName.trim(), accountId });
         onSaved(`Le compte de ${firstName.trim()} ${lastName.trim()} a été créé.`);
@@ -46,7 +46,7 @@ export function AdminUserCreateDialog({ users, onClose, onSaved }: Props) {
       </header>
       <form onSubmit={submit} className={styles.form}>
         <div className={styles.formBody}>
-          <label><span>Type de compte</span><select value={role} onChange={(event) => setRole(event.target.value as "client" | "commercial")}><option value="client">Client</option><option value="commercial">Commercial</option></select></label>
+          <label><span>Type de compte</span><select value={role} onChange={(event) => setRole(event.target.value as "client" | "commercial")}><option value="client">Responsable</option><option value="commercial">Commercial</option></select></label>
           {role === "client" ? <div className={styles.twoColumns}>
             <label><span>Nom du compte</span><input required maxLength={120} value={accountName} onChange={(e) => setAccountName(e.target.value)} /></label>
             <label><span>Nom du contact</span><input required maxLength={120} value={contactName} onChange={(e) => setContactName(e.target.value)} /></label>
@@ -55,11 +55,11 @@ export function AdminUserCreateDialog({ users, onClose, onSaved }: Props) {
               <label><span>Prénom</span><input required maxLength={80} value={firstName} onChange={(e) => setFirstName(e.target.value)} /></label>
               <label><span>Nom</span><input required maxLength={80} value={lastName} onChange={(e) => setLastName(e.target.value)} /></label>
             </div>
-            <label><span>Client de rattachement</span><select required value={accountId} onChange={(e) => setAccountId(e.target.value)}><option value="">Sélectionner un client</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.displayName}</option>)}</select></label>
+            <label><span>Responsable de rattachement</span><select required value={accountId} onChange={(e) => setAccountId(e.target.value)}><option value="">Sélectionner un responsable</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.displayName}</option>)}</select></label>
           </>}
           <label><span>Adresse e-mail</span><input type="email" required maxLength={160} value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label><span>Mot de passe initial</span><span className={styles.password}><input type={passwordVisible ? "text" : "password"} required minLength={8} maxLength={72} value={password} onChange={(e) => setPassword(e.target.value)} /><button type="button" aria-label={passwordVisible ? "Masquer" : "Afficher"} onClick={() => setPasswordVisible((value) => !value)}>{passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}</button></span><small>8 caractères minimum.</small></label>
-          {role === "commercial" && clients.length === 0 && <p className={styles.warning}>Créez ou réactivez d’abord un compte client.</p>}
+          {role === "commercial" && clients.length === 0 && <p className={styles.warning}>Créez ou réactivez d’abord un compte responsable.</p>}
         </div>
         {error && <div className={styles.error} role="alert"><AlertCircle size={16} />{adminUserError(error, "Le compte n'a pas pu être créé.")}</div>}
         <footer className={styles.dialogFooter}><button type="button" disabled={pending} onClick={onClose}>Annuler</button><button type="submit" className={styles.primary} disabled={pending || (role === "commercial" && clients.length === 0)}>{pending && <LoaderCircle className={styles.spinner} size={15} />}Créer le compte</button></footer>

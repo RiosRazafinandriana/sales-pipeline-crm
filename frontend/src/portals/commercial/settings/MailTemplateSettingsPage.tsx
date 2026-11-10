@@ -763,7 +763,6 @@ export default function MailTemplateSettingsPage() {
           <div>
             <div className={styles.titleLine}>
               <h1>Mail Studio</h1>
-              <span>PRO</span>
             </div>
             <p>{currentProject?.name ?? "Projet actif"}</p>
           </div>
