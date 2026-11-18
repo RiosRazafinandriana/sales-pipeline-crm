@@ -52,5 +52,6 @@ transition depuis `devis_envoyé` ou `a_relancer`.
 - [Kanban](docs/kanban.md)
 - [Relances configurables](docs/follow-ups.md)
 - [Authentification](docs/auth.md)
+- [Insertion de leads par intégration](docs/lead-ingestion.md)
 - [Compte Gmail et Google Calendar](docs/mail-account.md)
 - [Dette technique](docs/debt.md)

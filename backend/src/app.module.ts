@@ -23,6 +23,7 @@ import { FollowUpsModule } from './follow-ups/follow-ups.module';
 import { CallRecordingsModule } from './call-recordings/call-recordings.module';
 import { AdminUsersModule } from './admin-users/admin-users.module';
 import { AdminProjectsModule } from './admin-projects/admin-projects.module';
+import { LeadCaptureModule } from './lead-capture/lead-capture.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { AdminProjectsModule } from './admin-projects/admin-projects.module';
     CallRecordingsModule,
     AdminUsersModule,
     AdminProjectsModule,
+    LeadCaptureModule,
   ],
   controllers: [AppController],
   providers: [
