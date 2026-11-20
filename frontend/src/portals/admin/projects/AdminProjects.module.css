@@ -238,6 +238,14 @@ svg.spinner {
   background: var(--bg-card-elevated);
   box-shadow: var(--shadow-lg);
 }
+.createDialog {
+  width: min(820px, calc(100vw - 32px));
+}
+.dialog > form {
+  display: flex;
+  max-height: calc(100dvh - 120px);
+  flex-direction: column;
+}
 .dialogHeader {
   display: flex;
   justify-content: space-between;
@@ -273,6 +281,7 @@ svg.spinner {
   display: grid;
   gap: 13px;
   padding: 18px 19px;
+  overflow-y: auto;
 }
 .formBody label {
   display: grid;
@@ -295,6 +304,97 @@ svg.spinner {
 }
 .formBody small {
   color: var(--text-muted);
+}
+.customFieldsSection {
+  display: grid;
+  gap: 12px;
+  margin-top: 3px;
+  padding-top: 17px;
+  border-top: 1px solid var(--border-subtle);
+}
+.customFieldsHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.customFieldsHeader h3,
+.customFieldsHeader p,
+.emptyCustomFields {
+  margin: 0;
+}
+.customFieldsHeader h3 {
+  font-size: 15px;
+}
+.customFieldsHeader p,
+.emptyCustomFields {
+  margin-top: 4px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.addFieldButton {
+  min-height: 36px;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 11px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--brand-green-light);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.addFieldButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.emptyCustomFields {
+  padding: 13px;
+  border: 1px dashed var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+}
+.customFieldsList {
+  display: grid;
+  gap: 9px;
+}
+.customFieldRow {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.25fr) minmax(170px, 1fr) minmax(
+      130px,
+      0.7fr
+    ) 38px;
+  align-items: start;
+  gap: 9px;
+  padding: 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+}
+.removeFieldButton {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  margin-top: 23px;
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--status-danger);
+  cursor: pointer;
+}
+.fieldError {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--status-danger);
+  font-size: 12px;
+  font-weight: 700;
 }
 .error {
   display: flex;
@@ -423,5 +523,16 @@ svg.spinner {
   .detailHeader {
     align-items: flex-start;
     flex-wrap: wrap;
+  }
+  .customFieldsHeader {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .customFieldRow {
+    grid-template-columns: 1fr;
+  }
+  .removeFieldButton {
+    width: 100%;
+    margin-top: 0;
   }
 }

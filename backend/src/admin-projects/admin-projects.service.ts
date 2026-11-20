@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { ProjectCustomFields } from '../common/project-custom-fields';
 import {
   AdminProjectsRepository,
   type AdminProjectRecord,
@@ -126,18 +127,49 @@ export class AdminProjectsService {
       );
     const slug = normalizeProjectSlug(dto.slug);
     if (!slug) throw new BadRequestException('Le slug du projet est invalide.');
+    const customFields = this.buildCustomFields(dto.customFields ?? []);
     const created = await this.repository.create({
       account_id: dto.accountId,
       project_name: dto.name.trim(),
       project_slug: slug,
       calling_mode: dto.callingMode,
       status: 'active',
-      custom_fields: {},
+      custom_fields: customFields,
     });
     return {
       ...this.view(created, account, 0),
       assignedCommercials: [],
     };
+  }
+
+  private buildCustomFields(
+    fields: NonNullable<CreateAdminProjectDto['customFields']>,
+  ): ProjectCustomFields {
+    const keys = new Set<string>();
+    const customFields: ProjectCustomFields = {};
+
+    fields.forEach((field, position) => {
+      if (keys.has(field.key)) {
+        throw new BadRequestException(
+          `La clé de champ personnalisé « ${field.key} » est utilisée plusieurs fois.`,
+        );
+      }
+      if (field.required !== true) {
+        throw new BadRequestException(
+          'Les champs personnalisés doivent actuellement être obligatoires.',
+        );
+      }
+
+      keys.add(field.key);
+      customFields[field.key] = {
+        label: field.label.trim(),
+        type: field.type,
+        required: true,
+        position,
+      };
+    });
+
+    return customFields;
   }
 
   async options() {

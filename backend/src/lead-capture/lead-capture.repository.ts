@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
+import { isPlainRecord } from 'src/common/project-custom-fields';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
 import type { LeadQualification } from './lead-qualification';
 
@@ -18,13 +19,6 @@ export type CapturedLeadInput = {
   qualificationLead: LeadQualification;
   customFields: Record<string, string | number | boolean>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-
-  const prototype = Reflect.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
 
 @Injectable()
 export class LeadCaptureRepository {
@@ -54,7 +48,7 @@ export class LeadCaptureRepository {
     if (
       project.custom_fields !== null &&
       project.custom_fields !== undefined &&
-      !isRecord(project.custom_fields)
+      !isPlainRecord(project.custom_fields)
     ) {
       throw new Error(
         '[LeadCaptureRepository] La configuration custom_fields du projet est invalide.',

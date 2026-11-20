@@ -5,6 +5,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ProjectCustomFields } from '../common/project-custom-fields';
 import { SUPABASE_CLIENT } from '../config/supabase.providers';
 
 export type AdminProjectRecord = {
@@ -131,7 +132,7 @@ export class AdminProjectsRepository {
     project_slug: string;
     calling_mode: 'fake_softphone' | 'browser_recording';
     status: 'active';
-    custom_fields: Record<string, never>;
+    custom_fields: ProjectCustomFields;
   }): Promise<AdminProjectRecord> {
     const { data, error } = await this.supabase
       .from('projects')

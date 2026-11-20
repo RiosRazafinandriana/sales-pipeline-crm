@@ -1,5 +1,14 @@
 export type AdminProjectStatus = "active" | "archived";
 export type AdminProjectCallingMode = "fake_softphone" | "browser_recording";
+export type AdminProjectCustomFieldType =
+  "text" | "number" | "boolean" | "date";
+
+export type AdminProjectCustomFieldInput = {
+  key: string;
+  label: string;
+  type: AdminProjectCustomFieldType;
+  required: true;
+};
 
 export type AdminProject = {
   id: string;
@@ -23,6 +32,7 @@ export type CreateAdminProjectInput = {
   name: string;
   slug: string;
   callingMode: AdminProjectCallingMode;
+  customFields: AdminProjectCustomFieldInput[];
 };
 
 export type AdminProjectOptions = {

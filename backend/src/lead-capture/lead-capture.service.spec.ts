@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   HttpStatus,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { LeadCaptureService } from './lead-capture.service';
@@ -141,6 +142,195 @@ describe('LeadCaptureService', () => {
         { ip: '203.0.113.15', userAgent: 'Jest' },
       ),
     ).resolves.toEqual({ accepted: true, leadId: 'lead-id' });
+  });
+
+  it('valide et normalise chaque type configuré par le projet', async () => {
+    const context = setup({
+      id: 'project-id',
+      customFields: {
+        destination: {
+          label: 'Destination',
+          type: 'text',
+          required: true,
+          position: 0,
+        },
+        voyageurs: {
+          label: 'Nombre de voyageurs',
+          type: 'number',
+          required: true,
+          position: 1,
+        },
+        flexible: {
+          label: 'Dates flexibles',
+          type: 'boolean',
+          required: true,
+          position: 2,
+        },
+        depart: {
+          label: 'Date de départ',
+          type: 'date',
+          required: true,
+          position: 3,
+        },
+      },
+    });
+
+    await context.service.capture(
+      'cvm',
+      {
+        ...dto,
+        customFields: {
+          destination: ' Madagascar ',
+          voyageurs: 4,
+          flexible: false,
+          depart: ' 2028-02-29 ',
+        },
+      },
+      { ip: '203.0.113.17', userAgent: 'Jest' },
+    );
+
+    expect(context.repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        customFields: {
+          destination: 'Madagascar',
+          voyageurs: 4,
+          flexible: false,
+          depart: '2028-02-29',
+        },
+      }),
+    );
+  });
+
+  it.each([
+    ['text', 12, 'doit être un texte non vide'],
+    ['number', '12', 'doit être un nombre'],
+    ['boolean', 'true', 'doit être un booléen'],
+    ['date', '12/05/2027', 'YYYY-MM-DD'],
+  ])(
+    'refuse une valeur incompatible avec le type %s',
+    async (type, value, expectedMessage) => {
+      const context = setup({
+        id: 'project-id',
+        customFields: {
+          test: {
+            label: 'Champ test',
+            type,
+            required: true,
+            position: 0,
+          },
+        },
+      });
+
+      await expect(
+        context.service.capture(
+          'cvm',
+          { ...dto, customFields: { test: value } },
+          { ip: '203.0.113.18', userAgent: 'Jest' },
+        ),
+      ).rejects.toThrow(expectedMessage);
+      expect(context.repository.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['2027-02-29', '2027-02-30', '2027-13-01', '2027-00-10'])(
+    'refuse la date calendaire invalide %s',
+    async (value) => {
+      const context = setup({
+        id: 'project-id',
+        customFields: {
+          depart: {
+            label: 'Date de départ',
+            type: 'date',
+            required: true,
+            position: 0,
+          },
+        },
+      });
+
+      await expect(
+        context.service.capture(
+          'cvm',
+          { ...dto, customFields: { depart: value } },
+          { ip: '203.0.113.19', userAgent: 'Jest' },
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
+  it('autorise l’absence d’un champ configuré comme facultatif', async () => {
+    const context = setup({
+      id: 'project-id',
+      customFields: {
+        destination: {
+          label: 'Destination',
+          type: 'text',
+          required: true,
+          position: 0,
+        },
+        commentaire: {
+          label: 'Commentaire',
+          type: 'text',
+          required: false,
+          position: 1,
+        },
+      },
+    });
+
+    await expect(
+      context.service.capture(
+        'cvm',
+        { ...dto, customFields: { destination: 'Madagascar' } },
+        { ip: '203.0.113.20', userAgent: 'Jest' },
+      ),
+    ).resolves.toEqual({ accepted: true, leadId: 'lead-id' });
+    expect(context.repository.create).toHaveBeenCalledWith(
+      expect.objectContaining({ customFields: { destination: 'Madagascar' } }),
+    );
+  });
+
+  it('refuse une configuration moderne mal formée', async () => {
+    const context = setup({
+      id: 'project-id',
+      customFields: {
+        budget: {
+          label: 'Budget',
+          type: 'number',
+          required: true,
+        },
+      },
+    });
+
+    await expect(
+      context.service.capture(
+        'cvm',
+        { ...dto, customFields: { budget: 2_000 } },
+        { ip: '203.0.113.21', userAgent: 'Jest' },
+      ),
+    ).rejects.toBeInstanceOf(InternalServerErrorException);
+    expect(context.repository.create).not.toHaveBeenCalled();
+  });
+
+  it('conserve la limite de taille après normalisation', async () => {
+    const context = setup({
+      id: 'project-id',
+      customFields: {
+        commentaire: {
+          label: 'Commentaire',
+          type: 'text',
+          required: true,
+          position: 0,
+        },
+      },
+    });
+
+    await expect(
+      context.service.capture(
+        'cvm',
+        { ...dto, customFields: { commentaire: 'x'.repeat(17 * 1024) } },
+        { ip: '203.0.113.22', userAgent: 'Jest' },
+      ),
+    ).rejects.toThrow('dépassent la taille autorisée');
+    expect(context.repository.create).not.toHaveBeenCalled();
   });
 
   it('limite les soumissions répétées depuis une même adresse IP', async () => {

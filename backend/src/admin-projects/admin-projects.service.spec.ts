@@ -102,6 +102,88 @@ describe('AdminProjectsService', () => {
     });
   });
 
+  it('transforme les champs personnalisés en configuration JSONB ordonnée', async () => {
+    const account = {
+      id: 'd6194d59-66df-4e49-8d7f-f7738a4cc487',
+      account_name: 'Client',
+      is_active: true,
+    };
+    findAccount.mockResolvedValue(account);
+    createProject.mockResolvedValue(project);
+
+    await service.create({
+      accountId: account.id,
+      name: 'Projet',
+      slug: 'projet',
+      callingMode: 'fake_softphone',
+      customFields: [
+        {
+          key: 'destination',
+          label: ' Destination ',
+          type: 'text',
+          required: true,
+        },
+        {
+          key: 'nombre_voyageurs',
+          label: 'Nombre de voyageurs',
+          type: 'number',
+          required: true,
+        },
+      ],
+    });
+
+    expect(createProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        custom_fields: {
+          destination: {
+            label: 'Destination',
+            type: 'text',
+            required: true,
+            position: 0,
+          },
+          nombre_voyageurs: {
+            label: 'Nombre de voyageurs',
+            type: 'number',
+            required: true,
+            position: 1,
+          },
+        },
+      }),
+    );
+  });
+
+  it('refuse deux champs personnalisés ayant la même clé', async () => {
+    findAccount.mockResolvedValue({
+      id: project.account_id,
+      account_name: 'Client',
+      is_active: true,
+    });
+
+    await expect(
+      service.create({
+        accountId: project.account_id,
+        name: 'Projet',
+        slug: 'projet',
+        callingMode: 'fake_softphone',
+        customFields: [
+          {
+            key: 'destination',
+            label: 'Destination',
+            type: 'text',
+            required: true,
+          },
+          {
+            key: 'destination',
+            label: 'Autre destination',
+            type: 'text',
+            required: true,
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(createProject).not.toHaveBeenCalled();
+  });
+
   it("refuse de modifier le mode d'appel d'un projet archivé", async () => {
     findProject.mockResolvedValue({ ...project, status: 'archived' });
 
