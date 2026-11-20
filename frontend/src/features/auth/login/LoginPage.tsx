@@ -204,7 +204,7 @@ export default function LoginPage() {
           </h2>
           <p className={styles.formIntro}>
             {noActiveProject
-              ? "Votre compte est reconnu, mais aucun projet actif ne lui est actuellement associé. Contactez votre administrateur."
+              ? "Votre compte est reconnu, mais aucun projet actif ne lui est actuellement associé. Contactez la personne chargée de vos accès."
               : "Retrouvez votre activité et vos prochaines actions commerciales."}
           </p>
 

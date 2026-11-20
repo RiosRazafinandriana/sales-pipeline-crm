@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { BCRYPT_ROUNDS } from './auth.constants';
+import {
+  BCRYPT_ROUNDS,
+  NO_ACTIVE_PROJECT_ASSIGNMENT_MESSAGE,
+} from './auth.constants';
 import { AuthRepository, UserRecord } from './auth.repository';
 import { LoginDto } from './dto/login.dto';
 import { RegisterClientDto } from './dto/register-client.dto';
@@ -220,11 +223,15 @@ export class AuthService {
     user: UserRecord,
     revokeRefreshToken = false,
   ): Promise<void> {
-    if (this.extractRoleName(user) !== 'client') {
-      return;
-    }
+    const role = this.extractRoleName(user);
+    const hasActiveProject =
+      role === 'client'
+        ? await this.authRepository.hasActiveOwnedProject(user.id)
+        : role === 'commercial'
+          ? await this.authRepository.hasActiveAssignedProject(user.id)
+          : true;
 
-    if (await this.authRepository.hasActiveOwnedProject(user.id)) {
+    if (hasActiveProject) {
       return;
     }
 
@@ -232,7 +239,9 @@ export class AuthService {
       await this.authRepository.clearRefreshTokenHash(user.id);
     }
 
-    throw new NoActiveProjectException();
+    throw new NoActiveProjectException(
+      role === 'commercial' ? NO_ACTIVE_PROJECT_ASSIGNMENT_MESSAGE : undefined,
+    );
   }
 
   private extractRoleName(user: UserRecord): string | null {

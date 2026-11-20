@@ -1,7 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../config/supabase.providers';
-import { hasActiveOwnedProject } from './active-project-access';
+import {
+  hasActiveAssignedProject,
+  hasActiveOwnedProject,
+} from './active-project-access';
 
 // Ligne de la table users telle qu'utilisée par le flux d'auth.
 export interface UserRecord {
@@ -56,6 +59,10 @@ export class AuthRepository {
 
   async hasActiveOwnedProject(accountId: string): Promise<boolean> {
     return hasActiveOwnedProject(this.supabase, accountId);
+  }
+
+  async hasActiveAssignedProject(commercialId: string): Promise<boolean> {
+    return hasActiveAssignedProject(this.supabase, commercialId);
   }
 
   async getRoleIdByName(roleName: string): Promise<number> {

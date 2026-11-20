@@ -8,12 +8,14 @@ describe('AuthService', () => {
   const findByEmail = jest.fn();
   const findById = jest.fn();
   const hasActiveOwnedProject = jest.fn();
+  const hasActiveAssignedProject = jest.fn();
   const setRefreshTokenHash = jest.fn();
   const clearRefreshTokenHash = jest.fn();
   const repository = {
     findByEmail,
     findById,
     hasActiveOwnedProject,
+    hasActiveAssignedProject,
     setRefreshTokenHash,
     clearRefreshTokenHash,
   } as unknown as jest.Mocked<AuthRepository>;
@@ -91,15 +93,37 @@ describe('AuthService', () => {
     );
   });
 
-  it("ne change pas le flux de connexion d'un commercial", async () => {
+  it("n'émet aucun jeton pour un commercial sans projet affecté actif", async () => {
     findByEmail.mockResolvedValue(commercial);
+    hasActiveAssignedProject.mockResolvedValue(false);
+
+    await expect(
+      service.login({
+        email: commercial.email,
+        password: 'secret-password',
+      }),
+    ).rejects.toBeInstanceOf(NoActiveProjectException);
+
+    expect(signAsync).not.toHaveBeenCalled();
+    expect(setRefreshTokenHash).not.toHaveBeenCalled();
+    expect(hasActiveOwnedProject).not.toHaveBeenCalled();
+  });
+
+  it('émet les jetons quand le commercial possède un projet affecté actif', async () => {
+    findByEmail.mockResolvedValue(commercial);
+    hasActiveAssignedProject.mockResolvedValue(true);
     signAsync
       .mockResolvedValueOnce('access-token')
       .mockResolvedValueOnce('refresh-token');
 
-    await service.login({
-      email: commercial.email,
-      password: 'secret-password',
+    await expect(
+      service.login({
+        email: commercial.email,
+        password: 'secret-password',
+      }),
+    ).resolves.toEqual({
+      access_token: 'access-token',
+      refresh_token: 'refresh-token',
     });
 
     expect(hasActiveOwnedProject).not.toHaveBeenCalled();
@@ -130,6 +154,35 @@ describe('AuthService', () => {
     hasActiveOwnedProject.mockResolvedValue(false);
 
     await expect(service.me(client.id)).rejects.toBeInstanceOf(
+      NoActiveProjectException,
+    );
+  });
+
+  it('révoque le refresh token du commercial sans projet affecté actif', async () => {
+    const refreshableCommercial = {
+      ...commercial,
+      hashed_refresh_token: await bcrypt.hash('commercial-refresh-token', 4),
+    };
+    verifyAsync.mockResolvedValue({
+      sub: commercial.id,
+      email: commercial.email,
+    });
+    findById.mockResolvedValue(refreshableCommercial);
+    hasActiveAssignedProject.mockResolvedValue(false);
+
+    await expect(
+      service.refresh('commercial-refresh-token'),
+    ).rejects.toBeInstanceOf(NoActiveProjectException);
+
+    expect(clearRefreshTokenHash).toHaveBeenCalledWith(commercial.id);
+    expect(signAsync).not.toHaveBeenCalled();
+  });
+
+  it('refuse de restaurer la session du commercial sans projet affecté actif', async () => {
+    findById.mockResolvedValue(commercial);
+    hasActiveAssignedProject.mockResolvedValue(false);
+
+    await expect(service.me(commercial.id)).rejects.toBeInstanceOf(
       NoActiveProjectException,
     );
   });

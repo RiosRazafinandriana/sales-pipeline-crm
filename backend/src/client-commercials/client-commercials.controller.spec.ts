@@ -47,10 +47,12 @@ function createSupabaseRoleClient(
   };
   projectQuery.eq.mockReturnValue(projectQuery);
   projectQuery.limit.mockReturnValue(projectQuery);
-  projectQuery.maybeSingle.mockImplementation(async () => ({
-    data: activeProjectExists() ? { id: 'active-project' } : null,
-    error: null,
-  }));
+  projectQuery.maybeSingle.mockImplementation(() =>
+    Promise.resolve({
+      data: activeProjectExists() ? { id: 'active-project' } : null,
+      error: null,
+    }),
+  );
   const projectSelect = jest.fn().mockReturnValue(projectQuery);
   const from = jest.fn((table: string) =>
     table === 'projects' ? { select: projectSelect } : { select: userSelect },

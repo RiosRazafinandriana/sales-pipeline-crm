@@ -20,3 +20,24 @@ export async function hasActiveOwnedProject(
 
   return Boolean(data);
 }
+
+export async function hasActiveAssignedProject(
+  supabase: SupabaseClient,
+  commercialId: string,
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('commercial_projects')
+    .select('project_id, projects!inner(id)')
+    .eq('commercial_id', commercialId)
+    .eq('projects.status', 'active')
+    .limit(1)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(
+      `[ActiveProjectAccess] hasActiveAssignedProject: ${error.message}`,
+    );
+  }
+
+  return Boolean(data);
+}

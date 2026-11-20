@@ -5,10 +5,10 @@ import {
 } from './auth.constants';
 
 export class NoActiveProjectException extends ForbiddenException {
-  constructor() {
+  constructor(message = NO_ACTIVE_PROJECT_MESSAGE) {
     super({
       code: NO_ACTIVE_PROJECT_CODE,
-      message: NO_ACTIVE_PROJECT_MESSAGE,
+      message,
     });
   }
 }

@@ -9,7 +9,11 @@ import {
 import { Reflector } from '@nestjs/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../config/supabase.providers';
-import { hasActiveOwnedProject } from './active-project-access';
+import {
+  hasActiveAssignedProject,
+  hasActiveOwnedProject,
+} from './active-project-access';
+import { NO_ACTIVE_PROJECT_ASSIGNMENT_MESSAGE } from './auth.constants';
 import { NoActiveProjectException } from './no-active-project.exception';
 import { ROLES_KEY } from './roles.decorator';
 
@@ -88,11 +92,16 @@ export class RolesGuard implements CanActivate {
         );
       }
 
-      if (
-        userRole === 'client' &&
-        !(await hasActiveOwnedProject(this.supabase, user.id))
-      ) {
-        throw new NoActiveProjectException();
+      if (userRole === 'client') {
+        if (!(await hasActiveOwnedProject(this.supabase, user.id))) {
+          throw new NoActiveProjectException();
+        }
+      } else if (userRole === 'commercial') {
+        if (!(await hasActiveAssignedProject(this.supabase, user.id))) {
+          throw new NoActiveProjectException(
+            NO_ACTIVE_PROJECT_ASSIGNMENT_MESSAGE,
+          );
+        }
       }
 
       user.role = userRole;
