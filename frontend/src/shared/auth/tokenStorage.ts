@@ -3,9 +3,14 @@ export type StoredAuthTokens = {
   refreshToken: string;
 };
 
-export const AUTH_SESSION_EXPIRED_EVENT = 'auth:session-expired';
+export const AUTH_SESSION_EXPIRED_EVENT = "auth:session-expired";
 
-const AUTH_STORAGE_KEY = 'monetiq-flow.auth-tokens';
+export type AuthSessionExpiredDetail = {
+  code?: string;
+  message?: string;
+};
+
+const AUTH_STORAGE_KEY = "monetiq-flow.auth-tokens";
 
 function readTokens(): StoredAuthTokens | null {
   const rawValue = window.localStorage.getItem(AUTH_STORAGE_KEY);
@@ -14,8 +19,8 @@ function readTokens(): StoredAuthTokens | null {
   try {
     const tokens = JSON.parse(rawValue) as Partial<StoredAuthTokens>;
     if (
-      typeof tokens.accessToken !== 'string' ||
-      typeof tokens.refreshToken !== 'string'
+      typeof tokens.accessToken !== "string" ||
+      typeof tokens.refreshToken !== "string"
     ) {
       window.localStorage.removeItem(AUTH_STORAGE_KEY);
       return null;

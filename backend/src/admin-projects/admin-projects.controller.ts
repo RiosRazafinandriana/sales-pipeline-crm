@@ -30,6 +30,7 @@ export class AdminProjectsController {
     return { success: true, data: await this.service.list(query) };
   }
 
+  // retourne les comptes clients actifs pour les associer à un projet lors de la création/mise à jour de ce dernier
   @Get('options')
   async options() {
     return { success: true, data: await this.service.options() };

@@ -9,6 +9,8 @@ import {
 import { Reflector } from '@nestjs/core';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from '../config/supabase.providers';
+import { hasActiveOwnedProject } from './active-project-access';
+import { NoActiveProjectException } from './no-active-project.exception';
 import { ROLES_KEY } from './roles.decorator';
 
 @Injectable()
@@ -22,14 +24,16 @@ export class RolesGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const requiredRoles = this.reflector.getAllAndOverride<string[]>(
+      ROLES_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     // Si aucun rôle n'est spécifié, par sécurité dans ce module, on bloque.
     if (!requiredRoles || requiredRoles.length === 0) {
-      this.logger.warn('Aucun rôle spécifié sur cet endpoint. Blocage par sécurité.');
+      this.logger.warn(
+        'Aucun rôle spécifié sur cet endpoint. Blocage par sécurité.',
+      );
       return false;
     }
 
@@ -37,19 +41,23 @@ export class RolesGuard implements CanActivate {
     const user = request['user'];
 
     if (!user) {
-      throw new ForbiddenException('Accès refusé : utilisateur non authentifié');
+      throw new ForbiddenException(
+        'Accès refusé : utilisateur non authentifié',
+      );
     }
 
     try {
       // Requête pour extraire le rôle de l'utilisateur
       const { data: utilisateur, error } = await this.supabase
         .from('users')
-        .select(`
+        .select(
+          `
           is_active,
           roles (
             role_name
           )
-        `)
+        `,
+        )
         .eq('id', user.id)
         .single();
 
@@ -63,31 +71,40 @@ export class RolesGuard implements CanActivate {
 
       let userRole: string | undefined;
       if (utilisateur.roles) {
-        userRole = Array.isArray(utilisateur.roles) 
-          ? utilisateur.roles[0]?.role_name 
+        userRole = Array.isArray(utilisateur.roles)
+          ? utilisateur.roles[0]?.role_name
           : (utilisateur.roles as any).role_name;
       }
 
       if (!userRole) {
         throw new ForbiddenException("Aucun rôle attribué à l'utilisateur");
-        }
+      }
 
       const hasRole = requiredRoles.includes(userRole);
 
       if (!hasRole) {
-        throw new ForbiddenException(`Accès interdit pour le rôle '${userRole}'`);
+        throw new ForbiddenException(
+          `Accès interdit pour le rôle '${userRole}'`,
+        );
+      }
+
+      if (
+        userRole === 'client' &&
+        !(await hasActiveOwnedProject(this.supabase, user.id))
+      ) {
+        throw new NoActiveProjectException();
       }
 
       user.role = userRole;
       return true;
     } catch (err) {
-        if (err instanceof ForbiddenException) {
-            throw err;
-        }
+      if (err instanceof ForbiddenException) {
+        throw err;
+      }
 
-        const message = err instanceof Error ? err.message : String(err);
-        this.logger.error('Erreur lors du contrôle des accès', message);
-        throw new ForbiddenException('Erreur lors du contrôle des accès');
-        }
+      const message = err instanceof Error ? err.message : String(err);
+      this.logger.error('Erreur lors du contrôle des accès', message);
+      throw new ForbiddenException('Erreur lors du contrôle des accès');
+    }
   }
 }

@@ -13,6 +13,7 @@ export interface AuthContextType {
   loading: boolean;
   isAuthenticated: boolean;
   error: string | null;
+  errorCode?: string | null;
   login: (credentials: LoginCredentials) => Promise<UserSession>;
   logout: () => Promise<void>;
 }

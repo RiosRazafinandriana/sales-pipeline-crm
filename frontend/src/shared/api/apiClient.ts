@@ -1,5 +1,6 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
 import { env } from "@/app/config/env";
+import { NO_ACTIVE_PROJECT_CODE } from "@/shared/auth/authErrors";
 import {
   AUTH_SESSION_EXPIRED_EVENT,
   clearAuthTokens,
@@ -68,6 +69,24 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const request = error.config as RetryableRequestConfig | undefined;
+    const responseCode = error.response?.data?.code as string | undefined;
+
+    if (
+      responseCode === NO_ACTIVE_PROJECT_CODE &&
+      !isPublicAuthRequest(request?.url)
+    ) {
+      clearAuthTokens();
+      window.dispatchEvent(
+        new CustomEvent(AUTH_SESSION_EXPIRED_EVENT, {
+          detail: {
+            code: responseCode,
+            message: error.response?.data?.error,
+          },
+        }),
+      );
+      return Promise.reject(error);
+    }
+
     const canRefresh =
       error.response?.status === 401 &&
       request &&
@@ -91,7 +110,20 @@ apiClient.interceptors.response.use(
       return apiClient(request);
     } catch (refreshError) {
       clearAuthTokens();
-      window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+      const responseData = axios.isAxiosError<{
+        code?: string;
+        error?: string;
+      }>(refreshError)
+        ? refreshError.response?.data
+        : undefined;
+      window.dispatchEvent(
+        new CustomEvent(AUTH_SESSION_EXPIRED_EVENT, {
+          detail: {
+            code: responseData?.code,
+            message: responseData?.error,
+          },
+        }),
+      );
       return Promise.reject(refreshError);
     }
   },

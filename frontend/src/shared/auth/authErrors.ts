@@ -1,0 +1,1 @@
+export const NO_ACTIVE_PROJECT_CODE = "NO_ACTIVE_PROJECT";

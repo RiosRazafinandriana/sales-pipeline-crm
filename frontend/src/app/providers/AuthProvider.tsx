@@ -17,37 +17,66 @@ import {
   type AuthContextType,
   type UserSession,
 } from "@/features/auth/session/AuthContext";
+import { ApiError } from "@/shared/api/apiError";
 import {
   AUTH_SESSION_EXPIRED_EVENT,
   clearAuthTokens,
   getAccessToken,
   saveAuthTokens,
+  type AuthSessionExpiredDetail,
 } from "@/shared/auth/tokenStorage";
 
 type AuthProviderProps = {
   children: ReactNode;
 };
 
-function getErrorMessage(error: unknown): string {
-  if (isAxiosError<{ error?: string; message?: string }>(error)) {
+type AuthErrorDetails = {
+  message: string;
+  code: string | null;
+  status?: number;
+};
+
+function getErrorDetails(error: unknown): AuthErrorDetails {
+  if (
+    isAxiosError<{ code?: string; error?: string; message?: string }>(error)
+  ) {
     if (!error.response) {
-      return "Impossible de contacter le serveur. Vérifiez votre connexion.";
+      return {
+        message:
+          "Impossible de contacter le serveur. Vérifiez votre connexion.",
+        code: null,
+      };
     }
 
-    return (
-      error.response.data?.error ??
-      error.response.data?.message ??
-      error.message
-    );
+    return {
+      message:
+        error.response.data?.error ??
+        error.response.data?.message ??
+        error.message,
+      code: error.response.data?.code ?? null,
+      status: error.response.status,
+    };
   }
 
-  return error instanceof Error ? error.message : "Une erreur est survenue";
+  if (error instanceof ApiError) {
+    return {
+      message: error.message,
+      code: error.code ?? null,
+      status: error.status,
+    };
+  }
+
+  return {
+    message: error instanceof Error ? error.message : "Une erreur est survenue",
+    code: null,
+  };
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<UserSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -63,15 +92,23 @@ export function AuthProvider({ children }: AuthProviderProps) {
         if (isMounted) setUser(currentUser);
       } catch (sessionError) {
         clearAuthTokens();
-        if (isMounted) setError(getErrorMessage(sessionError));
+        const details = getErrorDetails(sessionError);
+        if (isMounted) {
+          setError(details.message);
+          setErrorCode(details.code);
+        }
       } finally {
         if (isMounted) setLoading(false);
       }
     };
 
-    const handleExpiredSession = (): void => {
+    const handleExpiredSession = (event: Event): void => {
+      const detail = (event as CustomEvent<AuthSessionExpiredDetail>).detail;
       setUser(null);
-      setError("Votre session a expiré. Veuillez vous reconnecter.");
+      setError(
+        detail?.message ?? "Votre session a expiré. Veuillez vous reconnecter.",
+      );
+      setErrorCode(detail?.code ?? null);
       setLoading(false);
     };
 
@@ -91,6 +128,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     async (credentials: LoginCredentials): Promise<UserSession> => {
       setLoading(true);
       setError(null);
+      setErrorCode(null);
       clearAuthTokens();
 
       try {
@@ -103,9 +141,14 @@ export function AuthProvider({ children }: AuthProviderProps) {
       } catch (loginError) {
         clearAuthTokens();
         setUser(null);
-        const message = getErrorMessage(loginError);
-        setError(message);
-        throw new Error(message, { cause: loginError });
+        const details = getErrorDetails(loginError);
+        setError(details.message);
+        setErrorCode(details.code);
+        throw new ApiError(
+          details.message,
+          details.status,
+          details.code ?? undefined,
+        );
       } finally {
         setLoading(false);
       }
@@ -122,6 +165,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       clearAuthTokens();
       setUser(null);
       setError(null);
+      setErrorCode(null);
       setLoading(false);
     }
   }, []);
@@ -132,10 +176,11 @@ export function AuthProvider({ children }: AuthProviderProps) {
       loading,
       isAuthenticated: Boolean(user),
       error,
+      errorCode,
       login,
       logout,
     }),
-    [error, loading, login, logout, user],
+    [error, errorCode, loading, login, logout, user],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

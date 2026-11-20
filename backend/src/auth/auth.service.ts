@@ -12,6 +12,7 @@ import { LoginDto } from './dto/login.dto';
 import { RegisterClientDto } from './dto/register-client.dto';
 import { RegisterCommercialDto } from './dto/register-commercial.dto';
 import { JwtPayload } from './interfaces/jwt-payload.interface';
+import { NoActiveProjectException } from './no-active-project.exception';
 
 export interface AuthTokens {
   access_token: string;
@@ -48,6 +49,7 @@ export class AuthService {
 
   async login(dto: LoginDto): Promise<AuthTokens> {
     const user = await this.validateUser(dto.email, dto.password);
+    await this.requireSessionEligibility(user);
     return this.issueAndPersistTokens(user.id, user.email);
   }
 
@@ -144,6 +146,8 @@ export class AuthService {
       throw new UnauthorizedException('Accès refusé');
     }
 
+    await this.requireSessionEligibility(user, true);
+
     // Rotation : un nouveau refresh token remplace l'ancien.
     return this.issueAndPersistTokens(user.id, user.email);
   }
@@ -158,6 +162,7 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Utilisateur introuvable');
     }
+    await this.requireSessionEligibility(user);
     return {
       id: user.id,
       email: user.email,
@@ -209,6 +214,25 @@ export class AuthService {
     await this.authRepository.setRefreshTokenHash(userId, hashedRefresh);
 
     return { access_token, refresh_token };
+  }
+
+  private async requireSessionEligibility(
+    user: UserRecord,
+    revokeRefreshToken = false,
+  ): Promise<void> {
+    if (this.extractRoleName(user) !== 'client') {
+      return;
+    }
+
+    if (await this.authRepository.hasActiveOwnedProject(user.id)) {
+      return;
+    }
+
+    if (revokeRefreshToken) {
+      await this.authRepository.clearRefreshTokenHash(user.id);
+    }
+
+    throw new NoActiveProjectException();
   }
 
   private extractRoleName(user: UserRecord): string | null {

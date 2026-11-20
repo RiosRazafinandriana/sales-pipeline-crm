@@ -28,7 +28,9 @@ const commercials: CommercialView[] = [
   },
 ];
 
-function createSupabaseRoleClient(): SupabaseClient {
+function createSupabaseRoleClient(
+  activeProjectExists: () => boolean,
+): SupabaseClient {
   const single = jest.fn().mockResolvedValue({
     data: {
       is_active: true,
@@ -36,9 +38,23 @@ function createSupabaseRoleClient(): SupabaseClient {
     },
     error: null,
   });
-  const eq = jest.fn().mockReturnValue({ single });
-  const select = jest.fn().mockReturnValue({ eq });
-  const from = jest.fn().mockReturnValue({ select });
+  const userEq = jest.fn().mockReturnValue({ single });
+  const userSelect = jest.fn().mockReturnValue({ eq: userEq });
+  const projectQuery = {
+    eq: jest.fn(),
+    limit: jest.fn(),
+    maybeSingle: jest.fn(),
+  };
+  projectQuery.eq.mockReturnValue(projectQuery);
+  projectQuery.limit.mockReturnValue(projectQuery);
+  projectQuery.maybeSingle.mockImplementation(async () => ({
+    data: activeProjectExists() ? { id: 'active-project' } : null,
+    error: null,
+  }));
+  const projectSelect = jest.fn().mockReturnValue(projectQuery);
+  const from = jest.fn((table: string) =>
+    table === 'projects' ? { select: projectSelect } : { select: userSelect },
+  );
 
   return { from } as unknown as SupabaseClient;
 }
@@ -46,9 +62,11 @@ function createSupabaseRoleClient(): SupabaseClient {
 describe('ClientCommercialsController (HTTP)', () => {
   let app: INestApplication<App>;
   let list: jest.Mock;
+  let activeProjectExists: boolean;
 
   beforeEach(async () => {
     list = jest.fn().mockResolvedValue(commercials);
+    activeProjectExists = true;
 
     const module = await Test.createTestingModule({
       controllers: [ClientCommercialsController],
@@ -61,7 +79,7 @@ describe('ClientCommercialsController (HTTP)', () => {
         },
         {
           provide: SUPABASE_CLIENT,
-          useValue: createSupabaseRoleClient(),
+          useValue: createSupabaseRoleClient(() => activeProjectExists),
         },
       ],
     }).compile();
@@ -112,5 +130,29 @@ describe('ClientCommercialsController (HTTP)', () => {
       email: 'client@example.com',
       role: 'client',
     });
+  });
+
+  it('refuse les routes client lorsque le responsable n’a plus de projet actif', async () => {
+    activeProjectExists = false;
+    process.env.JWT_ACCESS_SECRET = JWT_SECRET;
+    const jwtService = new JwtService({ secret: JWT_SECRET });
+    const token = await jwtService.signAsync({
+      sub: CLIENT_ID,
+      email: 'client@example.com',
+    });
+
+    await request(app.getHttpServer())
+      .get('/api/client/commerciaux')
+      .set('Authorization', `Bearer ${token}`)
+      .expect(403)
+      .expect(({ body }) => {
+        expect(body).toEqual({
+          success: false,
+          code: 'NO_ACTIVE_PROJECT',
+          error: "Vous n'avez actuellement aucun projet actif.",
+        });
+      });
+
+    expect(list).not.toHaveBeenCalled();
   });
 });

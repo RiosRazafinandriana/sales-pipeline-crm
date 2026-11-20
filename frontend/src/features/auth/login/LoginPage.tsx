@@ -17,7 +17,12 @@ import { useProject } from "@/app/providers/useProject";
 import { clearStoredProjectId } from "@/entities/project/lib/projectSelectionStorage";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { ProjectSelectionModal } from "@/features/project-selection/ProjectSelectionModal";
-import { getDashboardPathForRole, isProjectScopedRole } from "@/shared/constants/navigation";
+import { ApiError } from "@/shared/api/apiError";
+import { NO_ACTIVE_PROJECT_CODE } from "@/shared/auth/authErrors";
+import {
+  getDashboardPathForRole,
+  isProjectScopedRole,
+} from "@/shared/constants/navigation";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "./LoginPage.module.css";
 import logo from "/monetiq_flow_logo.png";
@@ -28,6 +33,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [formErrorCode, setFormErrorCode] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
 
   const navigate = useNavigate();
@@ -37,6 +43,7 @@ export default function LoginPage() {
     loading: authLoading,
     isAuthenticated,
     error: authError,
+    errorCode: authErrorCode,
   } = useAuth();
   const {
     projects,
@@ -66,9 +73,12 @@ export default function LoginPage() {
       ? "Aucun projet actif n'est associé à ce compte."
       : null) ||
     (!isAuthenticated ? authError : null);
+  const noActiveProject =
+    formErrorCode === NO_ACTIVE_PROJECT_CODE ||
+    (!isAuthenticated && authErrorCode === NO_ACTIVE_PROJECT_CODE);
   const loading = submitting || authLoading || projectsLoading;
   const credentialsInvalid = Boolean(
-    formError || (!isAuthenticated && authError),
+    !noActiveProject && (formError || (!isAuthenticated && authError)),
   );
 
   useEffect(() => {
@@ -98,6 +108,7 @@ export default function LoginPage() {
     event.preventDefault();
     setSubmitting(true);
     setFormError(null);
+    setFormErrorCode(null);
 
     try {
       const currentUser = await login({
@@ -109,12 +120,14 @@ export default function LoginPage() {
       const message =
         error instanceof Error ? error.message : "Une erreur s'est produite";
       setFormError(message);
+      setFormErrorCode(error instanceof ApiError ? (error.code ?? null) : null);
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleForgotPassword = () => {
+    setFormErrorCode(null);
     setFormError(
       "Pour réinitialiser votre mot de passe, contactez votre administrateur.",
     );
@@ -181,10 +194,18 @@ export default function LoginPage() {
             <span>Monetiq Flow</span>
           </div>
 
-          <span className={styles.formEyebrow}>Bienvenue</span>
-          <h2 id="login-title">Connectez-vous à votre espace de travail</h2>
+          <span className={styles.formEyebrow}>
+            {noActiveProject ? "Accès au portail" : "Bienvenue"}
+          </span>
+          <h2 id="login-title">
+            {noActiveProject
+              ? "Vous n’avez actuellement aucun projet actif"
+              : "Connectez-vous à votre espace de travail"}
+          </h2>
           <p className={styles.formIntro}>
-            Retrouvez votre activité et vos prochaines actions commerciales.
+            {noActiveProject
+              ? "Votre compte est reconnu, mais aucun projet actif ne lui est actuellement associé. Contactez votre administrateur."
+              : "Retrouvez votre activité et vos prochaines actions commerciales."}
           </p>
 
           <form
