@@ -307,12 +307,12 @@ export function AdminProjectCreateDialog({ onClose, onSaved }: Props) {
                     </div>
                   ))}
                 </div>
-              )}
+              )}{/*
               <small>
                 Tous les champs sont obligatoires pour le moment. Les champs
                 facultatifs seront disponibles avec leur prise en charge par
                 l’ingestion.
-              </small>
+              </small>*/}
               {customFieldsError && (
                 <div className={styles.fieldError}>
                   <AlertCircle size={15} />
