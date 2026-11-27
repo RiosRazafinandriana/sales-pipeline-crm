@@ -106,10 +106,7 @@ export async function executeCommercialLeadAction(
       );
       return;
     case CommercialLeadActionId.QuoteTracking:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(action, "quote-tracking", "Voir le suivi"),
-      );
+      context.openDetails(lead);
       return;
     case CommercialLeadActionId.EditQuote:
       context.openQuoteEdition(lead);
@@ -156,14 +153,7 @@ export async function executeCommercialLeadAction(
       context.showToast(`${lead.company} a été déplacé en relance.`);
       return;
     case CommercialLeadActionId.ViewHistory:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "view-history",
-          "Voir l’historique",
-        ),
-      );
+      context.openDetails(lead);
       return;
     case CommercialLeadActionId.OpenDetails:
     case CommercialLeadActionId.AddComment:

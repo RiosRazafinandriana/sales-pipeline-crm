@@ -24,7 +24,7 @@ import {
   UserRoundCheck,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl";
 import {
@@ -83,6 +83,7 @@ const ACTIVITY_ICONS = {
 type LeadDetailsDialogProps = {
   lead: CommercialLead;
   action: CommercialAction | null;
+  initialSection: "history" | null;
   systemBadges: LeadBadge[];
   customBadges: LeadBadge[];
   assignedBadgeIds: string[];
@@ -152,6 +153,7 @@ function getCallTranscript(
 export function LeadDetailsDialog({
   lead,
   action,
+  initialSection,
   systemBadges,
   customBadges,
   assignedBadgeIds,
@@ -185,6 +187,7 @@ export function LeadDetailsDialog({
   const [openedTranscriptId, setOpenedTranscriptId] = useState<string | null>(
     null,
   );
+  const historySectionRef = useRef<HTMLElement>(null);
   const activities = useMemo(
     () => buildLeadActivityTimeline(lead, comments),
     [comments, lead],
@@ -209,6 +212,8 @@ export function LeadDetailsDialog({
   const isOwnedByCurrentUser = lead.treatment?.userId === currentUserId;
   const isLockedByOther = Boolean(lead.treatment && !isOwnedByCurrentUser);
   const showAppointmentButton = action?.primaryKind !== "prepare-appointment";
+  const showPrimaryAction =
+    Boolean(action) && action?.primaryKind !== "view-history";
   const appointmentAction =
     COMMERCIAL_LEAD_ACTIONS[CommercialLeadAction.PlanAppointment];
   const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
@@ -220,6 +225,19 @@ export function LeadDetailsDialog({
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [onClose]);
+
+  useEffect(() => {
+    if (initialSection !== "history" || interactionsLoading) return;
+
+    const animationFrame = window.requestAnimationFrame(() => {
+      historySectionRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+
+    return () => window.cancelAnimationFrame(animationFrame);
+  }, [initialSection, interactionsLoading, lead.id]);
 
   const submitComment = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -411,7 +429,7 @@ export function LeadDetailsDialog({
                     "Ajoutez un rendez-vous découverte, commercial ou closing."}
                 </p>
                 <div className={styles.nextActionButtons}>
-                  {action && (
+                  {showPrimaryAction && action && (
                     <button
                       type="button"
                       disabled={isLockedByOther}
@@ -590,7 +608,7 @@ export function LeadDetailsDialog({
               </section>
             )}
 
-            <section className={styles.historySection}>
+            <section ref={historySectionRef} className={styles.historySection}>
               <div className={styles.historyHeading}>
                 <span>
                   <History size={17} />

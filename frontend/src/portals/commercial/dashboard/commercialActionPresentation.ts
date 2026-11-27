@@ -227,8 +227,7 @@ export function createPipelineFallbackAction(
       reason: "Consulter le suivi commercial du lead.",
       deadlineLabel: getFallbackDeadlineLabel(lead),
       context: ["Historique commercial"],
-      primaryLabel:
-        lead.leadStatus === "acquis" ? "Démarrer la suite" : "Voir l’historique",
+      primaryLabel: "Voir l’historique",
       primaryKind: "view-history",
       secondaryActions: [
         getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),

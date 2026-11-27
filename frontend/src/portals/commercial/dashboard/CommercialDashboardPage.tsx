@@ -128,6 +128,7 @@ const FakeSoftphone = lazy(() =>
 type DashboardView = "actions" | "pipeline";
 type ActionFilter = "all" | ActionCategory;
 type BucketFilter = "all" | ActionBucket;
+type LeadDetailsInitialSection = "history" | null;
 
 type ActionDialogState = {
   lead: CommercialLead;
@@ -315,6 +316,8 @@ export default function CommercialDashboardPage() {
   const [detailsLeadId, setDetailsLeadId] = useState<string | null>(() =>
     searchParams.get("lead"),
   );
+  const [detailsInitialSection, setDetailsInitialSection] =
+    useState<LeadDetailsInitialSection>(null);
   const [badgeStore, setBadgeStore] = useState<BadgeStore>(loadBadgeStore);
   const [localComments, setLocalComments] = useState<
     Record<string, LeadComment[]>
@@ -478,7 +481,7 @@ export default function CommercialDashboardPage() {
     const actions = getAvailableCommercialLeadActions(
       detailsLead,
       detailsAction ?? null,
-    );
+    ).filter((action) => action.id !== CommercialLeadAction.ViewHistory);
 
     if (
       detailsLead.leadStatus === "a_relancer" &&
@@ -594,6 +597,19 @@ export default function CommercialDashboardPage() {
     setActionFilter(category);
     setBucketFilter(bucket);
     changeView("actions");
+  };
+
+  const openLeadDetails = (
+    lead: CommercialLead,
+    initialSection: LeadDetailsInitialSection = null,
+  ) => {
+    setDetailsInitialSection(initialSection);
+    setDetailsLeadId(lead.id);
+  };
+
+  const closeLeadDetails = () => {
+    setDetailsLeadId(null);
+    setDetailsInitialSection(null);
   };
 
   const openDialog = (
@@ -805,6 +821,18 @@ export default function CommercialDashboardPage() {
     action: CommercialAction,
     sourceRect?: DOMRect,
   ) => {
+    const registryActionId = resolveCommercialLeadActionByPrimaryKind(
+      action.primaryKind,
+    );
+    const opensRealHistory =
+      registryActionId === CommercialLeadAction.QuoteTracking ||
+      registryActionId === CommercialLeadAction.ViewHistory;
+
+    if (opensRealHistory) {
+      openLeadDetails(lead, "history");
+      return;
+    }
+
     if (lead.treatment && lead.treatment.userId !== currentUserId) {
       setToast(
         `Action verrouillée : ${lead.treatment.userName} traite cette carte.`,
@@ -824,11 +852,7 @@ export default function CommercialDashboardPage() {
       void refetch();
       return;
     }
-    setDetailsLeadId(null);
-
-    const registryActionId = resolveCommercialLeadActionByPrimaryKind(
-      action.primaryKind,
-    );
+    closeLeadDetails();
 
     if (
       registryActionId === CommercialLeadAction.ValidateFollowUp &&
@@ -879,7 +903,7 @@ export default function CommercialDashboardPage() {
           downloadQuote: downloadLeadQuote,
           updateStatus: (nextLead, nextStatus, simulate) =>
             updateStatus(nextLead, nextStatus, simulate, sourceRect),
-          openDetails: (value) => setDetailsLeadId(value.id),
+          openDetails: (value) => openLeadDetails(value),
           showToast: setToast,
         });
       } catch (error) {
@@ -1198,6 +1222,14 @@ export default function CommercialDashboardPage() {
     action: CommercialAction,
     actionDefinition: CommercialLeadActionDefinition,
   ) => {
+    if (
+      actionDefinition.id === CommercialLeadAction.ViewHistory ||
+      actionDefinition.id === CommercialLeadAction.QuoteTracking
+    ) {
+      openLeadDetails(lead, "history");
+      return;
+    }
+
     if (lead.treatment && lead.treatment.userId !== currentUserId) {
       setToast(
         `Action verrouillée : ${lead.treatment.userName} traite cette carte.`,
@@ -1223,7 +1255,7 @@ export default function CommercialDashboardPage() {
         downloadQuote: downloadLeadQuote,
         updateStatus: (nextLead, nextStatus, simulate) =>
           updateStatus(nextLead, nextStatus, simulate, sourceRect),
-        openDetails: (value) => setDetailsLeadId(value.id),
+        openDetails: (value) => openLeadDetails(value),
         showToast: setToast,
       });
     } catch (error) {
@@ -1647,7 +1679,7 @@ export default function CommercialDashboardPage() {
                           isPrimaryConfirmed={confirmedLeadId === lead.id}
                           isArriving={arrivalLeadId === lead.id}
                           onPrimary={handlePrimary}
-                          onOpenDetails={(value) => setDetailsLeadId(value.id)}
+                          onOpenDetails={(value) => openLeadDetails(value)}
                           onSecondary={handleSecondary}
                         />
                       );
@@ -1744,7 +1776,7 @@ export default function CommercialDashboardPage() {
                           isPrimaryConfirmed={confirmedLeadId === lead.id}
                           isArriving={arrivalLeadId === lead.id}
                           onPrimary={handlePrimary}
-                          onOpenDetails={(value) => setDetailsLeadId(value.id)}
+                          onOpenDetails={(value) => openLeadDetails(value)}
                           onSecondary={handleSecondary}
                         />
                       );
@@ -1764,6 +1796,7 @@ export default function CommercialDashboardPage() {
           <LeadDetailsDialog
             lead={detailsLead}
             action={detailsAction ?? null}
+            initialSection={detailsInitialSection}
             systemBadges={buildSystemBadges(
               detailsLead,
               interactionsQuery.data?.callCounts,
@@ -1789,7 +1822,7 @@ export default function CommercialDashboardPage() {
             downloadingQuoteId={downloadingQuoteId}
             currentUserId={currentUserId}
             currentUserName={currentUserName}
-            onClose={() => setDetailsLeadId(null)}
+            onClose={closeLeadDetails}
             onPrimary={handlePrimary}
             availableActions={detailsAvailableActions}
             onCommercialAction={(actionDefinition) => {
