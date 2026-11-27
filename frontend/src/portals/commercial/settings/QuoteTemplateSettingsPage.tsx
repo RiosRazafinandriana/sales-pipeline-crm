@@ -2,6 +2,7 @@ import {
   AlertCircle,
   Check,
   Copy,
+  FileText,
   FilePlus2,
   LoaderCircle,
   Maximize2,
@@ -88,7 +89,7 @@ function TemplateEditor({ template, onSaved }: TemplateEditorProps) {
   const library = useQuoteTemplateLibrary(projectId);
   const [form, setForm] = useState<SaveQuoteTemplateInput>(() => templateToInput(template));
   const [saved, setSaved] = useState(false);
-  const [isFullscreen, setIsFullscreen] = useState(true);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const pending = library.update.isPending;
   const mutationError = library.update.error;
 
@@ -248,8 +249,8 @@ export default function QuoteTemplateSettingsPage() {
             <strong>Mes modèles</strong>
             {templates.length === 0 && <p>Aucun modèle. Créez le premier pour commencer.</p>}
             {templates.map((template) => (
-              <button key={template.id} type="button" data-active={selected?.id === template.id} onClick={() => setSelectedId(template.id)}>
-                <span>{template.isDefault ? <Star size={14} fill="currentColor" /> : null}<b>{template.name}</b><small>{template.design?.pages.length ?? 1} page(s)</small></span>
+              <button key={template.id} type="button" data-active={selected?.id === template.id} title={template.name} onClick={() => setSelectedId(template.id)}>
+                <span>{template.isDefault ? <Star size={14} fill="currentColor" /> : <FileText size={14} />}<b>{template.name}</b><small>{template.design?.pages.length ?? 1} page(s)</small></span>
               </button>
             ))}
             {selected && <div className={styles.libraryActions}>
