@@ -119,7 +119,7 @@ export function ActionCard({
       <header className={styles.actionCardHeader}>
         <span className={styles.actionStatus}>
           <Icon size={13} aria-hidden="true" />
-          {getCompactActionStatusLabel(action)}
+          <span>{getCompactActionStatusLabel(action)}</span>
         </span>
         <span className={styles.actionCardMeta}>
           <span className={styles.deadline} data-bucket={action.bucket}>
