@@ -23,6 +23,8 @@ export interface ApiKanbanLead {
   treatment_commercial_id?: string | null;
   treatment_started_at?: string | null;
   treatment_expires_at?: string | null;
+  treatment_mode?: "manual" | "action" | null;
+  treatment_action?: string | null;
   treatment_commercial?:
     | {
         id: string;
@@ -190,6 +192,8 @@ export function mapApiLeadToCommercialLead(
             : "Un commercial",
           startedAt: raw.treatment_started_at ?? raw.created_at,
           expiresAt: raw.treatment_expires_at as string,
+          mode: raw.treatment_mode ?? "manual",
+          actionId: raw.treatment_action ?? undefined,
         }
       : undefined,
     responseLabel: undefined,
@@ -374,6 +378,8 @@ export type TreatmentResponse = {
       userName: string;
       startedAt: string;
       expiresAt: string;
+      mode: "manual" | "action";
+      actionId?: string;
     } | null;
     version?: number;
   };
@@ -381,9 +387,12 @@ export type TreatmentResponse = {
 
 export async function acquireCommercialLeadTreatment(
   leadId: string,
+  mode: "manual" | "action",
+  actionId?: string,
 ): Promise<TreatmentResponse['data']> {
   const { data } = await apiClient.post<TreatmentResponse>(
     commercialApiConfig.treatmentPath(leadId),
+    { mode, actionId },
   );
   return data.data;
 }
@@ -399,9 +408,13 @@ export async function heartbeatCommercialLeadTreatment(
 
 export async function releaseCommercialLeadTreatment(
   leadId: string,
+  expected?: { mode: "manual" | "action"; actionId?: string },
 ): Promise<TreatmentResponse['data']> {
   const { data } = await apiClient.delete<TreatmentResponse>(
     commercialApiConfig.treatmentPath(leadId),
+    {
+      params: expected,
+    },
   );
   return data.data;
 }

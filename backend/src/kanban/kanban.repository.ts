@@ -20,6 +20,7 @@ import {
   StatutMessage,
 } from 'src/domain';
 import { decryptPublicQuoteToken } from 'src/devis/quotes/public-quote-token.crypto';
+import type { TreatmentMode } from './dto/treatment.dto';
 
 // La table interactions est polymorphe : le type détermine les colonnes remplies.
 // Les champs optionnels absents ne sont pas sérialisés, la colonne reste NULL.
@@ -70,6 +71,8 @@ export type LeadTreatmentSnapshot = {
   treatment_commercial_id: string | null;
   treatment_started_at: string | null;
   treatment_expires_at: string | null;
+  treatment_mode: TreatmentMode | null;
+  treatment_action: string | null;
   treatment_commercial:
     | {
         id: string;
@@ -290,6 +293,8 @@ export class KanbanRepository {
           treatment_commercial_id,
           treatment_started_at,
           treatment_expires_at,
+          treatment_mode,
+          treatment_action,
           treatment_commercial:commercial_accounts!qualified_leads_treatment_commercial_id_fkey (
             id,
             first_name,
@@ -314,11 +319,15 @@ export class KanbanRepository {
   async acquireLeadTreatment(
     leadId: string,
     commercialId: string,
+    mode: TreatmentMode,
+    actionId?: string,
     ttlSeconds = 120,
   ): Promise<boolean> {
-    return this.runTreatmentRpc('kanban_acquire_lead_treatment', {
+    return this.runTreatmentRpc('kanban_acquire_lead_treatment_v2', {
       p_lead_id: leadId,
       p_commercial_id: commercialId,
+      p_mode: mode,
+      p_action_id: actionId ?? null,
       p_ttl_seconds: ttlSeconds,
     });
   }
@@ -338,16 +347,20 @@ export class KanbanRepository {
   async releaseLeadTreatment(
     leadId: string,
     commercialId: string,
+    expectedMode?: TreatmentMode,
+    expectedActionId?: string,
   ): Promise<boolean> {
-    return this.runTreatmentRpc('kanban_release_lead_treatment', {
+    return this.runTreatmentRpc('kanban_release_lead_treatment_v2', {
       p_lead_id: leadId,
       p_commercial_id: commercialId,
+      p_expected_mode: expectedMode ?? null,
+      p_expected_action_id: expectedActionId ?? null,
     });
   }
 
   private async runTreatmentRpc(
     functionName: string,
-    parameters: Record<string, string | number>,
+    parameters: Record<string, string | number | null>,
   ): Promise<boolean> {
     const { data, error } = await this.supabase.rpc(functionName, parameters);
     if (error) {

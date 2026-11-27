@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useProject } from "@/app/providers/useProject";
 import {
   downloadQuoteDocument,
@@ -24,6 +24,7 @@ import { useCommercialQuote } from "@/features/quotes/api/quote.queries";
 import { resolvePublicQuoteShareUrl } from "@/features/quotes/lib/publicQuoteUrl";
 import { QuoteCreationDialog } from "@/features/quotes/ui/QuoteCreationDialog";
 import styles from "./DevisDetailsPage.module.css";
+import { useActionTreatmentLease } from "../dashboard/useActionTreatmentLease";
 
 function formatMoney(value: number, currency: string) {
   return new Intl.NumberFormat("fr-FR", {
@@ -47,6 +48,7 @@ const STATUS_LABELS: Record<string, string> = {
 export default function DevisDetailsPage() {
   const navigate = useNavigate();
   const { devisId } = useParams();
+  const [searchParams] = useSearchParams();
   const { currentProject } = useProject();
   const quoteQuery = useCommercialQuote(currentProject?.id, devisId);
   const publicLinkQuery = useQuery({
@@ -58,6 +60,14 @@ export default function DevisDetailsPage() {
   const [editing, setEditing] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [saved, setSaved] = useState(false);
+  const treatmentMode = searchParams.get("treatmentMode");
+  const treatmentLease = useActionTreatmentLease(
+    searchParams.get("leadId"),
+    treatmentMode === "manual" || treatmentMode === "action"
+      ? treatmentMode
+      : null,
+    searchParams.get("treatmentAction"),
+  );
 
   const quote = quoteQuery.data;
   const publicUrl = resolvePublicQuoteShareUrl(publicLinkQuery.data?.publicUrl);
@@ -195,6 +205,7 @@ export default function DevisDetailsPage() {
           quote={quote}
           onClose={() => setEditing(false)}
           onCreated={() => {
+            void treatmentLease.release();
             setEditing(false);
             setSaved(true);
             void quoteQuery.refetch();

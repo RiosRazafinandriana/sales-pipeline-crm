@@ -30,6 +30,7 @@ import {
   MAX_MAIL_ATTACHMENTS,
 } from "@/features/mail-account/lib/mailAttachments";
 import styles from "./ComposeMailPage.module.css";
+import { useActionTreatmentLease } from "../dashboard/useActionTreatmentLease";
 
 type ConnectedMailAccount = Extract<MailAccount, { connected: true }>;
 
@@ -62,6 +63,15 @@ export default function ComposeMailPage() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const recipientName = searchParams.get("name");
   const leadId = searchParams.get("leadId");
+  const treatmentMode = searchParams.get("treatmentMode");
+  const treatmentAction = searchParams.get("treatmentAction");
+  const treatmentLease = useActionTreatmentLease(
+    isUuid(leadId) ? leadId : null,
+    treatmentMode === "manual" || treatmentMode === "action"
+      ? treatmentMode
+      : null,
+    treatmentAction,
+  );
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -76,6 +86,7 @@ export default function ComposeMailPage() {
         qualifiedLeadId: isUuid(leadId) ? leadId : undefined,
         attachments,
       });
+      await treatmentLease.release();
       setSentTo(recipient.trim());
       setSubject("");
       setBody("");

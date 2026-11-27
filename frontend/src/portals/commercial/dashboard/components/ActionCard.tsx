@@ -25,6 +25,11 @@ import {
   getScoreBand,
 } from "../commercialActionPresentation";
 import styles from "../CommercialActionsPage.module.css";
+import {
+  getCommercialLeadActionDefinition,
+  resolveCommercialLeadAction,
+  resolveCommercialLeadActionByPrimaryKind,
+} from "../commercialActionRegistry";
 
 const CATEGORY_ICONS = {
   call: Phone,
@@ -75,6 +80,14 @@ export function ActionCard({
     lead.treatment && lead.treatment.userId !== currentUserId,
   );
   const isOwnedByCurrentUser = lead.treatment?.userId === currentUserId;
+  const primaryActionId = resolveCommercialLeadActionByPrimaryKind(
+    action.primaryKind,
+  );
+  const primaryNeedsTreatment = primaryActionId
+    ? getCommercialLeadActionDefinition(primaryActionId).treatmentPolicy !==
+      "none"
+    : true;
+  const isPrimaryBlocked = isLockedByOther && primaryNeedsTreatment;
   const scoreBand = getScoreBand(lead.score);
   const treatmentTitle = lead.treatment
     ? isOwnedByCurrentUser
@@ -149,7 +162,7 @@ export function ActionCard({
                 ? "pending"
                 : undefined
           }
-          disabled={isLockedByOther || isPrimaryPending || isPrimaryConfirmed}
+          disabled={isPrimaryBlocked || isPrimaryPending || isPrimaryConfirmed}
           aria-busy={isPrimaryPending}
           onClick={() =>
             onPrimary(
@@ -169,7 +182,7 @@ export function ActionCard({
             )}
           </span>
           <span className={styles.primaryActionLabel}>
-            {isLockedByOther
+            {isPrimaryBlocked
               ? "Action verrouillée"
               : isPrimaryPending
                 ? "Prise en charge..."
@@ -192,19 +205,29 @@ export function ActionCard({
 
           {menuOpen && (
             <div className={styles.cardMenu} role="menu">
-              {action.secondaryActions.map((label) => (
-                <button
-                  key={label}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onSecondary(lead, action, label);
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
+              {action.secondaryActions.map((label) => {
+                const actionId = resolveCommercialLeadAction(label);
+                const isBlocked = Boolean(
+                  isLockedByOther &&
+                    actionId &&
+                    getCommercialLeadActionDefinition(actionId)
+                      .treatmentPolicy !== "none",
+                );
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    role="menuitem"
+                    disabled={isBlocked}
+                    onClick={() => {
+                      setMenuOpen(false);
+                      onSecondary(lead, action, label);
+                    }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { ProjectsService } from 'src/projects/projects.service';
 import { KanbanRepository } from './kanban.repository';
+import type { TreatmentMode } from './dto/treatment.dto';
 
 @Injectable()
 export class KanbanService {
@@ -29,11 +30,18 @@ export class KanbanService {
     return leads;
   }
 
-  async acquireTreatment(userId: string, leadId: string) {
+  async acquireTreatment(
+    userId: string,
+    leadId: string,
+    mode: TreatmentMode,
+    actionId?: string,
+  ) {
     await this.requireLeadAccess(userId, leadId);
     const acquired = await this.kanbanRepository.acquireLeadTreatment(
       leadId,
       userId,
+      mode,
+      actionId,
     );
     if (!acquired) {
       const current =
@@ -59,14 +67,36 @@ export class KanbanService {
     return this.getTreatment(userId, leadId);
   }
 
-  async releaseTreatment(userId: string, leadId: string) {
+  async releaseTreatment(
+    userId: string,
+    leadId: string,
+    expectedMode?: TreatmentMode,
+    expectedActionId?: string,
+  ) {
     await this.requireLeadAccess(userId, leadId);
-    await this.kanbanRepository.releaseLeadTreatment(leadId, userId);
-    return { treatment: null };
+    const released = await this.kanbanRepository.releaseLeadTreatment(
+      leadId,
+      userId,
+      expectedMode,
+      expectedActionId,
+    );
+    return released ? { treatment: null } : this.getTreatment(userId, leadId);
   }
 
-  async ensureTreatmentForAction(userId: string, leadId: string) {
-    return this.acquireTreatment(userId, leadId);
+  async requireTreatmentForAction(userId: string, leadId: string) {
+    const snapshot = await this.requireLeadAccess(userId, leadId);
+    const expiresAt = snapshot.treatment_expires_at
+      ? new Date(snapshot.treatment_expires_at).getTime()
+      : 0;
+    if (
+      snapshot.treatment_commercial_id !== userId ||
+      expiresAt <= Date.now()
+    ) {
+      throw new ConflictException(
+        'Démarrez le traitement de ce lead avant d’effectuer cette action.',
+      );
+    }
+    return this.getTreatment(userId, leadId);
   }
 
   private async getTreatment(userId: string, leadId: string) {
@@ -89,6 +119,8 @@ export class KanbanService {
                 : 'Un autre commercial',
             startedAt: snapshot.treatment_started_at,
             expiresAt: snapshot.treatment_expires_at,
+            mode: snapshot.treatment_mode ?? 'manual',
+            actionId: snapshot.treatment_action ?? undefined,
           }
         : null,
       version: snapshot.version,

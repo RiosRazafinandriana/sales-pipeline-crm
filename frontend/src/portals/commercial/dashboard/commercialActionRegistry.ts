@@ -1,7 +1,6 @@
 import type {
   CommercialAction,
   CommercialLead,
-  LeadStatus,
   QuickActionKind,
 } from "./commercialDashboard.types";
 
@@ -37,6 +36,8 @@ export const CommercialLeadAction = {
 export type CommercialLeadAction =
   (typeof CommercialLeadAction)[keyof typeof CommercialLeadAction];
 
+export type CommercialTreatmentPolicy = "none" | "action" | "manual";
+
 export type CommercialLeadActionDefinition = {
   id: CommercialLeadAction;
   label: string;
@@ -44,7 +45,7 @@ export type CommercialLeadActionDefinition = {
   aliases: string[];
   surfaces: CommercialLeadActionSurface[];
   backendKey: string;
-  requiresLock?: boolean;
+  treatmentPolicy: CommercialTreatmentPolicy;
   requiresPhone?: boolean;
   requiresEmail?: boolean;
   requiresQuote?: boolean;
@@ -53,24 +54,6 @@ export type CommercialLeadActionDefinition = {
 };
 
 export type CommercialLeadActionSurface = "card" | "details" | "menu";
-
-export type CommercialLeadActionContext = {
-  lead: CommercialLead;
-  action: CommercialAction;
-  openCall: (lead: CommercialLead, action: CommercialAction) => void;
-  openDialog: (lead: CommercialLead, action: CommercialAction) => void;
-  openMessage: (lead: CommercialLead) => void;
-  openQuoteCreation: (lead: CommercialLead) => void | Promise<void>;
-  openQuoteEdition: (lead: CommercialLead) => void;
-  downloadQuote: (lead: CommercialLead) => void | Promise<void>;
-  updateStatus: (
-    lead: CommercialLead,
-    status: LeadStatus,
-    simulate: boolean,
-  ) => void | Promise<void>;
-  openDetails: (lead: CommercialLead) => void;
-  showToast: (message: string) => void;
-};
 
 export const COMMERCIAL_LEAD_ACTIONS: Record<
   CommercialLeadAction,
@@ -83,6 +66,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["appeler", "appel", "appeler maintenant"],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.call",
+    treatmentPolicy: "action",
     requiresPhone: true,
   },
   [CommercialLeadAction.SendMessage]: {
@@ -98,6 +82,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     ],
     surfaces: ["details", "menu"],
     backendKey: "lead.message.send",
+    treatmentPolicy: "action",
     requiresEmail: true,
   },
   [CommercialLeadAction.PlanReminder]: {
@@ -107,7 +92,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     surfaces: ["details", "menu"],
     backendKey: "lead.reminder.plan",
     primaryKind: "prepare-reminder",
-    requiresLock: true,
+    treatmentPolicy: "action",
   },
   [CommercialLeadAction.RescheduleReminder]: {
     id: CommercialLeadAction.RescheduleReminder,
@@ -116,7 +101,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     surfaces: ["details", "menu"],
     backendKey: "lead.reminder.reschedule",
     primaryKind: "prepare-reminder",
-    requiresLock: true,
+    treatmentPolicy: "action",
   },
   [CommercialLeadAction.PlanAppointment]: {
     id: CommercialLeadAction.PlanAppointment,
@@ -131,7 +116,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     ],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.appointment.plan",
-    requiresLock: true,
+    treatmentPolicy: "action",
   },
   [CommercialLeadAction.EditAppointment]: {
     id: CommercialLeadAction.EditAppointment,
@@ -139,7 +124,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["modifier le rendez-vous", "modifier le rdv"],
     surfaces: ["details", "menu"],
     backendKey: "lead.appointment.edit",
-    requiresLock: true,
+    treatmentPolicy: "action",
     requiresAppointment: true,
   },
   [CommercialLeadAction.TakeLead]: {
@@ -148,6 +133,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["prendre en charge", "prendre", "traiter"],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.assign.self",
+    treatmentPolicy: "manual",
     requiresLeadOwner: true,
   },
   [CommercialLeadAction.FixPhone]: {
@@ -156,6 +142,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["corriger le numéro", "corriger", "numéro"],
     surfaces: ["details", "menu"],
     backendKey: "lead.phone.fix",
+    treatmentPolicy: "action",
     requiresPhone: true,
   },
   [CommercialLeadAction.CreateQuote]: {
@@ -165,7 +152,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["créer un devis", "creer un devis", "continuer le devis"],
     surfaces: ["card", "details", "menu"],
     backendKey: "quote.create",
-    requiresLock: true,
+    treatmentPolicy: "action",
     requiresLeadOwner: true,
   },
   [CommercialLeadAction.CompleteQuote]: {
@@ -174,8 +161,8 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["continuer le devis", "compléter le devis"],
     surfaces: ["card", "details", "menu"],
     backendKey: "quote.complete",
+    treatmentPolicy: "action",
     requiresQuote: true,
-    requiresLock: true,
   },
   [CommercialLeadAction.SendQuote]: {
     id: CommercialLeadAction.SendQuote,
@@ -183,8 +170,8 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["envoyer le devis", "transmettre le devis"],
     surfaces: ["card", "details", "menu"],
     backendKey: "quote.send",
+    treatmentPolicy: "action",
     requiresQuote: true,
-    requiresLock: true,
   },
   [CommercialLeadAction.QuoteTracking]: {
     id: CommercialLeadAction.QuoteTracking,
@@ -192,6 +179,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["voir le suivi", "suivi"],
     surfaces: ["card", "details", "menu"],
     backendKey: "quote.tracking",
+    treatmentPolicy: "none",
     requiresQuote: true,
   },
   [CommercialLeadAction.ProcessResponse]: {
@@ -204,8 +192,8 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     ],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.response.process",
+    treatmentPolicy: "action",
     requiresQuote: true,
-    requiresLock: true,
   },
   [CommercialLeadAction.RecordPayment]: {
     id: CommercialLeadAction.RecordPayment,
@@ -218,8 +206,8 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     ],
     surfaces: ["card", "details", "menu"],
     backendKey: "quote.payment.record",
+    treatmentPolicy: "action",
     requiresQuote: true,
-    requiresLock: true,
   },
   [CommercialLeadAction.ValidateFollowUp]: {
     id: CommercialLeadAction.ValidateFollowUp,
@@ -227,7 +215,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["vérifier et envoyer", "verifier et envoyer"],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.followup.validate",
-    requiresLock: true,
+    treatmentPolicy: "action",
   },
   [CommercialLeadAction.MoveToRelance]: {
     id: CommercialLeadAction.MoveToRelance,
@@ -235,8 +223,8 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["à relancer", "a relancer", "relancer"],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.quote.move_to_relance",
+    treatmentPolicy: "action",
     requiresQuote: true,
-    requiresLock: true,
   },
   [CommercialLeadAction.EditQuote]: {
     id: CommercialLeadAction.EditQuote,
@@ -244,8 +232,8 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["modifier le devis", "éditer le devis", "editer le devis"],
     surfaces: ["details", "menu"],
     backendKey: "quote.edit",
+    treatmentPolicy: "action",
     requiresQuote: true,
-    requiresLock: true,
   },
   [CommercialLeadAction.DownloadQuote]: {
     id: CommercialLeadAction.DownloadQuote,
@@ -253,6 +241,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["télécharger", "telecharger", "télécharger le pdf"],
     surfaces: ["details", "menu"],
     backendKey: "quote.download",
+    treatmentPolicy: "none",
     requiresQuote: true,
   },
   [CommercialLeadAction.ViewHistory]: {
@@ -262,6 +251,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["voir l’historique", "voir l'historique", "historique", "suivi"],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.history.view",
+    treatmentPolicy: "none",
   },
   [CommercialLeadAction.OpenDetails]: {
     id: CommercialLeadAction.OpenDetails,
@@ -269,6 +259,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["ouvrir la fiche", "fiche"],
     surfaces: ["card", "details", "menu"],
     backendKey: "lead.details.open",
+    treatmentPolicy: "none",
   },
   [CommercialLeadAction.MarkLost]: {
     id: CommercialLeadAction.MarkLost,
@@ -277,7 +268,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     surfaces: ["details", "menu"],
     backendKey: "lead.status.lost",
     primaryKind: "mark-lost",
-    requiresLock: true,
+    treatmentPolicy: "action",
   },
   [CommercialLeadAction.AddComment]: {
     id: CommercialLeadAction.AddComment,
@@ -285,6 +276,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["ajouter un commentaire", "commentaire"],
     surfaces: ["details", "menu"],
     backendKey: "lead.comment.add",
+    treatmentPolicy: "none",
   },
   [CommercialLeadAction.SearchContact]: {
     id: CommercialLeadAction.SearchContact,
@@ -292,6 +284,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["rechercher un autre contact", "rechercher un contact"],
     surfaces: ["details", "menu"],
     backendKey: "lead.contact.search",
+    treatmentPolicy: "none",
   },
   [CommercialLeadAction.SendConfirmation]: {
     id: CommercialLeadAction.SendConfirmation,
@@ -299,6 +292,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["envoyer une confirmation", "confirmation"],
     surfaces: ["details", "menu"],
     backendKey: "lead.appointment.confirm",
+    treatmentPolicy: "action",
     requiresAppointment: true,
   },
   [CommercialLeadAction.PreviewQuote]: {
@@ -307,6 +301,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["prévisualiser", "previsualiser"],
     surfaces: ["details", "menu"],
     backendKey: "quote.preview",
+    treatmentPolicy: "none",
     requiresQuote: true,
   },
   [CommercialLeadAction.Cancel]: {
@@ -315,6 +310,7 @@ export const COMMERCIAL_LEAD_ACTIONS: Record<
     aliases: ["annuler"],
     surfaces: ["details", "menu"],
     backendKey: "action.cancel",
+    treatmentPolicy: "none",
   },
 };
 
@@ -381,6 +377,12 @@ export function getCommercialLeadActionLabel(
   actionId: CommercialLeadAction,
 ): string {
   return COMMERCIAL_LEAD_ACTIONS[actionId].label;
+}
+
+export function getCommercialLeadActionTreatmentPolicy(
+  actionId: CommercialLeadAction,
+): CommercialTreatmentPolicy {
+  return COMMERCIAL_LEAD_ACTIONS[actionId].treatmentPolicy;
 }
 
 export function getCommercialLeadActionsForSurface(
@@ -551,156 +553,5 @@ export function resolveCommercialLeadActionByPrimaryKind(
       return CommercialLeadAction.ViewHistory;
     default:
       return null;
-  }
-}
-
-export async function executeCommercialLeadAction(
-  actionId: CommercialLeadAction,
-  context: CommercialLeadActionContext,
-): Promise<void> {
-  const { action, lead } = context;
-
-  switch (actionId) {
-    case CommercialLeadAction.Call:
-      context.openCall(lead, action);
-      return;
-    case CommercialLeadAction.SendMessage:
-    case CommercialLeadAction.SendConfirmation:
-      context.openMessage(lead);
-      return;
-    case CommercialLeadAction.TakeLead:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(action, "take-lead", "Prendre en charge"),
-      );
-      return;
-    case CommercialLeadAction.FixPhone:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(action, "fix-phone", "Corriger"),
-      );
-      return;
-    case CommercialLeadAction.PlanReminder:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "prepare-reminder",
-          "Planifier",
-        ),
-      );
-      return;
-    case CommercialLeadAction.PlanAppointment:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "prepare-appointment",
-          "Planifier",
-        ),
-      );
-      return;
-    case CommercialLeadAction.RescheduleReminder:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "prepare-reminder",
-          "Reporter",
-        ),
-      );
-      return;
-    case CommercialLeadAction.EditAppointment:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "prepare-appointment",
-          "Modifier le rendez-vous",
-        ),
-      );
-      return;
-    case CommercialLeadAction.CreateQuote:
-      await context.openQuoteCreation(lead);
-      return;
-    case CommercialLeadAction.CompleteQuote:
-      context.openQuoteEdition(lead);
-      return;
-    case CommercialLeadAction.SendQuote:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(action, "send-quote", "Envoyer"),
-      );
-      return;
-    case CommercialLeadAction.QuoteTracking:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(action, "quote-tracking", "Voir le suivi"),
-      );
-      return;
-    case CommercialLeadAction.EditQuote:
-      context.openQuoteEdition(lead);
-      return;
-    case CommercialLeadAction.DownloadQuote:
-      await context.downloadQuote(lead);
-      return;
-    case CommercialLeadAction.ProcessResponse:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(action, "process-response", "Lire et traiter"),
-      );
-      return;
-    case CommercialLeadAction.RecordPayment:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "record-payment",
-          "Enregistrer le paiement",
-        ),
-      );
-      return;
-    case CommercialLeadAction.ValidateFollowUp:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(action, "validate-follow-up", "Vérifier et envoyer"),
-      );
-      return;
-    case CommercialLeadAction.MoveToRelance:
-      context.updateStatus(lead, "a_relancer", lead.id.startsWith("qa-"));
-      return;
-    case CommercialLeadAction.ViewHistory:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "view-history",
-          "Voir l’historique",
-        ),
-      );
-      return;
-    case CommercialLeadAction.OpenDetails:
-    case CommercialLeadAction.AddComment:
-      context.openDetails(lead);
-      return;
-    case CommercialLeadAction.MarkLost:
-      context.openDialog(
-        lead,
-        cloneCommercialActionWithKind(
-          action,
-          "mark-lost",
-          "Classer comme perdu",
-        ),
-      );
-      return;
-    case CommercialLeadAction.PreviewQuote:
-      context.showToast("Aperçu du devis préparé côté frontend.");
-      return;
-    case CommercialLeadAction.SearchContact:
-      context.showToast("Recherche de contact préparée côté frontend.");
-      return;
-    case CommercialLeadAction.Cancel:
-      context.showToast("Action annulée côté frontend.");
-      return;
   }
 }

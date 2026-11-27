@@ -18,6 +18,8 @@ export interface LeadTreatment {
   userName: string;
   startedAt: string;
   expiresAt: string;
+  mode: "manual" | "action";
+  actionId?: string;
 }
 
 export type CallCommunicationStatus =

@@ -41,6 +41,8 @@ import {
 import {
   CommercialLeadAction,
   COMMERCIAL_LEAD_ACTIONS,
+  getCommercialLeadActionDefinition,
+  resolveCommercialLeadActionByPrimaryKind,
   type CommercialLeadActionDefinition,
 } from "../commercialActionRegistry";
 import type {
@@ -214,6 +216,14 @@ export function LeadDetailsDialog({
   const showAppointmentButton = action?.primaryKind !== "prepare-appointment";
   const showPrimaryAction =
     Boolean(action) && action?.primaryKind !== "view-history";
+  const primaryActionId = resolveCommercialLeadActionByPrimaryKind(
+    action?.primaryKind,
+  );
+  const primaryNeedsTreatment = primaryActionId
+    ? getCommercialLeadActionDefinition(primaryActionId).treatmentPolicy !==
+      "none"
+    : true;
+  const isPrimaryBlocked = isLockedByOther && primaryNeedsTreatment;
   const appointmentAction =
     COMMERCIAL_LEAD_ACTIONS[CommercialLeadAction.PlanAppointment];
   const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
@@ -432,10 +442,10 @@ export function LeadDetailsDialog({
                   {showPrimaryAction && action && (
                     <button
                       type="button"
-                      disabled={isLockedByOther}
+                      disabled={isPrimaryBlocked}
                       onClick={() => onPrimary(lead, action)}
                     >
-                      {isLockedByOther
+                      {isPrimaryBlocked
                         ? "Action verrouillée"
                         : action.primaryLabel}
                       <ArrowRight size={14} />
@@ -445,7 +455,10 @@ export function LeadDetailsDialog({
                     <button
                       type="button"
                       className={styles.appointmentActionButton}
-                      disabled={isLockedByOther}
+                      disabled={
+                        isLockedByOther &&
+                        appointmentAction.treatmentPolicy !== "none"
+                      }
                       onClick={() => onCommercialAction(appointmentAction)}
                     >
                       <CalendarClock size={14} />
@@ -490,7 +503,9 @@ export function LeadDetailsDialog({
                     <button
                       key={item.id}
                       type="button"
-                      disabled={isLockedByOther}
+                      disabled={
+                        isLockedByOther && item.treatmentPolicy !== "none"
+                      }
                       onClick={() => onCommercialAction(item)}
                     >
                       {item.label}

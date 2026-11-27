@@ -24,6 +24,8 @@ describe('KanbanService treatment lock', () => {
     treatment_commercial_id: null,
     treatment_started_at: null,
     treatment_expires_at: null,
+    treatment_mode: null,
+    treatment_action: null,
     treatment_commercial: null,
   };
   const ownedLead = {
@@ -32,6 +34,8 @@ describe('KanbanService treatment lock', () => {
     treatment_commercial_id: 'commercial-1',
     treatment_started_at: '2026-08-05T08:00:00.000Z',
     treatment_expires_at: '2026-08-05T08:02:00.000Z',
+    treatment_mode: 'manual' as const,
+    treatment_action: null,
     treatment_commercial: {
       id: 'commercial-1',
       first_name: 'Rindra',
@@ -58,19 +62,26 @@ describe('KanbanService treatment lock', () => {
     repository.acquireLeadTreatment.mockResolvedValue(true);
 
     await expect(
-      service.acquireTreatment('commercial-1', 'lead-1'),
+      service.acquireTreatment('commercial-1', 'lead-1', 'manual'),
     ).resolves.toEqual({
       treatment: {
         userId: 'commercial-1',
         userName: 'Rindra Test',
         startedAt: ownedLead.treatment_started_at,
         expiresAt: ownedLead.treatment_expires_at,
+        mode: 'manual',
       },
       version: 5,
     });
     expect(projects.requireAccessibleProject).toHaveBeenCalledWith(
       'commercial-1',
       'project-1',
+    );
+    expect(repository.acquireLeadTreatment).toHaveBeenCalledWith(
+      'lead-1',
+      'commercial-1',
+      'manual',
+      undefined,
     );
   });
 
@@ -89,7 +100,7 @@ describe('KanbanService treatment lock', () => {
     repository.acquireLeadTreatment.mockResolvedValue(false);
 
     await expect(
-      service.acquireTreatment('commercial-1', 'lead-1'),
+      service.acquireTreatment('commercial-1', 'lead-1', 'manual'),
     ).rejects.toThrow(
       new ConflictException('Ce lead est déjà traité par Soa Rabe.'),
     );
@@ -114,14 +125,42 @@ describe('KanbanService treatment lock', () => {
     expect(repository.releaseLeadTreatment).toHaveBeenCalledWith(
       'lead-1',
       'commercial-1',
+      undefined,
+      undefined,
     );
+  });
+
+  it('preserves a manual lock when an automatic release no longer matches', async () => {
+    repository.getLeadTreatmentSnapshot.mockResolvedValue(ownedLead);
+    repository.releaseLeadTreatment.mockResolvedValue(false);
+
+    await expect(
+      service.releaseTreatment('commercial-1', 'lead-1', 'action', 'call'),
+    ).resolves.toEqual({
+      treatment: {
+        userId: 'commercial-1',
+        userName: 'Rindra Test',
+        startedAt: ownedLead.treatment_started_at,
+        expiresAt: ownedLead.treatment_expires_at,
+        mode: 'manual',
+      },
+      version: 5,
+    });
+  });
+
+  it('requires an active owned lock for a business transition', async () => {
+    repository.getLeadTreatmentSnapshot.mockResolvedValue(availableLead);
+
+    await expect(
+      service.requireTreatmentForAction('commercial-1', 'lead-1'),
+    ).rejects.toThrow(ConflictException);
   });
 
   it('does not expose a missing lead', async () => {
     repository.getLeadTreatmentSnapshot.mockResolvedValue(null);
 
     await expect(
-      service.acquireTreatment('commercial-1', 'missing-lead'),
+      service.acquireTreatment('commercial-1', 'missing-lead', 'manual'),
     ).rejects.toThrow(NotFoundException);
     expect(repository.acquireLeadTreatment).not.toHaveBeenCalled();
   });

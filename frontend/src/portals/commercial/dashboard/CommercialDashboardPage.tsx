@@ -59,6 +59,7 @@ import {
   CommercialLeadAction,
   cloneCommercialActionWithKind,
   getCommercialLeadActionDefinition,
+  getCommercialLeadActionTreatmentPolicy,
   getAvailableCommercialLeadActions,
   resolveCommercialLeadActionByPrimaryKind,
   resolveCommercialLeadAction,
@@ -130,12 +131,18 @@ type ActionFilter = "all" | ActionCategory;
 type BucketFilter = "all" | ActionBucket;
 type LeadDetailsInitialSection = "history" | null;
 
+type ActionTreatmentLease = {
+  leadId: string;
+  actionId: CommercialLeadAction;
+};
+
 type ActionDialogState = {
   lead: CommercialLead;
   action: CommercialAction;
   sourceRect?: DOMRect;
   recordingSessionId?: string;
   recordedDurationSeconds?: number;
+  treatmentLease?: ActionTreatmentLease;
 };
 
 type BadgeStore = {
@@ -304,6 +311,8 @@ export default function CommercialDashboardPage() {
   const [callAction, setCallAction] =
     useState<ActionDialogState | null>(null);
   const [quoteLead, setQuoteLead] = useState<CommercialLead | null>(null);
+  const [quoteTreatmentLease, setQuoteTreatmentLease] =
+    useState<ActionTreatmentLease | null>(null);
   const [transitionCue, setTransitionCue] = useState<TransitionCue | null>(
     null,
   );
@@ -385,13 +394,29 @@ export default function CommercialDashboardPage() {
     () => buildCommercialActions(leads, followUpTasks),
     [followUpTasks, leads],
   );
-  const ownedTreatmentLeadIds = useMemo(
-    () =>
+  const treatmentHeartbeatLeadIds = useMemo(() => {
+    const leadIds = new Set(
       leads
-        .filter((lead) => lead.treatment?.userId === currentUserId)
+        .filter(
+          (lead) =>
+            lead.treatment?.userId === currentUserId &&
+            lead.treatment.mode === "manual",
+        )
         .map((lead) => lead.id),
-    [currentUserId, leads],
-  );
+    );
+    if (dialog?.treatmentLease) leadIds.add(dialog.treatmentLease.leadId);
+    if (callAction?.treatmentLease) {
+      leadIds.add(callAction.treatmentLease.leadId);
+    }
+    if (quoteTreatmentLease) leadIds.add(quoteTreatmentLease.leadId);
+    return Array.from(leadIds);
+  }, [
+    callAction,
+    currentUserId,
+    dialog,
+    leads,
+    quoteTreatmentLease,
+  ]);
   const leadById = useMemo(
     () => new Map(leads.map((lead) => [lead.id, lead])),
     [leads],
@@ -542,11 +567,13 @@ export default function CommercialDashboardPage() {
   }, [badgeStore]);
 
   useEffect(() => {
-    if (ownedTreatmentLeadIds.length === 0) return;
+    if (treatmentHeartbeatLeadIds.length === 0) return;
 
     const renewLocks = async () => {
       const results = await Promise.allSettled(
-        ownedTreatmentLeadIds.map((leadId) => heartbeatLeadTreatment(leadId)),
+        treatmentHeartbeatLeadIds.map((leadId) =>
+          heartbeatLeadTreatment(leadId),
+        ),
       );
       if (results.some((result) => result.status === "rejected")) {
         void refetch();
@@ -554,7 +581,7 @@ export default function CommercialDashboardPage() {
     };
     const interval = window.setInterval(() => void renewLocks(), 30_000);
     return () => window.clearInterval(interval);
-  }, [ownedTreatmentLeadIds, refetch]);
+  }, [refetch, treatmentHeartbeatLeadIds]);
 
   useEffect(() => {
     if (!transitionCue) return;
@@ -616,15 +643,17 @@ export default function CommercialDashboardPage() {
     lead: CommercialLead,
     action: CommercialAction,
     sourceRect?: DOMRect,
+    treatmentLease?: ActionTreatmentLease,
   ) => {
     setActionError(null);
-    setDialog({ lead, action, sourceRect });
+    setDialog({ lead, action, sourceRect, treatmentLease });
   };
 
   const openCall = (
     lead: CommercialLead,
     action: CommercialAction,
     sourceRect?: DOMRect,
+    treatmentLease?: ActionTreatmentLease,
   ) => {
     if (!lead.phone) {
       openDialog(
@@ -641,6 +670,7 @@ export default function CommercialDashboardPage() {
         "Enregistrer le résultat",
       ),
       sourceRect,
+      treatmentLease,
     });
   };
 
@@ -656,7 +686,7 @@ export default function CommercialDashboardPage() {
       const releasing = lead.treatment?.userId === currentUserId;
       const result = releasing
         ? await releaseLeadTreatment(lead.id)
-        : await acquireLeadTreatment(lead.id);
+        : await acquireLeadTreatment(lead.id, "manual");
       updateLocalLead(lead.id, {
         treatment: result.treatment ?? undefined,
         ...(result.version ? { version: result.version } : {}),
@@ -676,14 +706,27 @@ export default function CommercialDashboardPage() {
     }
   };
 
-  const ensureTreatment = async (lead: CommercialLead) => {
-    if (lead.treatment?.userId === currentUserId) return lead.treatment;
+  const beginActionTreatment = async (
+    lead: CommercialLead,
+    actionId: CommercialLeadAction,
+  ): Promise<ActionTreatmentLease | undefined> => {
+    const policy = getCommercialLeadActionTreatmentPolicy(actionId);
+    if (policy === "none" || lead.id.startsWith("qa-")) return undefined;
     if (lead.treatment) {
-      throw new Error(
-        `${lead.treatment.userName} traite actuellement ce lead.`,
-      );
+      if (lead.treatment.userId !== currentUserId) {
+        throw new Error(
+          `${lead.treatment.userName} traite actuellement ce lead.`,
+        );
+      }
+      if (lead.treatment.mode === "manual" && policy === "action") {
+        return undefined;
+      }
     }
-    const result = await acquireLeadTreatment(lead.id);
+    const result = await acquireLeadTreatment(
+      lead.id,
+      policy === "manual" ? "manual" : "action",
+      policy === "action" ? actionId : undefined,
+    );
     if (!result.treatment) {
       throw new Error("Le verrou de traitement n’a pas été obtenu.");
     }
@@ -691,7 +734,27 @@ export default function CommercialDashboardPage() {
       treatment: result.treatment,
       ...(result.version ? { version: result.version } : {}),
     });
-    return result.treatment;
+    return result.treatment.mode === "action"
+      ? { leadId: lead.id, actionId }
+      : undefined;
+  };
+
+  const releaseActionTreatment = async (
+    treatmentLease?: ActionTreatmentLease | null,
+  ) => {
+    if (!treatmentLease) return;
+    try {
+      const result = await releaseLeadTreatment(treatmentLease.leadId, {
+        mode: "action",
+        actionId: treatmentLease.actionId,
+      });
+      updateLocalLead(treatmentLease.leadId, {
+        treatment: result.treatment ?? undefined,
+        ...(result.version ? { version: result.version } : {}),
+      });
+    } catch {
+      void refetch();
+    }
   };
 
   const getLeadCardRect = (leadId: string): DOMRect | undefined =>
@@ -792,8 +855,10 @@ export default function CommercialDashboardPage() {
   const prepareQuoteCreation = async (
     lead: CommercialLead,
     sourceRect?: DOMRect,
+    treatmentLease?: ActionTreatmentLease,
   ) => {
     if (lead.leadStatus === "devis_a_envoyer") {
+      setQuoteTreatmentLease(treatmentLease ?? null);
       setQuoteLead(lead);
       return;
     }
@@ -813,6 +878,7 @@ export default function CommercialDashboardPage() {
       quoteId: lead.quote?.id,
     });
     await new Promise((resolve) => window.setTimeout(resolve, 1280));
+    setQuoteTreatmentLease(treatmentLease ?? null);
     setQuoteLead({ ...lead, leadStatus: "devis_a_envoyer" });
   };
 
@@ -824,35 +890,14 @@ export default function CommercialDashboardPage() {
     const registryActionId = resolveCommercialLeadActionByPrimaryKind(
       action.primaryKind,
     );
-    const opensRealHistory =
-      registryActionId === CommercialLeadAction.QuoteTracking ||
-      registryActionId === CommercialLeadAction.ViewHistory;
 
-    if (opensRealHistory) {
+    if (
+      registryActionId === CommercialLeadAction.ViewHistory ||
+      registryActionId === CommercialLeadAction.QuoteTracking
+    ) {
       openLeadDetails(lead, "history");
       return;
     }
-
-    if (lead.treatment && lead.treatment.userId !== currentUserId) {
-      setToast(
-        `Action verrouillée : ${lead.treatment.userName} traite cette carte.`,
-      );
-      return;
-    }
-
-    try {
-      await ensureTreatment(lead);
-    } catch (error) {
-      const message = getMailApiErrorMessage(
-        error,
-        "Ce lead ne peut pas être verrouillé pour le moment.",
-      );
-      setActionError(message);
-      setToast(message);
-      void refetch();
-      return;
-    }
-    closeLeadDetails();
 
     if (
       registryActionId === CommercialLeadAction.ValidateFollowUp &&
@@ -868,6 +913,7 @@ export default function CommercialDashboardPage() {
         registryActionId === CommercialLeadAction.SendQuote ||
         registryActionId === CommercialLeadAction.ValidateFollowUp;
 
+      let treatmentLease: ActionTreatmentLease | undefined;
       try {
         if (requiresMailAccount) {
           const { data: mailAccounts } = await mailAccountsQuery.refetch();
@@ -889,23 +935,49 @@ export default function CommercialDashboardPage() {
           }
         }
 
+        treatmentLease =
+          registryActionId === CommercialLeadAction.MarkLost
+            ? undefined
+            : await beginActionTreatment(lead, registryActionId);
+        let leaseTransferred = false;
+        closeLeadDetails();
+
         await executeCommercialLeadAction(registryActionId, {
           lead,
           action,
-          openCall: (nextLead, nextAction) =>
-            openCall(nextLead, nextAction, sourceRect),
-          openDialog: (nextLead, nextAction) =>
-            openDialog(nextLead, nextAction, sourceRect),
-          openMessage: openLeadMessage,
-          openQuoteCreation: (nextLead) =>
-            prepareQuoteCreation(nextLead, sourceRect),
-          openQuoteEdition,
+          openCall: (nextLead, nextAction) => {
+            leaseTransferred = true;
+            openCall(nextLead, nextAction, sourceRect, treatmentLease);
+          },
+          openDialog: (nextLead, nextAction) => {
+            leaseTransferred = true;
+            openDialog(nextLead, nextAction, sourceRect, treatmentLease);
+          },
+          openMessage: (nextLead) => {
+            leaseTransferred = true;
+            openLeadMessage(nextLead, treatmentLease);
+          },
+          openQuoteCreation: (nextLead) => {
+            leaseTransferred = true;
+            return prepareQuoteCreation(
+              nextLead,
+              sourceRect,
+              treatmentLease,
+            );
+          },
+          openQuoteEdition: (nextLead) => {
+            leaseTransferred = true;
+            openQuoteEdition(nextLead, treatmentLease);
+          },
           downloadQuote: downloadLeadQuote,
           updateStatus: (nextLead, nextStatus, simulate) =>
             updateStatus(nextLead, nextStatus, simulate, sourceRect),
           openDetails: (value) => openLeadDetails(value),
           showToast: setToast,
         });
+        if (!leaseTransferred) {
+          await releaseActionTreatment(treatmentLease);
+        }
       } catch (error) {
         const message =
           error instanceof Error
@@ -917,6 +989,8 @@ export default function CommercialDashboardPage() {
             ? "Échec de la prise en charge. La carte reste dans Nouveau."
             : message,
         );
+        void releaseActionTreatment(treatmentLease);
+        void refetch();
       }
       return;
     }
@@ -927,6 +1001,7 @@ export default function CommercialDashboardPage() {
   const completeQuickAction = async (result: QuickActionResult) => {
     if (!dialog) return;
     const { lead, sourceRect } = dialog;
+    let completionTreatmentLease = dialog.treatmentLease;
     const qaSimulation =
       lead.id.startsWith("qa-") ||
       import.meta.env.VITE_ENABLE_COMMERCIAL_MOCKS === "true";
@@ -944,6 +1019,16 @@ export default function CommercialDashboardPage() {
     setActionError(null);
 
     try {
+      if (
+        dialog.action.primaryKind === "mark-lost" &&
+        !completionTreatmentLease
+      ) {
+        completionTreatmentLease = await beginActionTreatment(
+          lead,
+          CommercialLeadAction.MarkLost,
+        );
+      }
+
       if (result.appointment && !qaSimulation) {
         persistedAppointment = await createAppointment(result.appointment);
         void queryClient.invalidateQueries({
@@ -1126,6 +1211,7 @@ export default function CommercialDashboardPage() {
             }
           : {}),
       });
+      await releaseActionTreatment(completionTreatmentLease);
       setDialog(null);
       setToast(
         persistedAppointment?.syncStatus === "error"
@@ -1134,7 +1220,22 @@ export default function CommercialDashboardPage() {
       );
       if (result.openQuoteAfter) {
         await new Promise((resolve) => window.setTimeout(resolve, 1280));
-        setQuoteLead({ ...lead, leadStatus: "devis_a_envoyer" });
+        const quoteReadyLead = { ...lead, leadStatus: "devis_a_envoyer" as const };
+        try {
+          const quoteLease = await beginActionTreatment(
+            quoteReadyLead,
+            CommercialLeadAction.CreateQuote,
+          );
+          setQuoteTreatmentLease(quoteLease ?? null);
+          setQuoteLead(quoteReadyLead);
+        } catch (error) {
+          setToast(
+            getMailApiErrorMessage(
+              error,
+              "Le devis ne peut pas être ouvert pour le moment.",
+            ),
+          );
+        }
       }
       if (!qaSimulation && !targetStatus) {
         await refetch();
@@ -1157,6 +1258,9 @@ export default function CommercialDashboardPage() {
         }
       }
     } catch (error) {
+      if (dialog.action.primaryKind === "mark-lost") {
+        void releaseActionTreatment(completionTreatmentLease);
+      }
       const message = result.payment
         ? getQuoteApiErrorMessage(
             error,
@@ -1191,21 +1295,51 @@ export default function CommercialDashboardPage() {
     }
   };
 
-  const openLeadMessage = (lead: CommercialLead) => {
+  const openLeadMessage = (
+    lead: CommercialLead,
+    treatmentLease?: ActionTreatmentLease,
+  ) => {
+    const treatmentMode = treatmentLease
+      ? "action"
+      : lead.treatment?.userId === currentUserId &&
+          lead.treatment.mode === "manual"
+        ? "manual"
+        : undefined;
     navigate(
       buildMailComposePath({
         to: lead.email,
         name: lead.company,
         leadId: lead.id,
+        treatmentMode,
+        treatmentAction: treatmentLease?.actionId,
       }),
     );
   };
 
-  const openQuoteEdition = (lead: CommercialLead) => {
+  const openQuoteEdition = (
+    lead: CommercialLead,
+    treatmentLease?: ActionTreatmentLease,
+  ) => {
     if (lead.quote) {
-      navigate(`/commercial/devis/${lead.quote.id}`);
+      const params = new URLSearchParams();
+      const treatmentMode = treatmentLease
+        ? "action"
+        : lead.treatment?.userId === currentUserId &&
+            lead.treatment.mode === "manual"
+          ? "manual"
+          : undefined;
+      if (treatmentMode) {
+        params.set("leadId", lead.id);
+        params.set("treatmentMode", treatmentMode);
+      }
+      if (treatmentLease) {
+        params.set("treatmentAction", treatmentLease.actionId);
+      }
+      const query = params.toString();
+      navigate(`/commercial/devis/${lead.quote.id}${query ? `?${query}` : ""}`);
       return;
     }
+    setQuoteTreatmentLease(treatmentLease ?? null);
     setQuoteLead(lead);
   };
 
@@ -1230,35 +1364,49 @@ export default function CommercialDashboardPage() {
       return;
     }
 
-    if (lead.treatment && lead.treatment.userId !== currentUserId) {
-      setToast(
-        `Action verrouillée : ${lead.treatment.userName} traite cette carte.`,
-      );
-      return;
-    }
-
     const sourceRect = getLeadCardRect(lead.id);
+    let treatmentLease: ActionTreatmentLease | undefined;
 
     try {
-      await ensureTreatment(lead);
+      treatmentLease =
+        actionDefinition.id === CommercialLeadAction.MarkLost
+          ? undefined
+          : await beginActionTreatment(lead, actionDefinition.id);
+      let leaseTransferred = false;
       await executeCommercialLeadAction(actionDefinition.id, {
         lead,
         action,
-        openCall: (nextLead, nextAction) =>
-          openCall(nextLead, nextAction, sourceRect),
-        openDialog: (nextLead, nextAction) =>
-          openDialog(nextLead, nextAction, sourceRect),
-        openMessage: openLeadMessage,
-        openQuoteCreation: (nextLead) =>
-          prepareQuoteCreation(nextLead, sourceRect),
-        openQuoteEdition,
+        openCall: (nextLead, nextAction) => {
+          leaseTransferred = true;
+          openCall(nextLead, nextAction, sourceRect, treatmentLease);
+        },
+        openDialog: (nextLead, nextAction) => {
+          leaseTransferred = true;
+          openDialog(nextLead, nextAction, sourceRect, treatmentLease);
+        },
+        openMessage: (nextLead) => {
+          leaseTransferred = true;
+          openLeadMessage(nextLead, treatmentLease);
+        },
+        openQuoteCreation: (nextLead) => {
+          leaseTransferred = true;
+          return prepareQuoteCreation(nextLead, sourceRect, treatmentLease);
+        },
+        openQuoteEdition: (nextLead) => {
+          leaseTransferred = true;
+          openQuoteEdition(nextLead, treatmentLease);
+        },
         downloadQuote: downloadLeadQuote,
         updateStatus: (nextLead, nextStatus, simulate) =>
           updateStatus(nextLead, nextStatus, simulate, sourceRect),
         openDetails: (value) => openLeadDetails(value),
         showToast: setToast,
       });
+      if (!leaseTransferred) {
+        await releaseActionTreatment(treatmentLease);
+      }
     } catch (error) {
+      void releaseActionTreatment(treatmentLease);
       setToast(
         getMailApiErrorMessage(error, "L’action n’a pas pu être exécutée."),
       );
@@ -1286,12 +1434,14 @@ export default function CommercialDashboardPage() {
     setToast(`${label} : action préparée côté frontend.`);
   };
 
-  const quoteCreated = (quote: QuoteAttachment) => {
+  const quoteCreated = async (quote: QuoteAttachment) => {
     if (!quoteLead) return;
     updateLocalLead(quoteLead.id, {
       quote,
       leadStatus: "devis_a_envoyer",
     });
+    await releaseActionTreatment(quoteTreatmentLease);
+    setQuoteTreatmentLease(null);
     setQuoteLead(null);
     setToast(
       quote.publicUrl
@@ -1856,7 +2006,10 @@ export default function CommercialDashboardPage() {
               leadId={callAction.lead.id}
               contactName={callAction.lead.company}
               phone={callAction.lead.phone}
-              onCancel={() => setCallAction(null)}
+              onCancel={() => {
+                void releaseActionTreatment(callAction.treatmentLease);
+                setCallAction(null);
+              }}
               onFinished={({ sessionId, durationSeconds }) => {
                 setCallAction(null);
                 setDialog({
@@ -1870,7 +2023,10 @@ export default function CommercialDashboardPage() {
             <FakeSoftphone
               contactName={callAction.lead.company}
               phone={callAction.lead.phone}
-              onCancel={() => setCallAction(null)}
+              onCancel={() => {
+                void releaseActionTreatment(callAction.treatmentLease);
+                setCallAction(null);
+              }}
               onFinished={({ durationSeconds }) => {
                 setCallAction(null);
                 setDialog({
@@ -1891,7 +2047,10 @@ export default function CommercialDashboardPage() {
             isPending={isExecuting}
             error={actionError}
             onClose={() => {
-              if (!isExecuting) setDialog(null);
+              if (!isExecuting) {
+                void releaseActionTreatment(dialog.treatmentLease);
+                setDialog(null);
+              }
             }}
             onComplete={completeQuickAction}
           />
@@ -1907,8 +2066,12 @@ export default function CommercialDashboardPage() {
               name: quoteLead.company,
               email: quoteLead.email,
             }}
-            onClose={() => setQuoteLead(null)}
-            onCreated={quoteCreated}
+            onClose={() => {
+              void releaseActionTreatment(quoteTreatmentLease);
+              setQuoteTreatmentLease(null);
+              setQuoteLead(null);
+            }}
+            onCreated={(quote) => void quoteCreated(quote)}
           />
         </Suspense>
       )}
