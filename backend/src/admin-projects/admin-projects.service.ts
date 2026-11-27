@@ -3,9 +3,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { ProjectCustomFields } from '../common/project-custom-fields';
+import {
+  isPlainRecord,
+  isProjectCustomFieldConfig,
+  type ProjectCustomFields,
+  type ProjectCustomFieldType,
+} from '../common/project-custom-fields';
 import {
   AdminProjectsRepository,
+  type AdminProjectDetailRecord,
   type AdminProjectRecord,
 } from './admin-projects.repository';
 import type {
@@ -30,6 +36,15 @@ export type AdminProjectView = {
 
 export type AdminProjectDetailView = AdminProjectView & {
   assignedCommercials: { id: string; name: string; isActive: boolean }[];
+  customFields: AdminProjectCustomFieldView[];
+};
+
+export type AdminProjectCustomFieldView = {
+  key: string;
+  label: string;
+  type: ProjectCustomFieldType | null;
+  required: boolean;
+  position: number;
 };
 
 export type ProjectArchiveImpact = {
@@ -109,6 +124,7 @@ export class AdminProjectsService {
     );
     return {
       ...this.view(project, account, assignments.length),
+      customFields: this.customFieldsView(project),
       assignedCommercials: commercials
         .map((commercial) => ({
           id: commercial.id,
@@ -138,8 +154,40 @@ export class AdminProjectsService {
     });
     return {
       ...this.view(created, account, 0),
+      customFields: this.customFieldsView(created),
       assignedCommercials: [],
     };
+  }
+
+  private customFieldsView(
+    project: AdminProjectDetailRecord,
+  ): AdminProjectCustomFieldView[] {
+    if (!isPlainRecord(project.custom_fields)) return [];
+
+    return Object.entries(project.custom_fields)
+      .map(([key, config], index): AdminProjectCustomFieldView => {
+        if (isProjectCustomFieldConfig(config)) {
+          return {
+            key,
+            label: config.label.trim(),
+            type: config.type,
+            required: config.required,
+            position: config.position,
+          };
+        }
+
+        return {
+          key,
+          label: key,
+          type: null,
+          required: true,
+          position: index,
+        };
+      })
+      .sort(
+        (left, right) =>
+          left.position - right.position || left.key.localeCompare(right.key),
+      );
   }
 
   private buildCustomFields(

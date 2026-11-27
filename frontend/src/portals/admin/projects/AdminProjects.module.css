@@ -499,6 +499,52 @@ svg.spinner {
 .commercialList small {
   color: var(--text-muted);
 }
+.customFieldsDetail {
+  grid-column: 1 / -1;
+}
+.customFieldDetailList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.customFieldDetailList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+}
+.customFieldDetailList li > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.customFieldDetailList strong {
+  color: var(--text-primary);
+}
+.customFieldDetailList code {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.customFieldBadges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 7px;
+}
+.customFieldBadges span {
+  padding: 4px 8px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xs);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 700;
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -530,6 +576,13 @@ svg.spinner {
   }
   .customFieldRow {
     grid-template-columns: 1fr;
+  }
+  .customFieldDetailList li {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .customFieldBadges {
+    justify-content: flex-start;
   }
   .removeFieldButton {
     width: 100%;

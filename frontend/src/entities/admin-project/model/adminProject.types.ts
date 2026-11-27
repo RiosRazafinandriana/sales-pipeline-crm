@@ -10,6 +10,14 @@ export type AdminProjectCustomFieldInput = {
   required: true;
 };
 
+export type AdminProjectCustomField = {
+  key: string;
+  label: string;
+  type: AdminProjectCustomFieldType | null;
+  required: boolean;
+  position: number;
+};
+
 export type AdminProject = {
   id: string;
   name: string;
@@ -25,6 +33,7 @@ export type AdminProject = {
 
 export type AdminProjectDetail = AdminProject & {
   assignedCommercials: { id: string; name: string; isActive: boolean }[];
+  customFields: AdminProjectCustomField[];
 };
 
 export type CreateAdminProjectInput = {

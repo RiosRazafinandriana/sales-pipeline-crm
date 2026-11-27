@@ -20,6 +20,10 @@ export type AdminProjectRecord = {
   archived_at: string | null;
 };
 
+export type AdminProjectDetailRecord = AdminProjectRecord & {
+  custom_fields: unknown;
+};
+
 export type ProjectAccountRecord = {
   id: string;
   account_name: string;
@@ -40,6 +44,7 @@ export type CommercialRecord = {
 
 const PROJECT_SELECT =
   'id, account_id, project_name, project_slug, status, calling_mode, created_at, updated_at, archived_at';
+const PROJECT_DETAIL_SELECT = `${PROJECT_SELECT}, custom_fields`;
 
 @Injectable()
 export class AdminProjectsRepository {
@@ -59,10 +64,10 @@ export class AdminProjectsRepository {
     return data ?? [];
   }
 
-  async findProject(id: string): Promise<AdminProjectRecord | null> {
+  async findProject(id: string): Promise<AdminProjectDetailRecord | null> {
     const { data, error } = await this.supabase
       .from('projects')
-      .select(PROJECT_SELECT)
+      .select(PROJECT_DETAIL_SELECT)
       .eq('id', id)
       .maybeSingle();
     if (error)
@@ -133,11 +138,11 @@ export class AdminProjectsRepository {
     calling_mode: 'fake_softphone' | 'browser_recording';
     status: 'active';
     custom_fields: ProjectCustomFields;
-  }): Promise<AdminProjectRecord> {
+  }): Promise<AdminProjectDetailRecord> {
     const { data, error } = await this.supabase
       .from('projects')
       .insert(input)
-      .select(PROJECT_SELECT)
+      .select(PROJECT_DETAIL_SELECT)
       .single();
     if (error?.code === '23505')
       throw new ConflictException('Ce slug est déjà utilisé.');

@@ -19,11 +19,16 @@ import type {
 } from "@/entities/admin-project/model/adminProject.types";
 import styles from "./AdminProjects.module.css";
 
-type Props = { onClose: () => void; onSaved: (message: string) => void };
+type Props = { 
+  onClose: () => void; 
+  onSaved: (message: string) => void 
+};
+
 type CustomFieldForm = AdminProjectCustomFieldInput & {
   id: string;
   keyEdited: boolean;
 };
+
 let customFieldSequence = 0;
 
 function slugifyProject(value: string) {
@@ -71,9 +76,9 @@ export function AdminProjectCreateDialog({ onClose, onSaved }: Props) {
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
-  const [callingMode, setCallingMode] =
-    useState<AdminProjectCallingMode>("fake_softphone");
+  const [callingMode, setCallingMode] = useState<AdminProjectCallingMode>("fake_softphone");
   const [customFields, setCustomFields] = useState<CustomFieldForm[]>([]);
+
   const duplicateKeys = customFields
     .filter(
       (field, index) =>
@@ -82,6 +87,7 @@ export function AdminProjectCreateDialog({ onClose, onSaved }: Props) {
           index,
     )
     .map((field) => field.key);
+
   const customFieldsError =
     duplicateKeys.length > 0
       ? `Chaque clé doit être unique. Doublon : ${duplicateKeys[0]}.`
@@ -97,7 +103,9 @@ export function AdminProjectCreateDialog({ onClose, onSaved }: Props) {
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+
     if (customFieldsError) return;
+
     try {
       await create.mutateAsync({
         accountId,
@@ -114,9 +122,10 @@ export function AdminProjectCreateDialog({ onClose, onSaved }: Props) {
       onSaved(`Le projet ${name.trim()} a été créé.`);
       onClose();
     } catch {
-      /* mutation affichée ci-dessous */
+      /* L’erreur est stockée dans create.error et affichée dans le formulaire. */
     }
   };
+
   return (
     <>
       <button

@@ -1,4 +1,3 @@
-import { ShieldCheck } from "lucide-react";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "../portalLayout.module.css";
@@ -13,9 +12,9 @@ export function AdminHeader() {
         <p>Supervisez les comptes, les accès et les espaces de travail.</p>
       </div>
       <div className={styles.headerActions}>
-        <span className={styles.headerMeta}>
+        {/*<span className={styles.headerMeta}>
           <ShieldCheck size={13} aria-hidden="true" /> Gestion globale SaaS
-        </span>
+        </span>*/}
         <ThemeToggle compact />
         <div className={styles.headerProfile}>
           <span className={styles.headerAvatar}>AD</span>

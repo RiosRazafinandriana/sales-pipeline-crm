@@ -11,6 +11,7 @@ describe('AdminProjectsService', () => {
   const createProject = jest.fn();
   const updateProject = jest.fn();
   const listAssignments = jest.fn();
+  const listCommercials = jest.fn();
   const countQualifiedLeads = jest.fn();
   const countQuotes = jest.fn();
   const countAppointments = jest.fn();
@@ -21,6 +22,7 @@ describe('AdminProjectsService', () => {
     create: createProject,
     update: updateProject,
     listAssignments,
+    listCommercials,
     countQualifiedLeads,
     countQuotes,
     countAppointments,
@@ -40,6 +42,7 @@ describe('AdminProjectsService', () => {
     created_at: '2026-10-27T00:00:00Z',
     updated_at: '2026-10-27T00:00:00Z',
     archived_at: null,
+    custom_fields: {},
   };
 
   it('normalise un nom accentué en slug stable', () => {
@@ -83,6 +86,7 @@ describe('AdminProjectsService', () => {
       created_at: '2026-10-27T00:00:00Z',
       updated_at: '2026-10-27T00:00:00Z',
       archived_at: null,
+      custom_fields: {},
     });
 
     await service.create({
@@ -182,6 +186,78 @@ describe('AdminProjectsService', () => {
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(createProject).not.toHaveBeenCalled();
+  });
+
+  it('retourne les champs personnalisés du détail dans leur ordre configuré', async () => {
+    findProject.mockResolvedValue({
+      ...project,
+      custom_fields: {
+        voyageurs: {
+          label: 'Nombre de voyageurs',
+          type: 'number',
+          required: true,
+          position: 1,
+        },
+        destination: {
+          label: 'Destination',
+          type: 'text',
+          required: true,
+          position: 0,
+        },
+      },
+    });
+    findAccount.mockResolvedValue({
+      id: project.account_id,
+      account_name: 'Client',
+      is_active: true,
+    });
+    listAssignments.mockResolvedValue([]);
+    listCommercials.mockResolvedValue([]);
+
+    await expect(service.detail(project.id)).resolves.toMatchObject({
+      customFields: [
+        {
+          key: 'destination',
+          label: 'Destination',
+          type: 'text',
+          required: true,
+          position: 0,
+        },
+        {
+          key: 'voyageurs',
+          label: 'Nombre de voyageurs',
+          type: 'number',
+          required: true,
+          position: 1,
+        },
+      ],
+    });
+  });
+
+  it('rend consultable une ancienne configuration non typée', async () => {
+    findProject.mockResolvedValue({
+      ...project,
+      custom_fields: { destination: null },
+    });
+    findAccount.mockResolvedValue({
+      id: project.account_id,
+      account_name: 'Client',
+      is_active: true,
+    });
+    listAssignments.mockResolvedValue([]);
+    listCommercials.mockResolvedValue([]);
+
+    await expect(service.detail(project.id)).resolves.toMatchObject({
+      customFields: [
+        {
+          key: 'destination',
+          label: 'destination',
+          type: null,
+          required: true,
+          position: 0,
+        },
+      ],
+    });
   });
 
   it("refuse de modifier le mode d'appel d'un projet archivé", async () => {
