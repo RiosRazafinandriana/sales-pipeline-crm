@@ -42,6 +42,65 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
+function PolicySkeleton() {
+  return (
+    <section
+      className={`${styles.policyPanel} ${styles.skeletonPanel}`}
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <span className={styles.visuallyHidden}>Chargement du plan de relance…</span>
+
+      <header className={styles.skeletonHeader} aria-hidden="true">
+        <span className={`${styles.skeletonBlock} ${styles.skeletonIcon}`} />
+        <div className={styles.skeletonHeading}>
+          <span className={`${styles.skeletonBlock} ${styles.skeletonEyebrow}`} />
+          <span className={`${styles.skeletonBlock} ${styles.skeletonTitle}`} />
+        </div>
+        <span className={`${styles.skeletonBlock} ${styles.skeletonToggle}`} />
+      </header>
+
+      <div className={styles.skeletonNotice} aria-hidden="true">
+        <span className={`${styles.skeletonBlock} ${styles.skeletonNoticeTitle}`} />
+        <span className={`${styles.skeletonBlock} ${styles.skeletonNoticeText}`} />
+      </div>
+
+      <div className={styles.skeletonFields} aria-hidden="true">
+        {[0, 1].map((field) => (
+          <div className={styles.skeletonField} key={field}>
+            <span className={`${styles.skeletonBlock} ${styles.skeletonLabel}`} />
+            <span className={`${styles.skeletonBlock} ${styles.skeletonInput}`} />
+          </div>
+        ))}
+      </div>
+
+      <div className={styles.skeletonSequenceHeader} aria-hidden="true">
+        <div>
+          <span className={`${styles.skeletonBlock} ${styles.skeletonSequenceTitle}`} />
+          <span className={`${styles.skeletonBlock} ${styles.skeletonSequenceText}`} />
+        </div>
+        <span className={`${styles.skeletonBlock} ${styles.skeletonButton}`} />
+      </div>
+
+      <div className={styles.skeletonSteps} aria-hidden="true">
+        {[0, 1, 2].map((step) => (
+          <div className={styles.skeletonStep} key={step}>
+            <span className={`${styles.skeletonBlock} ${styles.skeletonStepIndex}`} />
+            <span className={`${styles.skeletonBlock} ${styles.skeletonStepName}`} />
+            <span className={`${styles.skeletonBlock} ${styles.skeletonStepDelay}`} />
+            <span className={`${styles.skeletonBlock} ${styles.skeletonStepAction}`} />
+          </div>
+        ))}
+      </div>
+
+      <footer className={styles.skeletonFooter} aria-hidden="true">
+        <span className={`${styles.skeletonBlock} ${styles.skeletonFooterText}`} />
+        <span className={`${styles.skeletonBlock} ${styles.skeletonSave}`} />
+      </footer>
+    </section>
+  );
+}
+
 function PolicyEditor({ projectId }: { projectId: string }) {
   const policy = useFollowUpPolicy(projectId);
   const save = useSaveFollowUpPolicy(projectId);
@@ -102,14 +161,6 @@ function PolicyEditor({ projectId }: { projectId: string }) {
     setSaved(true);
   };
 
-  if (policy.isLoading) {
-    return (
-      <div className={styles.loading}>
-        <LoaderCircle /> Chargement du plan...
-      </div>
-    );
-  }
-
   return (
     <section className={styles.page}>
       <header className={styles.hero}>
@@ -123,6 +174,9 @@ function PolicyEditor({ projectId }: { projectId: string }) {
         </div>
       </header>
 
+      {policy.isLoading ? (
+        <PolicySkeleton />
+      ) : (
       <section className={styles.policyPanel}>
         <header className={styles.panelHeader}>
           <div className={styles.panelIcon}><Settings2 size={18} /></div>
@@ -261,6 +315,7 @@ function PolicyEditor({ projectId }: { projectId: string }) {
           </button>
         </footer>
       </section>
+      )}
     </section>
   );
 }
