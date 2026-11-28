@@ -365,16 +365,56 @@ svg.spinner {
 }
 .customFieldRow {
   display: grid;
-  grid-template-columns: minmax(180px, 1.25fr) minmax(170px, 1fr) minmax(
-      130px,
-      0.7fr
-    ) 38px;
+  grid-template-columns:
+    minmax(180px, 1.25fr) minmax(170px, 1fr) minmax(130px, 0.7fr)
+    38px;
   align-items: start;
   gap: 9px;
   padding: 11px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-muted);
+}
+.editCustomFieldRow {
+  grid-template-columns:
+    minmax(180px, 1.25fr) minmax(170px, 1fr) minmax(130px, 0.7fr)
+    108px;
+}
+.customFieldActions {
+  display: grid;
+  grid-template-columns: repeat(3, 32px);
+  gap: 4px;
+  margin-top: 23px;
+}
+.customFieldActions button {
+  width: 32px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.customFieldActions button:disabled,
+.formBody input:disabled,
+.formBody select:disabled {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+.customFieldActions .removeFieldButton {
+  margin-top: 0;
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+  color: var(--status-danger);
+}
+.customFieldLockMessage {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .removeFieldButton {
   width: 38px;
@@ -576,6 +616,14 @@ svg.spinner {
   }
   .customFieldRow {
     grid-template-columns: 1fr;
+  }
+  .customFieldActions {
+    width: 100%;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 0;
+  }
+  .customFieldActions button {
+    width: 100%;
   }
   .customFieldDetailList li {
     align-items: flex-start;

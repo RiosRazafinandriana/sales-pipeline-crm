@@ -41,6 +41,28 @@ export class CreateAdminProjectCustomFieldDto {
   required!: true;
 }
 
+export class UpdateAdminProjectCustomFieldDto {
+  @IsString()
+  @Matches(/^[a-z][a-z0-9_]{0,49}$/)
+  key!: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(80)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  label!: string;
+
+  @IsIn([...PROJECT_CUSTOM_FIELD_TYPES, null])
+  type!: ProjectCustomFieldType | null;
+
+  @Equals(true, {
+    message: 'Les champs personnalisés doivent actuellement être obligatoires.',
+  })
+  required!: true;
+}
+
 export class ListAdminProjectsQueryDto {
   @IsOptional() @IsString() @MaxLength(160) search?: string;
   @IsOptional() @IsUUID('4') accountId?: string;
@@ -86,6 +108,14 @@ export class UpdateAdminProjectDto {
   @IsOptional()
   @IsIn(['fake_softphone', 'browser_recording'])
   callingMode?: 'fake_softphone' | 'browser_recording';
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @ArrayUnique((field: UpdateAdminProjectCustomFieldDto) => field.key)
+  @ValidateNested({ each: true })
+  @Type(() => UpdateAdminProjectCustomFieldDto)
+  customFields?: UpdateAdminProjectCustomFieldDto[];
 }
 
 export class SetAdminProjectStatusDto {

@@ -45,6 +45,7 @@ export type AdminProjectCustomFieldView = {
   type: ProjectCustomFieldType | null;
   required: boolean;
   position: number;
+  hasValues: boolean;
 };
 
 export type ProjectArchiveImpact = {
@@ -122,9 +123,18 @@ export class AdminProjectsService {
     const commercials = await this.repository.listCommercials(
       assignments.map((item) => item.commercial_id),
     );
+    const customFields = await Promise.all(
+      this.customFieldsView(project).map(async (field) => ({
+        ...field,
+        hasValues:
+          field.type === null
+            ? false
+            : await this.repository.hasCustomFieldValues(id, field.key),
+      })),
+    );
     return {
       ...this.view(project, account, assignments.length),
-      customFields: this.customFieldsView(project),
+      customFields,
       assignedCommercials: commercials
         .map((commercial) => ({
           id: commercial.id,
@@ -173,6 +183,7 @@ export class AdminProjectsService {
             type: config.type,
             required: config.required,
             position: config.position,
+            hasValues: false,
           };
         }
 
@@ -182,6 +193,7 @@ export class AdminProjectsService {
           type: null,
           required: true,
           position: index,
+          hasValues: false,
         };
       })
       .sort(
@@ -233,7 +245,11 @@ export class AdminProjectsService {
     id: string,
     dto: UpdateAdminProjectDto,
   ): Promise<AdminProjectDetailView> {
-    if (dto.name === undefined && dto.callingMode === undefined) {
+    if (
+      dto.name === undefined &&
+      dto.callingMode === undefined &&
+      dto.customFields === undefined
+    ) {
       throw new BadRequestException('Aucune modification valide fournie.');
     }
     const project = await this.repository.findProject(id);
@@ -243,12 +259,105 @@ export class AdminProjectsService {
         "Réactivez le projet avant de modifier son mode d'appel.",
       );
     }
+    let customFields: Record<string, unknown> | undefined;
+    if (dto.customFields !== undefined) {
+      await this.assertCustomFieldChangesAllowed(project, dto.customFields);
+      customFields = this.buildUpdatedCustomFields(project, dto.customFields);
+    }
     await this.repository.update(id, {
       ...(dto.name !== undefined && { project_name: dto.name.trim() }),
       ...(dto.callingMode !== undefined && { calling_mode: dto.callingMode }),
+      ...(customFields !== undefined && { custom_fields: customFields }),
       updated_at: new Date().toISOString(),
     });
     return this.detail(id);
+  }
+
+  private async assertCustomFieldChangesAllowed(
+    project: AdminProjectDetailRecord,
+    fields: NonNullable<UpdateAdminProjectDto['customFields']>,
+  ): Promise<void> {
+    if (!isPlainRecord(project.custom_fields)) return;
+
+    const fieldsByKey = new Map(fields.map((field) => [field.key, field]));
+    for (const [key, previousConfig] of Object.entries(project.custom_fields)) {
+      const nextConfig = fieldsByKey.get(key);
+      const previousIsTyped = isProjectCustomFieldConfig(previousConfig);
+
+      if (!previousIsTyped) {
+        if (!nextConfig || nextConfig.type !== null) {
+          throw new BadRequestException(
+            `Le champ hérité « ${key} » est en lecture seule et nécessite une migration.`,
+          );
+        }
+        continue;
+      }
+
+      const isRemoved = !nextConfig;
+      const changesType = Boolean(
+        nextConfig && nextConfig.type !== previousConfig.type,
+      );
+      if (!isRemoved && !changesType) continue;
+
+      const hasValues = await this.repository.hasCustomFieldValues(
+        project.id,
+        key,
+      );
+      if (!hasValues) continue;
+
+      if (isRemoved) {
+        throw new BadRequestException(
+          `Le champ « ${previousConfig.label} » ne peut pas être supprimé ou renommé, car des leads possèdent déjà une valeur.`,
+        );
+      }
+      throw new BadRequestException(
+        `Le type du champ « ${previousConfig.label} » ne peut pas être modifié, car des leads possèdent déjà une valeur.`,
+      );
+    }
+  }
+
+  private buildUpdatedCustomFields(
+    project: AdminProjectDetailRecord,
+    fields: NonNullable<UpdateAdminProjectDto['customFields']>,
+  ): Record<string, unknown> {
+    const previousFields = isPlainRecord(project.custom_fields)
+      ? project.custom_fields
+      : {};
+    const customFields: Record<string, unknown> = {};
+    const keys = new Set<string>();
+
+    fields.forEach((field, position) => {
+      if (keys.has(field.key)) {
+        throw new BadRequestException(
+          `La clé de champ personnalisé « ${field.key} » est utilisée plusieurs fois.`,
+        );
+      }
+      keys.add(field.key);
+
+      if (field.type === null) {
+        const previousConfig = previousFields[field.key];
+        if (
+          previousConfig === undefined ||
+          isProjectCustomFieldConfig(previousConfig) ||
+          field.label !== field.key
+        ) {
+          throw new BadRequestException(
+            `Le champ non typé « ${field.key} » ne peut pas être ajouté ou modifié sans migration.`,
+          );
+        }
+        customFields[field.key] = previousConfig;
+        return;
+      }
+
+      customFields[field.key] = {
+        label: field.label.trim(),
+        type: field.type,
+        required: true,
+        position,
+      };
+    });
+
+    return customFields;
   }
 
   async archiveImpact(id: string): Promise<ProjectArchiveImpact> {

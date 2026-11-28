@@ -16,6 +16,7 @@ describe('AdminProjectsService', () => {
   const countQuotes = jest.fn();
   const countAppointments = jest.fn();
   const countPendingFollowUps = jest.fn();
+  const hasCustomFieldValues = jest.fn();
   const repository = {
     findAccount,
     findProject,
@@ -27,10 +28,14 @@ describe('AdminProjectsService', () => {
     countQuotes,
     countAppointments,
     countPendingFollowUps,
+    hasCustomFieldValues,
   } as unknown as jest.Mocked<AdminProjectsRepository>;
   const service = new AdminProjectsService(repository);
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    hasCustomFieldValues.mockResolvedValue(false);
+  });
 
   const project = {
     id: '74e31419-49b0-4c64-9596-25da4d26a21e',
@@ -258,6 +263,185 @@ describe('AdminProjectsService', () => {
         },
       ],
     });
+  });
+
+  it('indique si un champ personnalisé possède déjà des valeurs', async () => {
+    findProject.mockResolvedValue({
+      ...project,
+      custom_fields: {
+        destination: {
+          label: 'Destination',
+          type: 'text',
+          required: true,
+          position: 0,
+        },
+      },
+    });
+    findAccount.mockResolvedValue({
+      id: project.account_id,
+      account_name: 'Client',
+      is_active: true,
+    });
+    listAssignments.mockResolvedValue([]);
+    listCommercials.mockResolvedValue([]);
+    hasCustomFieldValues.mockResolvedValue(true);
+
+    await expect(service.detail(project.id)).resolves.toMatchObject({
+      customFields: [{ key: 'destination', hasValues: true }],
+    });
+  });
+
+  it("autorise la modification du libellé d'un champ utilisé", async () => {
+    const configuredProject = {
+      ...project,
+      custom_fields: {
+        destination: {
+          label: 'Destination',
+          type: 'text' as const,
+          required: true,
+          position: 0,
+        },
+      },
+    };
+    findProject.mockResolvedValue(configuredProject);
+    findAccount.mockResolvedValue({
+      id: project.account_id,
+      account_name: 'Client',
+      is_active: true,
+    });
+    listAssignments.mockResolvedValue([]);
+    listCommercials.mockResolvedValue([]);
+    hasCustomFieldValues.mockResolvedValue(true);
+    updateProject.mockResolvedValue(configuredProject);
+
+    await service.update(project.id, {
+      customFields: [
+        {
+          key: 'destination',
+          label: 'Destination souhaitée',
+          type: 'text',
+          required: true,
+        },
+      ],
+    });
+
+    expect(updateProject).toHaveBeenCalledWith(
+      project.id,
+      expect.objectContaining({
+        custom_fields: {
+          destination: {
+            label: 'Destination souhaitée',
+            type: 'text',
+            required: true,
+            position: 0,
+          },
+        },
+      }),
+    );
+  });
+
+  it.each([
+    {
+      label: 'le changement de type',
+      fields: [
+        {
+          key: 'destination',
+          label: 'Destination',
+          type: 'number' as const,
+          required: true as const,
+        },
+      ],
+    },
+    { label: 'la suppression', fields: [] },
+    {
+      label: 'le renommage de clé',
+      fields: [
+        {
+          key: 'lieu',
+          label: 'Destination',
+          type: 'text' as const,
+          required: true as const,
+        },
+      ],
+    },
+  ])('refuse $label lorsque le champ est utilisé', async ({ fields }) => {
+    findProject.mockResolvedValue({
+      ...project,
+      custom_fields: {
+        destination: {
+          label: 'Destination',
+          type: 'text',
+          required: true,
+          position: 0,
+        },
+      },
+    });
+    hasCustomFieldValues.mockResolvedValue(true);
+
+    await expect(
+      service.update(project.id, { customFields: fields }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(updateProject).not.toHaveBeenCalled();
+  });
+
+  it("autorise le changement de type lorsque le champ n'a aucune valeur", async () => {
+    const configuredProject = {
+      ...project,
+      custom_fields: {
+        destination: {
+          label: 'Destination',
+          type: 'text' as const,
+          required: true,
+          position: 0,
+        },
+      },
+    };
+    findProject.mockResolvedValue(configuredProject);
+    findAccount.mockResolvedValue({
+      id: project.account_id,
+      account_name: 'Client',
+      is_active: true,
+    });
+    listAssignments.mockResolvedValue([]);
+    listCommercials.mockResolvedValue([]);
+    updateProject.mockResolvedValue(configuredProject);
+
+    await service.update(project.id, {
+      customFields: [
+        {
+          key: 'destination',
+          label: 'Destination',
+          type: 'number',
+          required: true,
+        },
+      ],
+    });
+
+    expect(updateProject).toHaveBeenCalledWith(
+      project.id,
+      expect.objectContaining({
+        custom_fields: {
+          destination: {
+            label: 'Destination',
+            type: 'number',
+            required: true,
+            position: 0,
+          },
+        },
+      }),
+    );
+  });
+
+  it('conserve les configurations héritées en lecture seule', async () => {
+    findProject.mockResolvedValue({
+      ...project,
+      custom_fields: { destination: null },
+    });
+
+    await expect(
+      service.update(project.id, { customFields: [] }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(updateProject).not.toHaveBeenCalled();
   });
 
   it("refuse de modifier le mode d'appel d'un projet archivé", async () => {

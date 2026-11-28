@@ -156,6 +156,7 @@ export class AdminProjectsRepository {
     input: {
       project_name?: string;
       calling_mode?: 'fake_softphone' | 'browser_recording';
+      custom_fields?: Record<string, unknown>;
       status?: 'active' | 'archived';
       archived_at?: string | null;
       updated_at: string;
@@ -172,6 +173,20 @@ export class AdminProjectsRepository {
         'Impossible de modifier le projet.',
       );
     return data;
+  }
+
+  async hasCustomFieldValues(projectId: string, key: string): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('qualified_leads')
+      .select('id')
+      .eq('project_id', projectId)
+      .not(`custom_fields_value->>${key}`, 'is', null)
+      .limit(1);
+    if (error)
+      throw new InternalServerErrorException(
+        "Impossible de vérifier l'utilisation du champ personnalisé.",
+      );
+    return Boolean(data?.length);
   }
 
   async countQualifiedLeads(projectId: string): Promise<number> {

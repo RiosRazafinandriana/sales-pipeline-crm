@@ -16,6 +16,14 @@ export type AdminProjectCustomField = {
   type: AdminProjectCustomFieldType | null;
   required: boolean;
   position: number;
+  hasValues: boolean;
+};
+
+export type AdminProjectCustomFieldUpdateInput = {
+  key: string;
+  label: string;
+  type: AdminProjectCustomFieldType | null;
+  required: true;
 };
 
 export type AdminProject = {
@@ -51,6 +59,7 @@ export type AdminProjectOptions = {
 export type UpdateAdminProjectInput = Partial<{
   name: string;
   callingMode: AdminProjectCallingMode;
+  customFields: AdminProjectCustomFieldUpdateInput[];
 }>;
 
 export type ProjectArchiveImpact = {
