@@ -12,6 +12,10 @@ describe('AdminProjectsService', () => {
   const updateProject = jest.fn();
   const listAssignments = jest.fn();
   const listCommercials = jest.fn();
+  const listCommercialsByAccount = jest.fn();
+  const listProjectCommercialIds = jest.fn();
+  const removeProjectAssignments = jest.fn();
+  const addProjectAssignments = jest.fn();
   const countQualifiedLeads = jest.fn();
   const countQuotes = jest.fn();
   const countAppointments = jest.fn();
@@ -24,6 +28,10 @@ describe('AdminProjectsService', () => {
     update: updateProject,
     listAssignments,
     listCommercials,
+    listCommercialsByAccount,
+    listProjectCommercialIds,
+    removeProjectAssignments,
+    addProjectAssignments,
     countQualifiedLeads,
     countQuotes,
     countAppointments,
@@ -35,6 +43,8 @@ describe('AdminProjectsService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     hasCustomFieldValues.mockResolvedValue(false);
+    removeProjectAssignments.mockResolvedValue(undefined);
+    addProjectAssignments.mockResolvedValue(undefined);
   });
 
   const project = {
@@ -48,6 +58,22 @@ describe('AdminProjectsService', () => {
     updated_at: '2026-10-27T00:00:00Z',
     archived_at: null,
     custom_fields: {},
+  };
+  const commercialOne = {
+    id: '3bba9903-5ea8-4be1-8896-69c61e064c66',
+    account_id: project.account_id,
+    first_name: 'Ada',
+    last_name: 'Lovelace',
+    is_active: true,
+    users: { email: 'ada@example.com' },
+  };
+  const commercialTwo = {
+    id: 'f0a69564-2a72-43cb-bb77-eb8771688ce9',
+    account_id: project.account_id,
+    first_name: 'Grace',
+    last_name: 'Hopper',
+    is_active: false,
+    users: [{ email: 'grace@example.com' }],
   };
 
   it('normalise un nom accentué en slug stable', () => {
@@ -289,6 +315,68 @@ describe('AdminProjectsService', () => {
     await expect(service.detail(project.id)).resolves.toMatchObject({
       customFields: [{ key: 'destination', hasValues: true }],
     });
+  });
+
+  it('liste les commerciaux du client avec leur état d’affectation', async () => {
+    findProject.mockResolvedValue(project);
+    listCommercialsByAccount.mockResolvedValue([commercialOne, commercialTwo]);
+    listProjectCommercialIds.mockResolvedValue([commercialOne.id]);
+
+    await expect(service.commercialOptions(project.id)).resolves.toEqual({
+      projectId: project.id,
+      projectName: project.project_name,
+      commercials: [
+        {
+          id: commercialOne.id,
+          name: 'Ada Lovelace',
+          email: 'ada@example.com',
+          isActive: true,
+          assigned: true,
+        },
+        {
+          id: commercialTwo.id,
+          name: 'Grace Hopper',
+          email: 'grace@example.com',
+          isActive: false,
+          assigned: false,
+        },
+      ],
+    });
+  });
+
+  it('refuse une affectation avec un commercial d’un autre client', async () => {
+    findProject.mockResolvedValue(project);
+    listCommercialsByAccount.mockResolvedValue([commercialOne]);
+
+    await expect(
+      service.setCommercials(project.id, {
+        commercialIds: [commercialTwo.id],
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(removeProjectAssignments).not.toHaveBeenCalled();
+    expect(addProjectAssignments).not.toHaveBeenCalled();
+  });
+
+  it('retire avant d’ajouter et préserve les autres affectations', async () => {
+    findProject.mockResolvedValue(project);
+    listCommercialsByAccount.mockResolvedValue([commercialOne, commercialTwo]);
+    listProjectCommercialIds
+      .mockResolvedValueOnce([commercialOne.id])
+      .mockResolvedValueOnce([commercialTwo.id]);
+
+    await service.setCommercials(project.id, {
+      commercialIds: [commercialTwo.id, commercialTwo.id],
+    });
+
+    expect(removeProjectAssignments).toHaveBeenCalledWith(project.id, [
+      commercialOne.id,
+    ]);
+    expect(addProjectAssignments).toHaveBeenCalledWith(project.id, [
+      commercialTwo.id,
+    ]);
+    expect(removeProjectAssignments.mock.invocationCallOrder[0]).toBeLessThan(
+      addProjectAssignments.mock.invocationCallOrder[0],
+    );
   });
 
   it("autorise la modification du libellé d'un champ utilisé", async () => {

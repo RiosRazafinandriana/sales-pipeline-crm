@@ -42,6 +42,13 @@ export type CommercialRecord = {
   is_active: boolean | null;
 };
 
+export type ProjectCommercialOptionRecord = CommercialRecord & {
+  account_id: string | null;
+  users: { email: string } | { email: string }[] | null;
+};
+
+const UNIQUE_VIOLATION = '23505';
+
 const PROJECT_SELECT =
   'id, account_id, project_name, project_slug, status, calling_mode, created_at, updated_at, archived_at';
 const PROJECT_DETAIL_SELECT = `${PROJECT_SELECT}, custom_fields`;
@@ -129,6 +136,70 @@ export class AdminProjectsRepository {
         'Impossible de charger les commerciaux.',
       );
     return data ?? [];
+  }
+
+  async listCommercialsByAccount(
+    accountId: string,
+  ): Promise<ProjectCommercialOptionRecord[]> {
+    const { data, error } = await this.supabase
+      .from('commercial_accounts')
+      .select(
+        'id, account_id, first_name, last_name, is_active, users!inner ( email )',
+      )
+      .eq('account_id', accountId)
+      .order('is_active', { ascending: false })
+      .order('last_name')
+      .order('first_name');
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de charger les commerciaux du projet.',
+      );
+    return data ?? [];
+  }
+
+  async listProjectCommercialIds(projectId: string): Promise<string[]> {
+    const { data, error } = await this.supabase
+      .from('commercial_projects')
+      .select('commercial_id')
+      .eq('project_id', projectId);
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de charger les affectations du projet.',
+      );
+    return (data ?? []).map((row) => row.commercial_id as string);
+  }
+
+  async removeProjectAssignments(
+    projectId: string,
+    commercialIds: string[],
+  ): Promise<void> {
+    if (commercialIds.length === 0) return;
+    const { error } = await this.supabase
+      .from('commercial_projects')
+      .delete()
+      .eq('project_id', projectId)
+      .in('commercial_id', commercialIds);
+    if (error)
+      throw new InternalServerErrorException(
+        'Impossible de retirer les commerciaux du projet.',
+      );
+  }
+
+  async addProjectAssignments(
+    projectId: string,
+    commercialIds: string[],
+  ): Promise<void> {
+    if (commercialIds.length === 0) return;
+    const { error } = await this.supabase.from('commercial_projects').insert(
+      commercialIds.map((commercialId) => ({
+        project_id: projectId,
+        commercial_id: commercialId,
+      })),
+    );
+    if (error && error.code !== UNIQUE_VIOLATION)
+      throw new InternalServerErrorException(
+        "Impossible d'affecter les commerciaux au projet.",
+      );
   }
 
   async create(input: {

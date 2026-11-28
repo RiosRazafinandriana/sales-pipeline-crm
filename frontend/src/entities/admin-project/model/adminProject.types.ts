@@ -44,6 +44,20 @@ export type AdminProjectDetail = AdminProject & {
   customFields: AdminProjectCustomField[];
 };
 
+export type AdminProjectCommercialOption = {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  assigned: boolean;
+};
+
+export type AdminProjectCommercials = {
+  projectId: string;
+  projectName: string;
+  commercials: AdminProjectCommercialOption[];
+};
+
 export type CreateAdminProjectInput = {
   accountId: string;
   name: string;

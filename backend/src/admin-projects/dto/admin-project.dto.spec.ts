@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
   CreateAdminProjectDto,
+  SetAdminProjectCommercialsDto,
   UpdateAdminProjectDto,
 } from './admin-project.dto';
 
@@ -139,5 +140,38 @@ describe('UpdateAdminProjectDto', () => {
     expect(errors.some((error) => error.property === 'customFields')).toBe(
       true,
     );
+  });
+});
+
+describe('SetAdminProjectCommercialsDto', () => {
+  const commercialId = '3bba9903-5ea8-4be1-8896-69c61e064c66';
+
+  async function assignmentErrors(commercialIds: unknown) {
+    return validate(
+      plainToInstance(SetAdminProjectCommercialsDto, { commercialIds }),
+    );
+  }
+
+  it('accepte une liste vide ou composée d’UUID uniques', async () => {
+    await expect(assignmentErrors([])).resolves.toHaveLength(0);
+    await expect(assignmentErrors([commercialId])).resolves.toHaveLength(0);
+  });
+
+  it('refuse les doublons et les identifiants invalides', async () => {
+    await expect(
+      assignmentErrors([commercialId, commercialId]),
+    ).resolves.not.toHaveLength(0);
+    await expect(assignmentErrors(['commercial-1'])).resolves.not.toHaveLength(
+      0,
+    );
+  });
+
+  it('refuse plus de cent commerciaux', async () => {
+    const ids = Array.from(
+      { length: 101 },
+      (_, index) =>
+        `00000000-0000-4000-8000-${index.toString().padStart(12, '0')}`,
+    );
+    await expect(assignmentErrors(ids)).resolves.not.toHaveLength(0);
   });
 });

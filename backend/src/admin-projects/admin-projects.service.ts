@@ -9,6 +9,7 @@ import {
   type ProjectCustomFields,
   type ProjectCustomFieldType,
 } from '../common/project-custom-fields';
+import { diffAssignments } from '../common/assignment-diff';
 import {
   AdminProjectsRepository,
   type AdminProjectDetailRecord,
@@ -17,6 +18,7 @@ import {
 import type {
   CreateAdminProjectDto,
   ListAdminProjectsQueryDto,
+  SetAdminProjectCommercialsDto,
   SetAdminProjectStatusDto,
   UpdateAdminProjectDto,
 } from './dto/admin-project.dto';
@@ -48,6 +50,18 @@ export type AdminProjectCustomFieldView = {
   hasValues: boolean;
 };
 
+export type AdminProjectCommercialsView = {
+  projectId: string;
+  projectName: string;
+  commercials: {
+    id: string;
+    name: string;
+    email: string;
+    isActive: boolean;
+    assigned: boolean;
+  }[];
+};
+
 export type ProjectArchiveImpact = {
   projectId: string;
   projectName: string;
@@ -71,6 +85,11 @@ export function normalizeProjectSlug(value: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 80)
     .replace(/-+$/g, '');
+}
+
+function unwrap<T>(relation: T | T[] | null): T | null {
+  if (!relation) return null;
+  return Array.isArray(relation) ? (relation[0] ?? null) : relation;
 }
 
 @Injectable()
@@ -143,6 +162,55 @@ export class AdminProjectsService {
         }))
         .sort((left, right) => left.name.localeCompare(right.name, 'fr')),
     };
+  }
+
+  async commercialOptions(id: string): Promise<AdminProjectCommercialsView> {
+    const project = await this.repository.findProject(id);
+    if (!project) throw new NotFoundException('Projet introuvable.');
+    const [commercials, assignedIds] = await Promise.all([
+      this.repository.listCommercialsByAccount(project.account_id),
+      this.repository.listProjectCommercialIds(id),
+    ]);
+    const assigned = new Set(assignedIds);
+
+    return {
+      projectId: project.id,
+      projectName: project.project_name,
+      commercials: commercials.map((commercial) => ({
+        id: commercial.id,
+        name: `${commercial.first_name} ${commercial.last_name}`.trim(),
+        email: unwrap(commercial.users)?.email ?? '',
+        isActive: Boolean(commercial.is_active),
+        assigned: assigned.has(commercial.id),
+      })),
+    };
+  }
+
+  async setCommercials(
+    id: string,
+    dto: SetAdminProjectCommercialsDto,
+  ): Promise<AdminProjectCommercialsView> {
+    const project = await this.repository.findProject(id);
+    if (!project) throw new NotFoundException('Projet introuvable.');
+    const requestedIds = [...new Set(dto.commercialIds)];
+    const allowedCommercials = await this.repository.listCommercialsByAccount(
+      project.account_id,
+    );
+    const allowedIds = new Set(
+      allowedCommercials.map((commercial) => commercial.id),
+    );
+    if (requestedIds.some((commercialId) => !allowedIds.has(commercialId))) {
+      throw new BadRequestException(
+        "Un ou plusieurs commerciaux n'appartiennent pas au client propriétaire du projet.",
+      );
+    }
+
+    const currentIds = await this.repository.listProjectCommercialIds(id);
+    const { toAdd, toRemove } = diffAssignments(currentIds, requestedIds);
+    await this.repository.removeProjectAssignments(id, toRemove);
+    await this.repository.addProjectAssignments(id, toAdd);
+
+    return this.commercialOptions(id);
   }
 
   async create(dto: CreateAdminProjectDto): Promise<AdminProjectDetailView> {

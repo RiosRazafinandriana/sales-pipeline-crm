@@ -4,6 +4,8 @@ export const queryKeys = {
     list: ["admin-projects", "list"] as const,
     options: ["admin-projects", "options"] as const,
     detail: (id: string) => ["admin-projects", id] as const,
+    commercials: (id: string) =>
+      ["admin-projects", id, "commercials"] as const,
     archiveImpact: (id: string) =>
       ["admin-projects", id, "archive-impact"] as const,
   },

@@ -9,6 +9,10 @@ import { BCRYPT_ROUNDS } from 'src/auth/auth.constants';
 import { AuthRepository } from 'src/auth/auth.repository';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
 import {
+  diffAssignments,
+  type AssignmentDiff,
+} from 'src/common/assignment-diff';
+import {
   ClientCommercialsRepository,
   type AssignmentRecord,
   type CommercialRecord,
@@ -36,28 +40,7 @@ export type CommercialView = {
   projects: CommercialProjectView[];
 };
 
-export type AssignmentDiff = {
-  toAdd: string[];
-  toRemove: string[];
-};
-
-/**
- * Différence entre les projets actuellement affectés et ceux demandés.
- * Fonction pure : testable sans base et sans mock Supabase.
- */
-export function diffAssignments(
-  current: string[],
-  target: string[],
-): AssignmentDiff {
-  const desired = [...new Set(target)];
-  const existing = new Set(current);
-  const wanted = new Set(desired);
-
-  return {
-    toRemove: current.filter((projectId) => !wanted.has(projectId)),
-    toAdd: desired.filter((projectId) => !existing.has(projectId)),
-  };
-}
+export { diffAssignments, type AssignmentDiff };
 
 // PostgREST renvoie une relation imbriquée tantôt en objet, tantôt en tableau.
 function unwrap<T>(relation: T | T[] | null | undefined): T | null {

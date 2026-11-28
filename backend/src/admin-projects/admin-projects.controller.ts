@@ -15,6 +15,7 @@ import { AdminProjectsService } from './admin-projects.service';
 import {
   CreateAdminProjectDto,
   ListAdminProjectsQueryDto,
+  SetAdminProjectCommercialsDto,
   SetAdminProjectStatusDto,
   UpdateAdminProjectDto,
 } from './dto/admin-project.dto';
@@ -34,6 +35,19 @@ export class AdminProjectsController {
   @Get('options')
   async options() {
     return { success: true, data: await this.service.options() };
+  }
+
+  @Get(':id/commercials')
+  async commercialOptions(@Param('id', ParseUUIDPipe) id: string) {
+    return { success: true, data: await this.service.commercialOptions(id) };
+  }
+
+  @Patch(':id/commercials')
+  async setCommercials(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SetAdminProjectCommercialsDto,
+  ) {
+    return { success: true, data: await this.service.setCommercials(id, dto) };
   }
 
   @Get(':id')

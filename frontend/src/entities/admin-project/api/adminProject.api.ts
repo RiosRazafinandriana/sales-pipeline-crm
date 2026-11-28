@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 import apiClient from "@/shared/api/apiClient";
-import type { AdminProject, AdminProjectDetail, AdminProjectOptions, AdminProjectStatus, CreateAdminProjectInput, ProjectArchiveImpact, UpdateAdminProjectInput } from "../model/adminProject.types";
+import type { AdminProject, AdminProjectCommercials, AdminProjectDetail, AdminProjectOptions, AdminProjectStatus, CreateAdminProjectInput, ProjectArchiveImpact, UpdateAdminProjectInput } from "../model/adminProject.types";
 
 type Envelope<T> = { success: boolean; data: T };
 const url = "/api/admin/projects";
@@ -12,6 +12,16 @@ export async function getAdminProjects(): Promise<AdminProject[]> {
 
 export async function getAdminProject(id: string): Promise<AdminProjectDetail> {
   const { data } = await apiClient.get<Envelope<AdminProjectDetail>>(`${url}/${id}`);
+  return data.data;
+}
+
+export async function getAdminProjectCommercials(id: string): Promise<AdminProjectCommercials> {
+  const { data } = await apiClient.get<Envelope<AdminProjectCommercials>>(`${url}/${id}/commercials`);
+  return data.data;
+}
+
+export async function setAdminProjectCommercials(id: string, commercialIds: string[]): Promise<AdminProjectCommercials> {
+  const { data } = await apiClient.patch<Envelope<AdminProjectCommercials>>(`${url}/${id}/commercials`, { commercialIds });
   return data.data;
 }
 

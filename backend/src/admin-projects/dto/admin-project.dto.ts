@@ -122,3 +122,11 @@ export class SetAdminProjectStatusDto {
   @IsIn(['active', 'archived'])
   status!: 'active' | 'archived';
 }
+
+export class SetAdminProjectCommercialsDto {
+  @IsArray()
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('4', { each: true })
+  commercialIds!: string[];
+}

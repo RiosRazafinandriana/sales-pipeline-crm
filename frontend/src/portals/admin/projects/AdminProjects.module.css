@@ -539,6 +539,121 @@ svg.spinner {
 .commercialList small {
   color: var(--text-muted);
 }
+.detailCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.detailCardHeader h2 {
+  margin: 0;
+}
+.detailCardHeader button {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--brand-green-light);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+.commercialAssignmentsDialog {
+  width: min(680px, calc(100vw - 32px));
+}
+.commercialAssignmentsBody {
+  display: grid;
+  gap: 13px;
+  padding: 18px 19px;
+  overflow-y: auto;
+}
+.assignmentSearch {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 11px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+  color: var(--text-muted);
+}
+.assignmentSearch input {
+  width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+}
+.assignmentSummary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.assignmentSummary strong {
+  color: var(--text-primary);
+  font-size: 18px;
+}
+.assignmentState {
+  min-height: 180px;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.commercialAssignmentList {
+  display: grid;
+  gap: 7px;
+}
+.commercialAssignmentList > label {
+  min-height: 58px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 11px;
+  padding: 9px 11px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-muted);
+  cursor: pointer;
+}
+.commercialAssignmentList input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--brand-green);
+}
+.commercialAssignmentList label > span {
+  display: grid;
+  gap: 3px;
+}
+.commercialAssignmentList small {
+  color: var(--text-muted);
+}
+.commercialAssignmentList em {
+  padding: 3px 7px;
+  border: 1px solid currentColor;
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+}
+.assignmentActive {
+  color: var(--status-success);
+}
+.assignmentInactive {
+  color: var(--status-neutral);
+}
 .customFieldsDetail {
   grid-column: 1 / -1;
 }
@@ -674,6 +789,16 @@ svg.spinner {
   .customFieldDetailList li {
     align-items: flex-start;
     flex-direction: column;
+  }
+  .detailCardHeader {
+    align-items: flex-start;
+  }
+  .commercialAssignmentList > label {
+    grid-template-columns: auto 1fr;
+  }
+  .commercialAssignmentList em {
+    grid-column: 2;
+    justify-self: start;
   }
   .customFieldBadges {
     justify-content: flex-start;

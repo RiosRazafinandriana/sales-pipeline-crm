@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryKeys";
 import type { AdminProjectStatus, CreateAdminProjectInput, UpdateAdminProjectInput } from "../model/adminProject.types";
-import { createAdminProject, getAdminProject, getAdminProjectOptions, getAdminProjects, getProjectArchiveImpact, setAdminProjectStatus, updateAdminProject } from "./adminProject.api";
+import { createAdminProject, getAdminProject, getAdminProjectCommercials, getAdminProjectOptions, getAdminProjects, getProjectArchiveImpact, setAdminProjectCommercials, setAdminProjectStatus, updateAdminProject } from "./adminProject.api";
 
 export function useAdminProjects() {
   return useQuery({ queryKey: queryKeys.adminProjects.list, queryFn: getAdminProjects });
@@ -9,6 +9,10 @@ export function useAdminProjects() {
 
 export function useAdminProject(id: string | undefined) {
   return useQuery({ queryKey: queryKeys.adminProjects.detail(id ?? ""), queryFn: () => getAdminProject(id!), enabled: Boolean(id) });
+}
+
+export function useAdminProjectCommercials(id: string | undefined, enabled = true) {
+  return useQuery({ queryKey: queryKeys.adminProjects.commercials(id ?? ""), queryFn: () => getAdminProjectCommercials(id!), enabled: Boolean(id) && enabled });
 }
 
 export function useAdminProjectOptions() {
@@ -40,4 +44,15 @@ export function useUpdateAdminProject() {
 export function useSetAdminProjectStatus() {
   const invalidate = useInvalidateAdminProjects();
   return useMutation({ mutationFn: ({ id, status }: { id: string; status: AdminProjectStatus }) => setAdminProjectStatus(id, status), onSuccess: invalidate });
+}
+
+export function useSetAdminProjectCommercials() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, commercialIds }: { id: string; commercialIds: string[] }) => setAdminProjectCommercials(id, commercialIds),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: queryKeys.adminProjects.all }),
+      client.invalidateQueries({ queryKey: queryKeys.adminUsers.all }),
+    ]),
+  });
 }
