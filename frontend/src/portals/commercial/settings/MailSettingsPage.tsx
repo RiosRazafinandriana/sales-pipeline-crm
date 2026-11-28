@@ -165,7 +165,7 @@ export default function MailSettingsPage() {
           <div>
             <span className={styles.eyebrow}>Projet actif</span>
             <h2 id="shared-mail-title">Comptes partagés · {currentProject?.name ?? "Projet"}</h2>
-            <p>Ces adresses sont définies par le client et utilisées automatiquement par les commerciaux du projet.</p>
+            <p>Ces adresses sont définies par le responsable et utilisées automatiquement par les commerciaux du projet.</p>
           </div>
           <span className={styles.readOnlyBadge}><LockKeyhole size={12} /> Lecture seule</span>
         </div>
@@ -202,7 +202,7 @@ export default function MailSettingsPage() {
                     })}
                   </div>
                   <span className={`${styles.status} ${account.connected ? styles.statusConnected : styles.statusReconnect}`}>
-                    {account.connected ? "Actif" : "À reconnecter par le client"}
+                    {account.connected ? "Actif" : "À reconnecter par le responsable"}
                   </span>
                 </article>
               );
