@@ -69,7 +69,6 @@ export interface CommercialLead {
   hasCallRecording: boolean;
   isPriority: boolean;
   priority: LeadPriority;
-  owner: string;
   comments: LeadComment[];
   interactions: LeadInteraction[];
   treatment?: LeadTreatment;
@@ -82,7 +81,13 @@ export interface CommercialLead {
 }
 
 export type ActionCategory =
-  "call" | "quote" | "follow-up" | "response" | "appointment" | "other";
+  | "call"
+  | "reminder"
+  | "quote"
+  | "follow-up"
+  | "response"
+  | "appointment"
+  | "other";
 
 export type ActionBucket = "overdue" | "now" | "today" | "upcoming";
 
@@ -144,10 +149,10 @@ export interface CommercialAction {
   category: ActionCategory;
   bucket: ActionBucket;
   tone: ActionTone;
-  label: string;
+  statusLabel: string;
+  contextLabel: string;
   reason: string;
   deadlineLabel: string;
-  context: string[];
   primaryLabel: string;
   primaryKind: QuickActionKind;
   secondaryActions: string[];

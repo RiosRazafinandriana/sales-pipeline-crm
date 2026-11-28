@@ -9,6 +9,10 @@ import type {
 } from "./commercialDashboard.types";
 import { commercialApiConfig } from "./commercialApiConfig";
 import type { TransitionCommunicationStatus } from "./commercialKanbanTransitions";
+import {
+  getLatestAppointmentFromInteractions,
+  getLatestReminderFromInteractions,
+} from "./commercialInteractionModel";
 
 export interface ApiKanbanLead {
   id: string;
@@ -135,19 +139,8 @@ export function mapApiLeadToCommercialLead(
     )[0];
   const leadStatus = raw.lead_status as LeadStatus;
   const interactions = mapApiLeadInteractions(raw.interactions ?? []);
-  const latestReminder = interactions.find(
-    (interaction) => interaction.type === "rappel" && interaction.plannedAt,
-  );
-  const latestAppointment = interactions.find(
-    (interaction) =>
-      interaction.plannedAt &&
-      !["annulé", "effectué", "absent"].includes(
-        interaction.communicationStatus ?? "",
-      ) &&
-      ["rdv", "rdv_closing", "rdv_découverte", "rdv_decouverte"].includes(
-        interaction.type,
-      ),
-  );
+  const latestReminder = getLatestReminderFromInteractions(interactions);
+  const latestAppointment = getLatestAppointmentFromInteractions(interactions);
   const treatmentCommercial = Array.isArray(raw.treatment_commercial)
     ? raw.treatment_commercial[0]
     : raw.treatment_commercial;
@@ -170,13 +163,13 @@ export function mapApiLeadToCommercialLead(
     action: "",
     score: raw.scoring ?? 0,
     priority,
-    owner: "Non assigné",
     createdAt: raw.created_at ?? new Date().toISOString(),
     description: buildDescription(raw),
     callCount: interactions.filter((interaction) => interaction.type === "appel").length,
     messageCount: interactions.filter((interaction) => interaction.type === "message").length,
     appointmentAt: latestAppointment?.plannedAt,
-    reminderAt: latestReminder?.plannedAt,
+    reminderAt:
+      leadStatus === "a_recontacter" ? latestReminder?.plannedAt : undefined,
     hasCallSummary: interactions.some(
       (interaction) => interaction.type === "appel" && Boolean(interaction.content),
     ),

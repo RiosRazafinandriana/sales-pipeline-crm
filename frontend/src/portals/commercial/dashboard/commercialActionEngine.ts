@@ -8,8 +8,10 @@ import {
   getCommercialLeadActionLabel,
 } from "./commercialActionRegistry";
 import {
+  getAppointmentContextLabel,
+  getAppointmentType,
+  getCallContextLabel,
   getLeadCallOutcome,
-  getReminderContext,
 } from "./commercialInteractionModel";
 import type { FollowUpTask } from "@/features/follow-ups/model/follow-up.types";
 import {
@@ -30,17 +32,6 @@ function formatMoney(value: number, currency = "EUR"): string {
     currency,
     maximumFractionDigits: 0,
   }).format(value);
-}
-
-function getProjectContext(lead: CommercialLead): string {
-  const values = lead.customFields;
-  const destination =
-    values.destination ??
-    values.projet ??
-    values.type_de_service ??
-    values.type_service;
-
-  return destination ? `Projet : ${String(destination)}` : lead.description;
 }
 
 function getBucketFromDate(value: string): ActionBucket {
@@ -135,27 +126,18 @@ function createAction(
   input: Omit<
     CommercialAction,
     "id" | "leadId" | "bucket" | "deadlineLabel"
-  > & { preferredBucket: ActionBucket; statusLabel: string },
+  > & { preferredBucket: ActionBucket },
 ): CommercialAction {
   const preferredBucket = projectedBucket(lead, input.preferredBucket);
   const schedule = projectedSchedule(lead, preferredBucket);
 
   return {
     ...input,
-    label: lead.company,
     id: `${lead.id}-${input.primaryKind}`,
     leadId: lead.id,
     bucket: schedule.bucket,
     deadlineLabel: schedule.deadlineLabel,
   };
-}
-
-function getCustomString(lead: CommercialLead, ...keys: string[]): string {
-  for (const key of keys) {
-    const value = lead.customFields[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  return "";
 }
 
 function normalizeStatus(value?: string): string {
@@ -167,32 +149,24 @@ function normalizeStatus(value?: string): string {
 
 function buildPaymentAction(
   lead: CommercialLead,
-  project: string,
 ): CommercialAction | null {
   if (!lead.quote) return null;
   const quoteStatus = normalizeStatus(lead.quote.status);
   const paymentStatus = lead.quote.paymentStatus ?? "unpaid";
   if (quoteStatus !== "signe" || paymentStatus === "paid") return null;
 
-  const total = lead.quote.amountTtc ?? 0;
-  const paid = lead.quote.paidAmount ?? 0;
-  const remaining = Math.max(0, total - paid);
-
   return createAction(lead, {
     category: "quote",
     tone: paymentStatus === "partial" ? "warning" : "success",
     statusLabel: paymentStatus === "partial" ? "ACOMPTE REÇU" : "DEVIS SIGNÉ",
-    label: "PAIEMENT À SUIVRE",
+    contextLabel:
+      paymentStatus === "partial"
+        ? "Solde à enregistrer"
+        : "Paiement à enregistrer",
     reason:
       paymentStatus === "partial"
         ? "Un solde reste à enregistrer pour ce devis"
         : "Le client a signé : organisez puis enregistrez le règlement",
-    context: [
-      project,
-      remaining > 0
-        ? `Reste à payer : ${formatMoney(remaining, lead.quote.currency)}`
-        : lead.quote.number,
-    ],
     primaryLabel: getCommercialLeadActionLabel(
       CommercialLeadAction.RecordPayment,
     ),
@@ -215,32 +189,25 @@ export function buildCommercialAction(
   lead: CommercialLead,
   followUpTasks: FollowUpTask[] = [],
 ): CommercialAction | null {
-  const project = getProjectContext(lead);
   const communicationStatus = getLeadCallOutcome(lead);
-  const plannedType = getCustomString(
-    lead,
-    "next_action",
-    "prochaine_action",
-    "type_rdv",
-  ).toLocaleLowerCase("fr");
+  const appointmentType = getAppointmentType(lead);
 
   if (lead.leadStatus === "perdu") {
     return null;
   }
 
-  const paymentAction = buildPaymentAction(lead, project);
+  const paymentAction = buildPaymentAction(lead);
   if (paymentAction) return paymentAction;
 
   if (lead.leadStatus === "acquis") return null;
 
-  if (plannedType.includes("rdv") || plannedType.includes("rendez-vous")) {
+  if (appointmentType) {
     return createAction(lead, {
       category: "appointment",
       tone: "info",
       statusLabel: "RDV",
-      label: "RDV À PRÉPARER", // Maintenu pour la cohérence, mais le nom du lead sera le titre
+      contextLabel: getAppointmentContextLabel(lead),
       reason: "Un rendez-vous commercial est planifié",
-      context: [project, "Vérifier les objectifs et les points de décision"],
       primaryLabel: getCommercialLeadActionLabel(
         CommercialLeadAction.PlanAppointment,
       ),
@@ -260,9 +227,8 @@ export function buildCommercialAction(
       category: "other",
       tone: "danger",
       statusLabel: "CONTACT",
-      label: "NUMÉRO À VÉRIFIER",
+      contextLabel: "Numéro à vérifier",
       reason: "Le numéro actuel ne permet pas de joindre ce prospect",
-      context: [project, lead.email || "Aucune adresse e-mail disponible"],
       primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.FixPhone),
       primaryKind: "fix-phone",
       secondaryActions: [
@@ -282,11 +248,10 @@ export function buildCommercialAction(
         category: "other",
         tone: lead.isPriority ? "warning" : "info",
         statusLabel: "NOUVEAU",
-        label: "NOUVEAU LEAD À PRENDRE EN CHARGE",
+        contextLabel: "Lead à prendre en charge",
         reason: lead.isPriority
           ? "Score élevé · prise en charge prioritaire"
           : "Lead reçu et pas encore qualifié",
-        context: [project, `Source : ${lead.source}`],
         primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.TakeLead),
         primaryKind: "take-lead",
         secondaryActions: [
@@ -303,9 +268,8 @@ export function buildCommercialAction(
         category: "call",
         tone: lead.isPriority ? "warning" : "info",
         statusLabel: "APPEL",
-        label: "PREMIER CONTACT À EFFECTUER",
+        contextLabel: getCallContextLabel(lead),
         reason: "Qualification à poursuivre avec le prospect",
-        context: [project, `Score commercial : ${lead.score}/100`],
         primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.Call),
         primaryKind: "call",
         secondaryActions: [
@@ -332,16 +296,10 @@ export function buildCommercialAction(
       const isAnswered = communicationStatus === "a_repondu";
 
       return createAction(lead, {
-        category: "call",
+        category: "reminder",
         tone: "warning",
-        statusLabel: isVoicemail ? "MESSAGERIE" : isNrp ? "NRP" : "RAPPEL",
-        label: isVoicemail
-          ? "RAPPEL APRÈS MESSAGERIE"
-          : isNrp
-            ? "RAPPEL APRÈS NRP"
-            : isAnswered
-              ? "RAPPEL DEMANDÉ"
-              : "RAPPEL PLANIFIÉ",
+        statusLabel: "RAPPEL",
+        contextLabel: getCallContextLabel(lead),
         reason: isVoicemail
           ? "Un message vocal a été laissé lors du dernier appel"
           : isNrp
@@ -349,12 +307,6 @@ export function buildCommercialAction(
             : isAnswered
               ? "Le prospect a répondu et souhaite être rappelé"
               : "Une reprise de contact est planifiée",
-        context: [
-          project,
-          isNrp && Number.isFinite(attemptValue)
-            ? `Tentative NRP : ${attemptValue}/${limitValue}`
-            : getReminderContext(lead),
-        ],
         primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.Call),
         primaryKind: "call",
         secondaryActions: [
@@ -382,16 +334,14 @@ export function buildCommercialAction(
         category: "quote",
         tone: quoteReady ? "warning" : "info",
         statusLabel: "DEVIS",
-        label: quoteReady ? "DEVIS À ENVOYER" : "DEVIS À COMPLÉTER",
+        contextLabel: lead.quote?.number
+          ? `${lead.quote.number}${quoteAmount ? ` · ${formatMoney(quoteAmount, lead.quote.currency)}` : ""}`
+          : quoteReady
+            ? "Devis prêt"
+            : "Devis à préparer",
         reason: quoteReady
           ? "Le document est prêt et attend votre validation"
           : "Le brouillon doit être finalisé avant envoi",
-        context: [
-          project,
-          lead.quote
-            ? `${lead.quote.number}${quoteAmount ? ` · ${formatMoney(quoteAmount, lead.quote.currency)}` : ""}`
-            : "Aucun devis créé pour ce lead",
-        ],
         primaryLabel: quoteReady
           ? getCommercialLeadActionLabel(CommercialLeadAction.SendQuote)
           : lead.quote
@@ -420,14 +370,10 @@ export function buildCommercialAction(
         category: "quote",
         tone: "neutral",
         statusLabel: "ENVOYÉ",
-        label: "DEVIS EN ATTENTE",
+        contextLabel: lead.quote?.number
+          ? `Suivi ${lead.quote.number}`
+          : "Devis envoyé",
         reason: "Le devis a été envoyé, une réponse est attendue",
-        context: [
-          project,
-          lead.quote
-            ? `${lead.quote.number}${lead.quote.amountTtc ? ` · ${formatMoney(lead.quote.amountTtc, lead.quote.currency)}` : ""}`
-            : "Proposition envoyée",
-        ],
         primaryLabel: getCommercialLeadActionLabel(
           CommercialLeadAction.QuoteTracking,
         ),
@@ -448,14 +394,10 @@ export function buildCommercialAction(
         category: "response",
         tone: "success",
         statusLabel: "RÉPONSE",
-        label: "RÉPONSE CLIENT À TRAITER",
+        contextLabel: lead.quote?.number
+          ? `Réponse sur ${lead.quote.number}`
+          : "Réponse reçue",
         reason: "Une réponse a été reçue après l’envoi du devis",
-        context: [
-          project,
-          lead.quote?.number
-            ? `Concerne le devis ${lead.quote.number}`
-            : "Réponse commerciale reçue",
-        ],
         primaryLabel: getCommercialLeadActionLabel(
           CommercialLeadAction.ProcessResponse,
         ),
@@ -484,12 +426,10 @@ export function buildCommercialAction(
           category: "follow-up",
           tone: "danger",
           statusLabel: `RELANCE ${day}`,
-          label: `RELANCE ${day} À VALIDER`,
+          contextLabel: lead.quote?.number
+            ? `Relance ${lead.quote.number}`
+            : "Relance à valider",
           reason: `${pending.stepLabel} attend votre validation avant envoi`,
-          context: [
-            project,
-            lead.quote?.number ?? "Relance commerciale",
-          ],
           primaryLabel: getCommercialLeadActionLabel(
             CommercialLeadAction.ValidateFollowUp,
           ),
@@ -516,9 +456,8 @@ export function buildCommercialAction(
           category: "follow-up",
           tone: "info",
           statusLabel: `RELANCE ${day}`,
-          label: `RELANCE ${day} PLANIFIÉE`,
+          contextLabel: `${next.stepLabel} sera proposée à validation à son échéance`,
           reason: `${next.stepLabel} sera proposée à validation à son échéance`,
-          context: [project, lead.quote?.number ?? "Relance commerciale"],
           primaryLabel: getCommercialLeadActionLabel(
             CommercialLeadAction.ViewHistory,
           ),
@@ -543,9 +482,8 @@ export function buildCommercialAction(
           category: "follow-up",
           tone: "warning",
           statusLabel: "SANS RÉPONSE",
-          label: "CYCLE DE RELANCE TERMINÉ",
+          contextLabel: "Cycle de relance terminé",
           reason: "Toutes les relances prévues ont été traitées sans réponse",
-          context: [project, "Décision commerciale requise"],
           primaryLabel: getCommercialLeadActionLabel(
             CommercialLeadAction.ViewHistory,
           ),
@@ -564,14 +502,8 @@ export function buildCommercialAction(
         category: "follow-up",
         tone: "warning",
         statusLabel: "RELANCE",
-        label: "SUIVI COMMERCIAL",
+        contextLabel: "Aucune relance planifiée",
         reason: "Aucune échéance automatique active pour ce lead",
-        context: [
-          project,
-          lead.quote
-            ? `${lead.quote.number}${lead.quote.amountTtc ? ` · ${formatMoney(lead.quote.amountTtc, lead.quote.currency)}` : ""}`
-            : "Relance commerciale",
-        ],
         primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.ViewHistory),
         primaryKind: "view-history",
         secondaryActions: [

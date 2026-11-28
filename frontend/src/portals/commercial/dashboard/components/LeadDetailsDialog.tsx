@@ -33,10 +33,10 @@ import {
 } from "../commercialActivityTimeline";
 import {
   getCallOutcomeLabel,
+  getCurrentReminder,
   getLatestCall,
-  getLatestReminder,
   getLeadCallOutcome,
-  getReminderContext,
+  getCallContextLabel,
 } from "../commercialInteractionModel";
 import {
   CommercialLeadAction,
@@ -199,8 +199,11 @@ export function LeadDetailsDialog({
     [activities],
   );
   const latestCall = getLatestCall(lead);
-  const latestReminder = getLatestReminder(lead);
-  const reminderAt = latestReminder?.plannedAt ?? lead.reminderAt;
+  const latestReminder = getCurrentReminder(lead);
+  const reminderAt =
+    lead.leadStatus === "a_recontacter"
+      ? latestReminder?.plannedAt ?? lead.reminderAt
+      : undefined;
   const callOutcome = getLeadCallOutcome(lead);
   const assignedCustomBadges = customBadges.filter((badge) =>
     assignedBadgeIds.includes(badge.id),
@@ -227,6 +230,7 @@ export function LeadDetailsDialog({
   const appointmentAction =
     COMMERCIAL_LEAD_ACTIONS[CommercialLeadAction.PlanAppointment];
   const publicQuoteShareUrl = resolvePublicQuoteShareUrl(lead.quote?.publicUrl);
+  const visibleCustomFields = Object.entries(lead.customFields).slice(0, 6);
 
   useEffect(() => {
     const handleEscape = (event: KeyboardEvent) => {
@@ -433,7 +437,7 @@ export function LeadDetailsDialog({
                 <span>
                   {action ? "Actions recommandées" : "Action disponible"}
                 </span>
-                <strong>{action?.label ?? "Planifier un RDV"}</strong>
+                <strong>{action?.contextLabel ?? "Planifier un RDV"}</strong>
                 <p>
                   {action?.reason ??
                     "Ajoutez un rendez-vous découverte, commercial ou closing."}
@@ -488,7 +492,7 @@ export function LeadDetailsDialog({
                 </div>
                 <div className={styles.reminderSummaryOrigin}>
                   <span>{getCallOutcomeLabel(callOutcome)}</span>
-                  <small>{getReminderContext(lead)}</small>
+                  <small>{getCallContextLabel(lead)}</small>
                 </div>
               </section>
             )}
@@ -534,20 +538,16 @@ export function LeadDetailsDialog({
                   </span>
                 </a>
               </div>
-              <dl className={styles.detailsList}>
-                <div>
-                  <dt>Responsable</dt>
-                  <dd>{lead.owner}</dd>
-                </div>
-                {Object.entries(lead.customFields)
-                  .slice(0, 6)
-                  .map(([key, value]) => (
+              {visibleCustomFields.length > 0 && (
+                <dl className={styles.detailsList}>
+                  {visibleCustomFields.map(([key, value]) => (
                     <div key={key}>
                       <dt>{key.replaceAll("_", " ")}</dt>
                       <dd>{String(value)}</dd>
                     </div>
                   ))}
-              </dl>
+                </dl>
+              )}
             </section>
 
             {lead.quote && (

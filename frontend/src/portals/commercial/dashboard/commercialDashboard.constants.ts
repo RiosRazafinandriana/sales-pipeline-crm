@@ -94,6 +94,7 @@ export const ACTION_FILTERS: Array<{
 }> = [
   { id: "all", label: "Tous" },
   { id: "call", label: "Appels" },
+  { id: "reminder", label: "Rappels" },
   { id: "quote", label: "Devis" },
   { id: "follow-up", label: "Relances" },
   { id: "response", label: "Réponses clients" },

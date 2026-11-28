@@ -1,4 +1,5 @@
 import {
+  AlarmClock,
   CalendarClock,
   CalendarDays,
   Check,
@@ -20,7 +21,6 @@ import type {
 } from "../commercialDashboard.types";
 import { LeadBadgeStrip } from "./LeadBadges";
 import {
-  getCompactActionContext,
   getCompactActionStatusLabel,
   getScoreBand,
 } from "../commercialActionPresentation";
@@ -33,6 +33,7 @@ import {
 
 const CATEGORY_ICONS = {
   call: Phone,
+  reminder: AlarmClock,
   quote: FileText,
   "follow-up": RefreshCw,
   response: Mail,
@@ -147,7 +148,7 @@ export function ActionCard({
         </span>
       </button>
 
-      <p className={styles.cardContext}>{getCompactActionContext(action, lead)}</p>
+      <p className={styles.cardContext}>{action.contextLabel}</p>
 
       <LeadBadgeStrip badges={badges} limit={2} />
 

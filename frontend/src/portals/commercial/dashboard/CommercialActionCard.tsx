@@ -6,7 +6,6 @@ import type {
 } from "./commercialDashboard.types";
 import { buildSystemBadges } from "./commercialBadgeEngine";
 import {
-  getCompactActionContext,
   getCompactActionStatusLabel,
 } from "./commercialActionPresentation";
 
@@ -87,9 +86,7 @@ export function CommercialActionCard({
       </div>
 
       {/* Ligne 3: Contexte (raison de l'action) */}
-      <p className="text-sm text-[#A9B1AC]">
-        {getCompactActionContext(action, lead)}
-      </p>
+      <p className="text-sm text-[#A9B1AC]">{action.contextLabel}</p>
 
       {/* Ligne 4: Badges importants */}
       {displayBadges.length > 0 && (

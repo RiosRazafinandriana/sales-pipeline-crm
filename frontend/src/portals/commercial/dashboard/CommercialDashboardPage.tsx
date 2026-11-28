@@ -815,7 +815,10 @@ export default function CommercialDashboardPage() {
         lead.id,
         ...current.filter((leadId) => leadId !== lead.id),
       ]);
-      updateLocalLead(lead.id, { leadStatus: status });
+      updateLocalLead(lead.id, {
+        leadStatus: status,
+        ...(status === "a_recontacter" ? {} : { reminderAt: undefined }),
+      });
       changeView("pipeline");
 
       if (!simulate) {
@@ -1166,7 +1169,12 @@ export default function CommercialDashboardPage() {
         ...(result.appointmentAt
           ? { appointmentAt: result.appointmentAt }
           : {}),
-        ...(result.reminderAt ? { reminderAt: result.reminderAt } : {}),
+        ...(targetStatus && targetStatus !== "a_recontacter"
+          ? { reminderAt: undefined }
+          : result.reminderAt &&
+              (targetStatus ?? lead.leadStatus) === "a_recontacter"
+            ? { reminderAt: result.reminderAt }
+            : {}),
         ...(optimisticInteractions.length > 0
           ? {
               interactions: [...optimisticInteractions, ...lead.interactions],
