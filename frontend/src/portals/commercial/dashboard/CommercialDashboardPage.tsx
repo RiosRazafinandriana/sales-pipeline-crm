@@ -54,7 +54,10 @@ import {
   PIPELINE_STAGES,
 } from "./commercialDashboard.constants";
 import { buildCommercialActions } from "./commercialActionEngine";
-import { createPipelineFallbackAction } from "./commercialActionPresentation";
+import {
+  createPipelineFallbackAction,
+  formatLeadReceivedAge,
+} from "./commercialActionPresentation";
 import {
   CommercialLeadAction,
   cloneCommercialActionWithKind,
@@ -322,6 +325,7 @@ export default function CommercialDashboardPage() {
   const [confirmedLeadId, setConfirmedLeadId] = useState<string | null>(null);
   const [arrivalLeadId, setArrivalLeadId] = useState<string | null>(null);
   const [promotedLeadIds, setPromotedLeadIds] = useState<string[]>([]);
+  const [relativeTimeNow, setRelativeTimeNow] = useState(() => Date.now());
   const [detailsLeadId, setDetailsLeadId] = useState<string | null>(() =>
     searchParams.get("lead"),
   );
@@ -374,6 +378,14 @@ export default function CommercialDashboardPage() {
       }
     },
   );
+
+  useEffect(() => {
+    const interval = window.setInterval(
+      () => setRelativeTimeNow(Date.now()),
+      60_000,
+    );
+    return () => window.clearInterval(interval);
+  }, []);
 
   const requestedView = searchParams.get("view");
   const view: DashboardView =
@@ -1957,6 +1969,14 @@ export default function CommercialDashboardPage() {
                           isPrimaryPending={pendingLeadId === lead.id}
                           isPrimaryConfirmed={confirmedLeadId === lead.id}
                           isArriving={arrivalLeadId === lead.id}
+                          displayDeadlineLabel={
+                            stage.status === "nouveau"
+                              ? formatLeadReceivedAge(
+                                  lead.createdAt,
+                                  relativeTimeNow,
+                                )
+                              : undefined
+                          }
                           onPrimary={handlePrimary}
                           onOpenDetails={(value) => openLeadDetails(value)}
                           onSecondary={handleSecondary}

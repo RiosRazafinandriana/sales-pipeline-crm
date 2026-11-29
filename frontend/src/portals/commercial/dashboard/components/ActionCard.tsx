@@ -60,6 +60,7 @@ type ActionCardProps = {
   isPrimaryPending?: boolean;
   isPrimaryConfirmed?: boolean;
   isArriving?: boolean;
+  displayDeadlineLabel?: string;
 };
 
 export function ActionCard({
@@ -73,6 +74,7 @@ export function ActionCard({
   isPrimaryPending = false,
   isPrimaryConfirmed = false,
   isArriving = false,
+  displayDeadlineLabel,
 }: ActionCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
@@ -125,7 +127,7 @@ export function ActionCard({
         <span className={styles.actionCardMeta}>
           <span className={styles.deadline} data-bucket={action.bucket}>
             <CalendarClock size={12} aria-hidden="true" />
-            {action.deadlineLabel}
+            {displayDeadlineLabel ?? action.deadlineLabel}
           </span>
         </span>
       </header>

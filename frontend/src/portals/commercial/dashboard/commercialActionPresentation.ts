@@ -44,6 +44,28 @@ export function getScoreBand(score: number): "low" | "medium" | "high" {
   return "low";
 }
 
+export function formatLeadReceivedAge(
+  createdAt: string,
+  now = Date.now(),
+): string {
+  const createdAtTimestamp = new Date(createdAt).getTime();
+  if (Number.isNaN(createdAtTimestamp)) return "Date de réception inconnue";
+
+  const elapsedMinutes = Math.floor(
+    Math.max(0, now - createdAtTimestamp) / 60_000,
+  );
+  if (elapsedMinutes < 1) return "Reçu à l’instant";
+  if (elapsedMinutes < 60) return `Reçu il y a ${elapsedMinutes} min`;
+
+  const elapsedHours = Math.floor(elapsedMinutes / 60);
+  if (elapsedHours < 24) {
+    return `Reçu il y a ${elapsedHours} h`;
+  }
+
+  const elapsedDays = Math.floor(elapsedHours / 24);
+  return `Reçu il y a ${elapsedDays} jour${elapsedDays > 1 ? "s" : ""}`;
+}
+
 export function createReminderPlanningAction(
   lead: CommercialLead,
   baseAction?: CommercialAction | null,

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { CommercialLead } from "./commercialDashboard.types";
 import { buildCommercialAction } from "./commercialActionEngine";
-import { createPipelineFallbackAction } from "./commercialActionPresentation";
+import {
+  createPipelineFallbackAction,
+  formatLeadReceivedAge,
+} from "./commercialActionPresentation";
 import { ACTION_FILTERS } from "./commercialDashboard.constants";
 import { buildSystemBadges } from "./commercialBadgeEngine";
 import {
@@ -39,6 +42,26 @@ function lead(overrides: Partial<CommercialLead> = {}): CommercialLead {
 }
 
 describe("commercialActionEngine", () => {
+  it("formate l’ancienneté de réception d’un lead", () => {
+    const now = new Date("2026-11-29T13:00:00.000Z").getTime();
+
+    expect(formatLeadReceivedAge("2026-11-29T12:59:30.000Z", now)).toBe(
+      "Reçu à l’instant",
+    );
+    expect(formatLeadReceivedAge("2026-11-29T12:48:00.000Z", now)).toBe(
+      "Reçu il y a 12 min",
+    );
+    expect(formatLeadReceivedAge("2026-11-29T10:00:00.000Z", now)).toBe(
+      "Reçu il y a 3 h",
+    );
+    expect(formatLeadReceivedAge("2026-11-27T13:00:00.000Z", now)).toBe(
+      "Reçu il y a 2 jours",
+    );
+    expect(formatLeadReceivedAge("date-invalide", now)).toBe(
+      "Date de réception inconnue",
+    );
+  });
+
   it("recommande uniquement la prise en charge pour un nouveau lead", () => {
     const action = buildCommercialAction(
       lead({
