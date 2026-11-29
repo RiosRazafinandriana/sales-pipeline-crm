@@ -10,8 +10,6 @@ type StatsGridProps = {
   onLoadingChange?: (loading: boolean) => void;
 };
 
-const DEFAULT_CHANGE = "+ 0 %";
-
 function formatChange(value: number): string {
   const sign = value > 0 ? "+" : "";
   return `${sign}${value.toLocaleString("fr-FR")} %`;
@@ -19,7 +17,6 @@ function formatChange(value: number): string {
 
 const fallbackPoints = {
   nouveauxLeads: [17, 21, 20, 28, 25, 31, 29, 36, 34, 39, 35, 43, 40],
-  agents: [21, 24, 22, 27, 25, 29, 26, 32, 30, 36, 33, 38, 35],
 };
 
 function formatCurrency(value: number): string {
@@ -73,12 +70,14 @@ function mapStatsToCards(data: DashboardStats): StatCardProps[] {
       points: stats.devisRefuses.chartPoints,
     },
     {
-      title: "Agents commerciaux en place",
+      title: "Commerciaux en place",
       value: String(commerciauxCount),
-      change: DEFAULT_CHANGE,
+      supportingText:
+        commerciauxCount === 1
+          ? "Actif sur ce projet"
+          : "Actifs sur ce projet",
       icon: Users,
       tone: "indigo",
-      points: fallbackPoints.agents,
     },
   ];
 }

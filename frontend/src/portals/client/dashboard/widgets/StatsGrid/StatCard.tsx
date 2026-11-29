@@ -14,10 +14,11 @@ type StatTone =
 export interface StatCardProps {
   title: string;
   value: string;
-  change: string;
+  change?: string;
+  supportingText?: string;
   icon: LucideIcon;
   tone: StatTone;
-  points: number[];
+  points?: number[];
 }
 
 function getSparklineCoordinates(points: number[]) {
@@ -47,11 +48,13 @@ export default function StatCard({
   title,
   value,
   change,
+  supportingText,
   icon,
   tone,
   points,
 }: StatCardProps) {
-  const coordinates = getSparklineCoordinates(points);
+  const coordinates =
+    points && points.length > 1 ? getSparklineCoordinates(points) : [];
   const path = buildPath(coordinates);
   const Icon = icon;
   return (
@@ -65,28 +68,34 @@ export default function StatCard({
 
       <strong className={styles.value}>{value}</strong>
 
-      <div className={styles.changeRow}>
-        <span className={styles.change}>{change}</span>
-        <span>vs periode precedente</span>
-      </div>
+      {change ? (
+        <div className={styles.changeRow}>
+          <span className={styles.change}>{change}</span>
+          <span>vs periode precedente</span>
+        </div>
+      ) : supportingText ? (
+        <p className={styles.supportingText}>{supportingText}</p>
+      ) : null}
 
-      <svg
-        className={styles.sparkline}
-        viewBox="0 0 132 28"
-        preserveAspectRatio="none"
-      >
-        <path className={styles.sparklineGlow} d={path} />
-        <path className={styles.sparklineLine} d={path} />
-        {coordinates.map(({ x, y }, index) => (
-          <circle
-            key={`${x}-${y}-${index}`}
-            className={styles.sparklineDot}
-            cx={x}
-            cy={y}
-            r="1.7"
-          />
-        ))}
-      </svg>
+      {coordinates.length > 1 && (
+        <svg
+          className={styles.sparkline}
+          viewBox="0 0 132 28"
+          preserveAspectRatio="none"
+        >
+          <path className={styles.sparklineGlow} d={path} />
+          <path className={styles.sparklineLine} d={path} />
+          {coordinates.map(({ x, y }, index) => (
+            <circle
+              key={`${x}-${y}-${index}`}
+              className={styles.sparklineDot}
+              cx={x}
+              cy={y}
+              r="1.7"
+            />
+          ))}
+        </svg>
+      )}
     </article>
   );
 }
