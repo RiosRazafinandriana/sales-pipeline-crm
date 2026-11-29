@@ -85,6 +85,7 @@ interface ApiKanbanQuote {
   pdf_url?: string | null;
   public_url?: string | null;
   created_at: string;
+  sent_at?: string | null;
 }
 
 interface ApiKanbanLeadsResponse {
@@ -212,6 +213,7 @@ export function mapApiLeadToCommercialLead(
           documentUrl: latestQuote.pdf_url ?? "",
           fileName: `devis-${latestQuote.devis_number}.pdf`,
           createdAt: latestQuote.created_at,
+          sentAt: latestQuote.sent_at ?? undefined,
           publicUrl: latestQuote.public_url ?? undefined,
         }
       : undefined,

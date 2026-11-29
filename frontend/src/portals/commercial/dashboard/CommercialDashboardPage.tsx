@@ -54,10 +54,8 @@ import {
   PIPELINE_STAGES,
 } from "./commercialDashboard.constants";
 import { buildCommercialActions } from "./commercialActionEngine";
-import {
-  createPipelineFallbackAction,
-  formatLeadReceivedAge,
-} from "./commercialActionPresentation";
+import { createPipelineFallbackAction } from "./commercialActionPresentation";
+import { buildPipelineCardMeta } from "./commercialPipelineMeta";
 import {
   CommercialLeadAction,
   cloneCommercialActionWithKind,
@@ -1969,14 +1967,11 @@ export default function CommercialDashboardPage() {
                           isPrimaryPending={pendingLeadId === lead.id}
                           isPrimaryConfirmed={confirmedLeadId === lead.id}
                           isArriving={arrivalLeadId === lead.id}
-                          displayDeadlineLabel={
-                            stage.status === "nouveau"
-                              ? formatLeadReceivedAge(
-                                  lead.createdAt,
-                                  relativeTimeNow,
-                                )
-                              : undefined
-                          }
+                          displayMeta={buildPipelineCardMeta(
+                            lead,
+                            followUpTasks,
+                            relativeTimeNow,
+                          )}
                           onPrimary={handlePrimary}
                           onOpenDetails={(value) => openLeadDetails(value)}
                           onSecondary={handleSecondary}

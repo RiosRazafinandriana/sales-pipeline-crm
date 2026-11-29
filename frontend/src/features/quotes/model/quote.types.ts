@@ -104,6 +104,7 @@ export type QuoteAttachment = {
   documentUrl: string;
   fileName: string;
   createdAt: string;
+  sentAt?: string;
   publicUrl?: string;
   paidAmount?: number;
   paymentStatus?: QuotePaymentStatus;

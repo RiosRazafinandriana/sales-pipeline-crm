@@ -17,13 +17,6 @@ import {
   getLeadFollowUpSummary,
 } from "@/features/follow-ups/model/follow-up.utils";
 
-function stableNumber(value: string): number {
-  return [...value].reduce(
-    (total, character) => (total * 31 + character.charCodeAt(0)) % 997,
-    17,
-  );
-}
-
 function formatMoney(value: number, currency = "EUR"): string {
   return new Intl.NumberFormat("fr-FR", {
     style: "currency",
@@ -84,28 +77,15 @@ function projectedSchedule(
     return { bucket: "upcoming", deadlineLabel: "Rappel à planifier" };
   }
 
-  const hash = stableNumber(lead.id);
-  const hour = 9 + (hash % 9);
-  const minute = hash % 2 === 0 ? "00" : "30";
-
   switch (preferredBucket) {
     case "overdue":
-      return {
-        bucket: "overdue",
-        deadlineLabel: `En retard · ${1 + (hash % 6)} h`,
-      };
+      return { bucket: "overdue", deadlineLabel: "En retard" };
     case "now":
-      return { bucket: "now", deadlineLabel: "Maintenant" };
+      return { bucket: "now", deadlineLabel: "À traiter maintenant" };
     case "today":
-      return {
-        bucket: "today",
-        deadlineLabel: `Aujourd’hui · ${hour} h ${minute}`,
-      };
+      return { bucket: "today", deadlineLabel: "À traiter aujourd’hui" };
     default:
-      return {
-        bucket: "upcoming",
-        deadlineLabel: `${hash % 3 === 0 ? "Demain" : "Dans 2 jours"} · ${hour} h ${minute}`,
-      };
+      return { bucket: "upcoming", deadlineLabel: "À planifier" };
   }
 }
 

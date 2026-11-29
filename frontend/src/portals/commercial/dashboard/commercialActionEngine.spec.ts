@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CommercialLead } from "./commercialDashboard.types";
 import { buildCommercialAction } from "./commercialActionEngine";
-import {
-  createPipelineFallbackAction,
-  formatLeadReceivedAge,
-} from "./commercialActionPresentation";
+import { createPipelineFallbackAction } from "./commercialActionPresentation";
+import { formatRelativeDate } from "./commercialPipelineMeta";
 import { ACTION_FILTERS } from "./commercialDashboard.constants";
 import { buildSystemBadges } from "./commercialBadgeEngine";
 import {
@@ -45,21 +43,39 @@ describe("commercialActionEngine", () => {
   it("formate l’ancienneté de réception d’un lead", () => {
     const now = new Date("2026-11-29T13:00:00.000Z").getTime();
 
-    expect(formatLeadReceivedAge("2026-11-29T12:59:30.000Z", now)).toBe(
+    expect(formatRelativeDate("Reçu", "2026-11-29T12:59:30.000Z", now)).toBe(
       "Reçu à l’instant",
     );
-    expect(formatLeadReceivedAge("2026-11-29T12:48:00.000Z", now)).toBe(
+    expect(formatRelativeDate("Reçu", "2026-11-29T12:48:00.000Z", now)).toBe(
       "Reçu il y a 12 min",
     );
-    expect(formatLeadReceivedAge("2026-11-29T10:00:00.000Z", now)).toBe(
+    expect(formatRelativeDate("Reçu", "2026-11-29T10:00:00.000Z", now)).toBe(
       "Reçu il y a 3 h",
     );
-    expect(formatLeadReceivedAge("2026-11-27T13:00:00.000Z", now)).toBe(
+    expect(formatRelativeDate("Reçu", "2026-11-27T13:00:00.000Z", now)).toBe(
       "Reçu il y a 2 jours",
     );
-    expect(formatLeadReceivedAge("date-invalide", now)).toBe(
-      "Date de réception inconnue",
-    );
+    expect(
+      formatRelativeDate(
+        "Reçu",
+        "date-invalide",
+        now,
+        "Date de réception inconnue",
+      ),
+    ).toBe("Date de réception inconnue");
+  });
+
+  it("n’invente plus d’heure lorsqu’aucune échéance réelle n’existe", () => {
+    expect(
+      buildCommercialAction(lead({ leadStatus: "nouveau" }))?.deadlineLabel,
+    ).toBe("À traiter aujourd’hui");
+    expect(
+      buildCommercialAction(lead({ leadStatus: "a_repondu" }))?.deadlineLabel,
+    ).toBe("À traiter maintenant");
+    expect(
+      buildCommercialAction(lead({ leadStatus: "devis_envoyé" }))
+        ?.deadlineLabel,
+    ).toBe("À planifier");
   });
 
   it("recommande uniquement la prise en charge pour un nouveau lead", () => {

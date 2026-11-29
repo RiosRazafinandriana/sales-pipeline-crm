@@ -627,10 +627,23 @@
 }
 
 .deadline {
+  min-width: 0;
+  max-width: 100%;
   flex: 0 0 auto;
   color: var(--text-muted);
   letter-spacing: 0;
   text-transform: none;
+}
+
+.deadline > svg {
+  flex: 0 0 auto;
+}
+
+.deadline > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .deadline[data-bucket="overdue"] {
@@ -639,6 +652,7 @@
 
 .actionCardMeta {
   min-width: 0;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;

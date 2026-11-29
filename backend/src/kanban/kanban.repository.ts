@@ -117,7 +117,8 @@ const KANBAN_LEAD_SELECT = `
     devise,
     pdf_url,
     public_token_encrypted,
-    created_at
+    created_at,
+    sent_at
   )
 `;
 

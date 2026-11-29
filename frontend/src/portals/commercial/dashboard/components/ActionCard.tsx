@@ -3,6 +3,8 @@ import {
   CalendarClock,
   CalendarDays,
   Check,
+  CircleDot,
+  Clock3,
   Ellipsis,
   FileText,
   LoaderCircle,
@@ -30,6 +32,7 @@ import {
   resolveCommercialLeadAction,
   resolveCommercialLeadActionByPrimaryKind,
 } from "../commercialActionRegistry";
+import type { PipelineCardMeta } from "../commercialPipelineMeta";
 
 const CATEGORY_ICONS = {
   call: Phone,
@@ -60,7 +63,7 @@ type ActionCardProps = {
   isPrimaryPending?: boolean;
   isPrimaryConfirmed?: boolean;
   isArriving?: boolean;
-  displayDeadlineLabel?: string;
+  displayMeta?: PipelineCardMeta;
 };
 
 export function ActionCard({
@@ -74,7 +77,7 @@ export function ActionCard({
   isPrimaryPending = false,
   isPrimaryConfirmed = false,
   isArriving = false,
-  displayDeadlineLabel,
+  displayMeta,
 }: ActionCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
@@ -97,6 +100,12 @@ export function ActionCard({
       ? "En traitement par vous"
       : `En traitement par ${lead.treatment.userName}`
     : undefined;
+  const MetaIcon =
+    displayMeta?.kind === "relative"
+      ? Clock3
+      : displayMeta?.kind === "state"
+        ? CircleDot
+        : CalendarClock;
 
   return (
     <article
@@ -125,9 +134,14 @@ export function ActionCard({
           <span>{getCompactActionStatusLabel(action)}</span>
         </span>
         <span className={styles.actionCardMeta}>
-          <span className={styles.deadline} data-bucket={action.bucket}>
-            <CalendarClock size={12} aria-hidden="true" />
-            {displayDeadlineLabel ?? action.deadlineLabel}
+          <span
+            className={styles.deadline}
+            data-bucket={action.bucket}
+            data-meta-kind={displayMeta?.kind}
+            title={displayMeta?.label ?? action.deadlineLabel}
+          >
+            <MetaIcon size={12} aria-hidden="true" />
+            <span>{displayMeta?.label ?? action.deadlineLabel}</span>
           </span>
         </span>
       </header>
