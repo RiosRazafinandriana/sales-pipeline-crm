@@ -154,7 +154,7 @@ export function ClientSidebar() {
         </nav>
       </div>
 
-      <SupportLink href={env.supportUrl} compact={isCollapsed} />
+      {/*<SupportLink href={env.supportUrl} compact={isCollapsed} />*/}
 
       <div className={styles.profile}>
         <div className={styles.avatar}>{initials}</div>

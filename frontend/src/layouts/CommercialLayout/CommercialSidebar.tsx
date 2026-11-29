@@ -146,7 +146,7 @@ export function CommercialSidebar() {
         </nav>
       </div>
 
-      <SupportLink href={env.supportUrl} compact={isCollapsed} />
+      {/*<SupportLink href={env.supportUrl} compact={isCollapsed} />*/}
 
       <div className={styles.profile}>
         <div className={styles.avatar}>{getInitials(email)}</div>
