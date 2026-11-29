@@ -8,12 +8,10 @@ import {
   PanelLeftOpen,
 } from "lucide-react";
 import logo from "/monetiq_flow_logo.png";
-import { env } from "@/app/config/env";
 import { useProject } from "@/app/providers/useProject";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { useLogout } from "@/features/auth/logout/useLogout";
 import { roleHasPermission } from "@/shared/constants/permissions";
-import { SupportLink } from "@/shared/ui/SupportLink/SupportLink";
 import { clientNavigation } from "@/portals/client/navigation";
 import styles from "../portalLayout.module.css";
 
