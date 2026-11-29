@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { AuthenticatedUser } from 'src/auth/interfaces/jwt-payload.interface';
-import { AppointmentStatus } from 'src/domain';
+import { AppointmentStatus, Column } from 'src/domain';
 import { ProjectsService } from 'src/projects/projects.service';
 import type {
   CreateAppointmentDto,
@@ -27,6 +27,23 @@ export class AppointmentsService {
 
   async create(dto: CreateAppointmentDto, user: AuthenticatedUser) {
     await this.projectsService.requireAccessibleProject(user.id, dto.projectId);
+    const leadStatus = await this.repository.findLeadStatus(
+      dto.projectId,
+      dto.qualifiedLeadId,
+    );
+    if (!leadStatus) {
+      throw new NotFoundException('Lead introuvable dans ce projet.');
+    }
+    if (leadStatus === Column.NOUVEAU) {
+      throw new BadRequestException(
+        'Le lead doit être pris en charge avant de planifier un rendez-vous.',
+      );
+    }
+    if (leadStatus === Column.PERDU) {
+      throw new BadRequestException(
+        'Un rendez-vous ne peut pas être planifié pour un lead perdu.',
+      );
+    }
     this.validateRange(dto.startAt, dto.endAt);
     let appointment = await this.repository.create({
       p_project_id: dto.projectId,
@@ -68,6 +85,7 @@ export class AppointmentsService {
 
   async update(id: string, dto: UpdateAppointmentDto, user: AuthenticatedUser) {
     const current = await this.requireAccessible(id, user);
+    this.assertEditable(current.status);
     this.validateRange(dto.startAt, dto.endAt);
     let appointment = await this.repository.update({
       p_appointment_id: id,
@@ -94,6 +112,7 @@ export class AppointmentsService {
     user: AuthenticatedUser,
   ) {
     const current = await this.requireAccessible(id, user);
+    this.assertStatusTransition(current.status, dto.status);
     let appointment = await this.repository.setStatus({
       p_appointment_id: id,
       p_commercial_id: user.id,
@@ -102,13 +121,52 @@ export class AppointmentsService {
       p_note: dto.note?.trim() || null,
     });
     appointment = { ...current, ...appointment };
-    if (appointment.external_event_id) {
-      appointment =
-        dto.status === AppointmentStatus.ANNULE
-          ? await this.syncCancelledAppointment(appointment)
-          : await this.syncUpdatedAppointment(appointment);
+    if (
+      appointment.external_event_id &&
+      dto.status === AppointmentStatus.ANNULE
+    ) {
+      appointment = await this.syncCancelledAppointment(appointment);
     }
     return this.toView(appointment);
+  }
+
+  private assertEditable(status: AppointmentStatus) {
+    if (
+      status === AppointmentStatus.PLANIFIE ||
+      status === AppointmentStatus.CONFIRME
+    ) {
+      return;
+    }
+    throw new BadRequestException(
+      'Un rendez-vous clôturé ne peut plus être modifié.',
+    );
+  }
+
+  private assertStatusTransition(
+    current: AppointmentStatus,
+    target: AppointmentStatus,
+  ) {
+    const allowedTransitions: Record<AppointmentStatus, AppointmentStatus[]> = {
+      [AppointmentStatus.PLANIFIE]: [
+        AppointmentStatus.CONFIRME,
+        AppointmentStatus.EFFECTUE,
+        AppointmentStatus.ABSENT,
+        AppointmentStatus.ANNULE,
+      ],
+      [AppointmentStatus.CONFIRME]: [
+        AppointmentStatus.EFFECTUE,
+        AppointmentStatus.ABSENT,
+        AppointmentStatus.ANNULE,
+      ],
+      [AppointmentStatus.EFFECTUE]: [],
+      [AppointmentStatus.ANNULE]: [],
+      [AppointmentStatus.ABSENT]: [],
+    };
+
+    if (allowedTransitions[current].includes(target)) return;
+    throw new BadRequestException(
+      `La transition du rendez-vous de "${current}" vers "${target}" n’est pas autorisée.`,
+    );
   }
 
   private async requireAccessible(id: string, user: AuthenticatedUser) {

@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { SUPABASE_CLIENT } from 'src/config/supabase.providers';
-import type { AppointmentStatus, AppointmentType } from 'src/domain';
+import type { AppointmentStatus, AppointmentType, Column } from 'src/domain';
 
 export interface AppointmentRecord {
   id: string;
@@ -53,6 +53,23 @@ export class AppointmentsRepository {
     parameters: Record<string, unknown>,
   ): Promise<AppointmentRecord> {
     return this.rpc('appointment_create', parameters);
+  }
+
+  async findLeadStatus(
+    projectId: string,
+    leadId: string,
+  ): Promise<Column | null> {
+    const rawResult: unknown = await this.supabase
+      .from('qualified_leads')
+      .select('lead_status')
+      .eq('id', leadId)
+      .eq('project_id', projectId)
+      .maybeSingle();
+    const { data, error } = rawResult as QueryResult<{
+      lead_status: Column;
+    } | null>;
+    if (error) throw new InternalServerErrorException(error.message);
+    return data?.lead_status ?? null;
   }
 
   async update(
@@ -125,7 +142,7 @@ export class AppointmentsRepository {
     if (error?.code === 'P0003') throw new ConflictException(error.message);
 
     if (error) throw new InternalServerErrorException(error.message);
-    
+
     return data;
   }
 }
