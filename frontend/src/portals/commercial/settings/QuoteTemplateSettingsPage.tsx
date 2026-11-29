@@ -27,7 +27,6 @@ import type {
 } from "@/features/quotes/model/quote.types";
 import { QuoteDesignEditor } from "@/features/quotes/ui/design/QuoteDesignEditor";
 import { ProjectServicesManager } from "@/features/project-services/ui/ProjectServicesManager";
-import { SettingsTabs } from "./SettingsTabs";
 import styles from "./QuoteTemplateSettingsPage.module.css";
 
 const EMPTY_LINE: QuoteLineItem = {
@@ -234,7 +233,6 @@ export default function QuoteTemplateSettingsPage() {
 
   return (
     <div className={styles.page}>
-      <SettingsTabs />
       <header className={styles.hero}>
         <div><small>Paramètres · Devis</small><h1>Studio de modèles</h1><p>Créez plusieurs modèles A4 multi-pages et personnalisez librement leur contenu.</p></div>
         <button type="button" onClick={() => void createTemplate()} disabled={busy}><FilePlus2 size={17} /> Nouveau modèle</button>

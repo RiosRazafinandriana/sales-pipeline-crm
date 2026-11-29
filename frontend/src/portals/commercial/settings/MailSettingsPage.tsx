@@ -30,7 +30,6 @@ import {
   getMailApiErrorMessage,
   type MailAccountUsage,
 } from "@/features/mail-account/api/mailAccount.api";
-import { SettingsTabs } from "./SettingsTabs";
 import styles from "./MailSettingsPage.module.css";
 
 const USAGES: Array<{
@@ -137,8 +136,6 @@ export default function MailSettingsPage() {
           </button>
         </div>
       </header>
-
-      <SettingsTabs />
 
       {callbackStatus === "connected" && (
         <div className={styles.successBanner} role="status">

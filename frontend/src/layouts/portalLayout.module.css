@@ -495,6 +495,22 @@
   min-height: var(--header-height);
 }
 
+.settingsHeader {
+  min-height: 108px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 22px;
+  row-gap: 8px;
+  padding-top: 10px;
+  padding-bottom: 8px;
+}
+
+.settingsNavigation {
+  min-width: 0;
+  grid-column: 1 / -1;
+}
+
 .headerHeading {
   min-width: 0;
 }
@@ -717,6 +733,13 @@
   .header {
     min-height: 68px;
     padding-inline: 12px;
+  }
+
+  .settingsHeader {
+    min-height: 104px;
+    column-gap: 12px;
+    padding-top: 8px;
+    padding-bottom: 6px;
   }
 
   .headerHeading h1 {

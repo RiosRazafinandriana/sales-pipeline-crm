@@ -34,7 +34,36 @@
   background: var(--accent-soft);
 }
 
+.headerTabs {
+  gap: 18px;
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.headerTabs a {
+  min-height: 30px;
+  padding: 0 2px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.headerTabs a:hover {
+  background: transparent;
+}
+
+.headerTabs .active {
+  border-bottom-color: var(--brand-green-light);
+  background: transparent;
+}
+
 @media (max-width: 520px) {
+  .headerTabs {
+    gap: 14px;
+  }
+
   .tabs a {
     flex: 0 0 auto;
     justify-content: center;

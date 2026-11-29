@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 import { useAuth } from "@/features/auth/session/useAuth";
 import { useProject } from "@/app/providers/useProject";
 import { useFollowUps } from "@/features/follow-ups/api/follow-ups.queries";
+import { SettingsTabs } from "@/portals/commercial/settings/SettingsTabs";
 import { ThemeToggle } from "@/shared/ui/ThemeToggle/ThemeToggle";
 import styles from "../portalLayout.module.css";
 
@@ -24,6 +25,10 @@ const routeHeadings = {
     title: "Automatisations",
     subtitle: "Orchestrez vos relances commerciales.",
   },
+  settings: {
+    title: "Paramètres",
+    subtitle: "Configurez vos devis, vos comptes e-mail et vos modèles de messages.",
+  },
 } as const;
 
 export function CommercialHeader() {
@@ -37,6 +42,7 @@ export function CommercialHeader() {
   ).length;
   const routeKey = pathname.split("/")[2] as keyof typeof routeHeadings;
   const heading = routeHeadings[routeKey] ?? routeHeadings.dashboard;
+  const isSettings = routeKey === "settings";
   const email = user?.email ?? "commercial@monetiqflow.fr";
   const displayName = email
     .split("@")[0]
@@ -50,7 +56,11 @@ export function CommercialHeader() {
   };
 
   return (
-    <header className={`${styles.header} ${styles.commercialHeader}`}>
+    <header
+      className={`${styles.header} ${styles.commercialHeader} ${
+        isSettings ? styles.settingsHeader : ""
+      }`}
+    >
       <div className={styles.headerHeading}>
         <h1>{heading.title}</h1>
         <p>{heading.subtitle}</p>
@@ -108,6 +118,12 @@ export function CommercialHeader() {
           </span>
         </div>
       </div>
+
+      {isSettings && (
+        <div className={styles.settingsNavigation}>
+          <SettingsTabs placement="header" />
+        </div>
+      )}
     </header>
   );
 }

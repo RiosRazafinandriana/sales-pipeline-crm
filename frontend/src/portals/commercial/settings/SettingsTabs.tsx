@@ -2,9 +2,16 @@ import { FileText, Mail, PenLine } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import styles from "./SettingsTabs.module.css";
 
-export function SettingsTabs() {
+type SettingsTabsProps = {
+  placement?: "page" | "header";
+};
+
+export function SettingsTabs({ placement = "page" }: SettingsTabsProps) {
   return (
-    <nav className={styles.tabs} aria-label="Sections des paramètres">
+    <nav
+      className={`${styles.tabs} ${placement === "header" ? styles.headerTabs : ""}`}
+      aria-label="Sections des paramètres"
+    >
       <NavLink
         to="/commercial/settings/quotes"
         className={({ isActive }) => (isActive ? styles.active : undefined)}
