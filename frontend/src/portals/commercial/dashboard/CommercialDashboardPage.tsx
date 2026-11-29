@@ -1877,6 +1877,13 @@ export default function CommercialDashboardPage() {
             const stageLeads = filteredPipelineLeads
               .filter((lead) => lead.leadStatus === stage.status)
               .sort((left, right) => {
+                if (stage.status === "nouveau") {
+                  return (
+                    new Date(right.createdAt).getTime() -
+                    new Date(left.createdAt).getTime()
+                  );
+                }
+
                 const leftHasApproval = Boolean(
                   getLeadFollowUpSummary(followUpTasks, left.id, left.quote?.id)
                     .pending,
