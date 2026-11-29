@@ -8,8 +8,6 @@ import {
   getCommercialLeadActionLabel,
 } from "./commercialActionRegistry";
 import {
-  getAppointmentContextLabel,
-  getAppointmentType,
   getCallContextLabel,
   getLeadCallOutcome,
 } from "./commercialInteractionModel";
@@ -190,37 +188,39 @@ export function buildCommercialAction(
   followUpTasks: FollowUpTask[] = [],
 ): CommercialAction | null {
   const communicationStatus = getLeadCallOutcome(lead);
-  const appointmentType = getAppointmentType(lead);
 
   if (lead.leadStatus === "perdu") {
     return null;
+  }
+
+  // Un nouveau lead doit d'abord être pris en charge. Cette règle précède les
+  // données historiques ou incomplètes (RDV, devis, téléphone absent) qui ne
+  // doivent pas remplacer l'action d'entrée dans le pipeline.
+  if (lead.leadStatus === "nouveau") {
+    return createAction(lead, {
+      category: "other",
+      tone: lead.isPriority ? "warning" : "info",
+      statusLabel: "NOUVEAU",
+      contextLabel: "Lead à prendre en charge",
+      reason: lead.isPriority
+        ? "Score élevé · prise en charge prioritaire"
+        : "Lead reçu et pas encore qualifié",
+      primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.TakeLead),
+      primaryKind: "take-lead",
+      secondaryActions: [
+        getCommercialLeadActionLabel(CommercialLeadAction.Call),
+        getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
+        getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+      ],
+      priorityRank: lead.isPriority ? 78 : 35,
+      preferredBucket: lead.isPriority ? "now" : "today",
+    });
   }
 
   const paymentAction = buildPaymentAction(lead);
   if (paymentAction) return paymentAction;
 
   if (lead.leadStatus === "acquis") return null;
-
-  if (appointmentType) {
-    return createAction(lead, {
-      category: "appointment",
-      tone: "info",
-      statusLabel: "RDV",
-      contextLabel: getAppointmentContextLabel(lead),
-      reason: "Un rendez-vous commercial est planifié",
-      primaryLabel: getCommercialLeadActionLabel(
-        CommercialLeadAction.PlanAppointment,
-      ),
-      primaryKind: "prepare-appointment",
-      secondaryActions: [
-        getCommercialLeadActionLabel(CommercialLeadAction.EditAppointment),
-        getCommercialLeadActionLabel(CommercialLeadAction.SendConfirmation),
-        getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
-      ],
-      priorityRank: 55,
-      preferredBucket: "upcoming",
-    });
-  }
 
   if (!lead.phone || communicationStatus === "non_attribué") {
     return createAction(lead, {
@@ -243,26 +243,6 @@ export function buildCommercialAction(
   }
 
   switch (lead.leadStatus) {
-    case "nouveau":
-      return createAction(lead, {
-        category: "other",
-        tone: lead.isPriority ? "warning" : "info",
-        statusLabel: "NOUVEAU",
-        contextLabel: "Lead à prendre en charge",
-        reason: lead.isPriority
-          ? "Score élevé · prise en charge prioritaire"
-          : "Lead reçu et pas encore qualifié",
-        primaryLabel: getCommercialLeadActionLabel(CommercialLeadAction.TakeLead),
-        primaryKind: "take-lead",
-        secondaryActions: [
-          getCommercialLeadActionLabel(CommercialLeadAction.Call),
-          getCommercialLeadActionLabel(CommercialLeadAction.SendMessage),
-          getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
-        ],
-        priorityRank: lead.isPriority ? 78 : 35,
-        preferredBucket: lead.isPriority ? "now" : "today",
-      });
-
     case "en_qualification":
       return createAction(lead, {
         category: "call",

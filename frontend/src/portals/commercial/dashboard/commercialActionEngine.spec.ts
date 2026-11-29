@@ -3,6 +3,12 @@ import type { CommercialLead } from "./commercialDashboard.types";
 import { buildCommercialAction } from "./commercialActionEngine";
 import { createPipelineFallbackAction } from "./commercialActionPresentation";
 import { ACTION_FILTERS } from "./commercialDashboard.constants";
+import { buildSystemBadges } from "./commercialBadgeEngine";
+import {
+  CommercialLeadAction,
+  getAvailableCommercialLeadActions,
+  supportsCommercialLeadAction,
+} from "./commercialActionRegistry";
 
 function lead(overrides: Partial<CommercialLead> = {}): CommercialLead {
   return {
@@ -33,10 +39,121 @@ function lead(overrides: Partial<CommercialLead> = {}): CommercialLead {
 }
 
 describe("commercialActionEngine", () => {
+  it("recommande uniquement la prise en charge pour un nouveau lead", () => {
+    const action = buildCommercialAction(
+      lead({
+        leadStatus: "nouveau",
+        phone: "",
+        appointmentAt: "2026-11-30T09:00:00.000Z",
+        customFields: { appointment_type: "rdv_decouverte" },
+      }),
+    );
+
+    expect(action?.primaryKind).toBe("take-lead");
+    expect(action?.primaryLabel).toBe("Prendre en charge");
+  });
+
+  it("interdit les actions de rendez-vous pour un nouveau lead", () => {
+    const newLead = lead({ leadStatus: "nouveau" });
+
+    expect(
+      supportsCommercialLeadAction(
+        CommercialLeadAction.PlanAppointment,
+        newLead,
+      ),
+    ).toBe(false);
+    expect(
+      supportsCommercialLeadAction(
+        CommercialLeadAction.EditAppointment,
+        newLead,
+      ),
+    ).toBe(false);
+  });
+
+  it("autorise la planification d'un rendez-vous après la prise en charge", () => {
+    expect(
+      supportsCommercialLeadAction(
+        CommercialLeadAction.PlanAppointment,
+        lead({ leadStatus: "en_qualification" }),
+      ),
+    ).toBe(true);
+  });
+
+  it("interdit la planification d'un rendez-vous pour un lead perdu", () => {
+    expect(
+      supportsCommercialLeadAction(
+        CommercialLeadAction.PlanAppointment,
+        lead({ leadStatus: "perdu" }),
+      ),
+    ).toBe(false);
+  });
+
+  it("retire la planification du menu d'une carte perdue", () => {
+    const action = createPipelineFallbackAction(lead({ leadStatus: "perdu" }));
+
+    expect(action.primaryLabel).toBe("Voir l’historique");
+    expect(action.primaryKind).toBe("view-history");
+    expect(action.secondaryActions).toEqual([]);
+  });
+
+  it("conserve la planification du menu d'une carte acquise", () => {
+    const action = createPipelineFallbackAction(lead({ leadStatus: "acquis" }));
+
+    expect(action.primaryLabel).toBe("Voir l’historique");
+    expect(action.primaryKind).toBe("view-history");
+    expect(action.secondaryActions).toEqual(["Planifier RDV"]);
+  });
+
   it("présente un premier contact au lieu d'un rappel planifié en qualification", () => {
     const action = buildCommercialAction(lead());
     expect(action?.statusLabel).toBe("APPEL");
     expect(action?.contextLabel).toBe("Premier contact à effectuer");
+  });
+
+  it("conserve l'action de la colonne et affiche le rendez-vous en badge", () => {
+    const value = lead({
+      interactions: [
+        {
+          id: "appointment-1",
+          type: "rdv_decouverte",
+          authorType: "commercial",
+          plannedAt: "2026-12-02T09:00:00.000Z",
+          communicationStatus: "planifié",
+          createdAt: "2026-11-29T09:00:00.000Z",
+        },
+      ],
+      appointmentAt: "2026-12-02T09:00:00.000Z",
+    });
+
+    expect(buildCommercialAction(value)?.primaryKind).toBe("call");
+    expect(buildSystemBadges(value)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "system-rdv-discovery",
+          label: expect.stringContaining("Découverte"),
+        }),
+      ]),
+    );
+  });
+
+  it("n'affiche pas de badge pour un rendez-vous terminé", () => {
+    const value = lead({
+      interactions: [
+        {
+          id: "appointment-1",
+          type: "rdv",
+          authorType: "commercial",
+          plannedAt: "2026-11-28T09:00:00.000Z",
+          communicationStatus: "completed",
+          createdAt: "2026-11-27T09:00:00.000Z",
+        },
+      ],
+      customFields: { appointment_type: "rdv" },
+    });
+
+    expect(
+      buildSystemBadges(value).some((badge) => badge.id.startsWith("system-rdv")),
+    ).toBe(false);
   });
 
   it("classe une carte à recontacter dans la catégorie rappels", () => {
@@ -100,5 +217,77 @@ describe("commercialActionEngine", () => {
 
   it("expose un filtre dédié aux rappels", () => {
     expect(ACTION_FILTERS).toContainEqual({ id: "reminder", label: "Rappels" });
+  });
+
+  it.each([
+    ["nouveau", [CommercialLeadAction.Call, CommercialLeadAction.SendMessage]],
+    ["en_qualification", [CommercialLeadAction.SendMessage]],
+    ["a_recontacter", [
+      CommercialLeadAction.SendMessage,
+      CommercialLeadAction.PlanReminder,
+    ]],
+    ["devis_a_envoyer", [CommercialLeadAction.SendMessage]],
+    ["devis_envoyé", [CommercialLeadAction.SendMessage]],
+    ["a_repondu", [CommercialLeadAction.SendMessage]],
+    ["a_relancer", []],
+    ["acquis", []],
+    ["perdu", []],
+  ] as const)(
+    "limite les autres actions de la colonne %s",
+    (leadStatus, expectedActions) => {
+      expect(
+        getAvailableCommercialLeadActions(lead({ leadStatus })).map(
+          (action) => action.id,
+        ),
+      ).toEqual(expectedActions);
+    },
+  );
+
+  it("propose de reporter un rappel existant", () => {
+    expect(
+      getAvailableCommercialLeadActions(
+        lead({
+          leadStatus: "a_recontacter",
+          reminderAt: "2026-12-01T09:00:00.000Z",
+        }),
+      ).map((action) => action.id),
+    ).toEqual([
+      CommercialLeadAction.SendMessage,
+      CommercialLeadAction.RescheduleReminder,
+    ]);
+  });
+
+  it("conserve uniquement les utilitaires de devis explicitement autorisés", () => {
+    const quote = {
+      id: "quote-1",
+      number: "DEV-001",
+      status: "brouillon",
+      currency: "EUR",
+      documentUrl: "/quote.pdf",
+      fileName: "quote.pdf",
+      createdAt: "2026-11-27T08:00:00.000Z",
+    };
+
+    expect(
+      getAvailableCommercialLeadActions(
+        lead({ leadStatus: "devis_a_envoyer", quote }),
+      ).map((action) => action.id),
+    ).toEqual([
+      CommercialLeadAction.SendMessage,
+      CommercialLeadAction.DownloadQuote,
+    ]);
+    expect(
+      getAvailableCommercialLeadActions(
+        lead({ leadStatus: "a_relancer", quote }),
+      ).map((action) => action.id),
+    ).toEqual([CommercialLeadAction.MarkLost]);
+    expect(
+      getAvailableCommercialLeadActions(
+        lead({ leadStatus: "devis_envoyé", quote }),
+      ).map((action) => action.id),
+    ).toEqual([
+      CommercialLeadAction.SendMessage,
+      CommercialLeadAction.MoveToRelance,
+    ]);
   });
 });

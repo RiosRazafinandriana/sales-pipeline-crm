@@ -85,8 +85,13 @@ export function createPipelineFallbackAction(
       primaryLabel: "Voir l’historique",
       primaryKind: "view-history",
       secondaryActions: [
-        getCommercialLeadActionLabel(CommercialLeadAction.PlanAppointment),
-        getCommercialLeadActionLabel(CommercialLeadAction.OpenDetails),
+        ...(lead.leadStatus === "acquis"
+          ? [
+              getCommercialLeadActionLabel(
+                CommercialLeadAction.PlanAppointment,
+              ),
+            ]
+          : []),
       ],
       priorityRank: 10,
     };

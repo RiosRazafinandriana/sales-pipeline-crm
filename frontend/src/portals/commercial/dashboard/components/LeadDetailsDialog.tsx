@@ -43,6 +43,7 @@ import {
   COMMERCIAL_LEAD_ACTIONS,
   getCommercialLeadActionDefinition,
   resolveCommercialLeadActionByPrimaryKind,
+  supportsCommercialLeadAction,
   type CommercialLeadActionDefinition,
 } from "../commercialActionRegistry";
 import type {
@@ -216,9 +217,10 @@ export function LeadDetailsDialog({
   ];
   const isOwnedByCurrentUser = lead.treatment?.userId === currentUserId;
   const isLockedByOther = Boolean(lead.treatment && !isOwnedByCurrentUser);
-  const showAppointmentButton = action?.primaryKind !== "prepare-appointment";
-  const showPrimaryAction =
-    Boolean(action) && action?.primaryKind !== "view-history";
+  const showAppointmentButton =
+    action?.primaryKind !== "prepare-appointment" &&
+    supportsCommercialLeadAction(CommercialLeadAction.PlanAppointment, lead);
+  const showPrimaryAction = Boolean(action);
   const primaryActionId = resolveCommercialLeadActionByPrimaryKind(
     action?.primaryKind,
   );

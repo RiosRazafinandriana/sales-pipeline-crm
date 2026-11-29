@@ -25,11 +25,37 @@ export type CommercialActionExecutionContext = {
   showToast: (message: string) => void;
 };
 
+const NEW_LEAD_QUALIFYING_ACTIONS = new Set<CommercialLeadAction>([
+  CommercialLeadActionId.Call,
+  CommercialLeadActionId.SendMessage,
+]);
+
+async function qualifyNewLeadBeforeAction(
+  actionId: CommercialLeadAction,
+  context: CommercialActionExecutionContext,
+): Promise<CommercialLead> {
+  const { lead } = context;
+  if (
+    lead.leadStatus !== "nouveau" ||
+    !NEW_LEAD_QUALIFYING_ACTIONS.has(actionId)
+  ) {
+    return lead;
+  }
+
+  await context.updateStatus(
+    lead,
+    "en_qualification",
+    lead.id.startsWith("qa-"),
+  );
+  return { ...lead, leadStatus: "en_qualification" };
+}
+
 export async function executeCommercialLeadAction(
   actionId: CommercialLeadAction,
   context: CommercialActionExecutionContext,
 ): Promise<void> {
-  const { action, lead } = context;
+  const { action } = context;
+  const lead = await qualifyNewLeadBeforeAction(actionId, context);
 
   switch (actionId) {
     case CommercialLeadActionId.Call:

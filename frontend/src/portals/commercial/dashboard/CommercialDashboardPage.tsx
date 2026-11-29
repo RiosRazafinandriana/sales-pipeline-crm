@@ -438,9 +438,17 @@ export default function CommercialDashboardPage() {
         : detailsLeadBase,
     [detailsLeadBase, interactionsQuery.data],
   );
-  const detailsAction = detailsLeadId
-    ? actionByLeadId.get(detailsLeadId)
-    : undefined;
+  const detailsAction = useMemo(() => {
+    if (!detailsLead) return undefined;
+
+    const action = actionByLeadId.get(detailsLead.id);
+    if (action) return action;
+
+    return detailsLead.leadStatus === "acquis" ||
+      detailsLead.leadStatus === "perdu"
+      ? createPipelineFallbackAction(detailsLead)
+      : undefined;
+  }, [actionByLeadId, detailsLead]);
   const apiComments = useMemo(
     () =>
       (interactionsQuery.data?.interactions ?? [])
@@ -502,23 +510,15 @@ export default function CommercialDashboardPage() {
 
   const detailsAvailableActions = useMemo(() => {
     if (!detailsLead) return [];
-
-    const actions = getAvailableCommercialLeadActions(
-      detailsLead,
-      detailsAction ?? null,
-    ).filter((action) => action.id !== CommercialLeadAction.ViewHistory);
-
     if (
-      detailsLead.leadStatus === "a_relancer" &&
-      !actions.some((action) => action.id === CommercialLeadAction.MarkLost)
+      detailsLead.leadStatus === "acquis" ||
+      detailsLead.leadStatus === "perdu"
     ) {
-      actions.push(
-        getCommercialLeadActionDefinition(CommercialLeadAction.MarkLost),
-      );
+      return [];
     }
 
-    return actions;
-  }, [detailsAction, detailsLead]);
+    return getAvailableCommercialLeadActions(detailsLead);
+  }, [detailsLead]);
 
   const filteredActions = useMemo(
     () =>
@@ -1364,6 +1364,11 @@ export default function CommercialDashboardPage() {
     action: CommercialAction,
     actionDefinition: CommercialLeadActionDefinition,
   ) => {
+    if (!supportsCommercialLeadAction(actionDefinition.id, lead)) {
+      setToast("Cette action n’est pas disponible dans l’état actuel du dossier.");
+      return;
+    }
+
     if (
       actionDefinition.id === CommercialLeadAction.ViewHistory ||
       actionDefinition.id === CommercialLeadAction.QuoteTracking
@@ -1374,12 +1379,21 @@ export default function CommercialDashboardPage() {
 
     const sourceRect = getLeadCardRect(lead.id);
     let treatmentLease: ActionTreatmentLease | undefined;
+    const closesDetailsForActiveAction =
+      detailsLeadId === lead.id &&
+      (actionDefinition.id === CommercialLeadAction.Call ||
+        actionDefinition.id === CommercialLeadAction.SendMessage);
+    let detailsClosed = false;
 
     try {
       treatmentLease =
         actionDefinition.id === CommercialLeadAction.MarkLost
           ? undefined
           : await beginActionTreatment(lead, actionDefinition.id);
+      if (closesDetailsForActiveAction) {
+        closeLeadDetails();
+        detailsClosed = true;
+      }
       let leaseTransferred = false;
       await executeCommercialLeadAction(actionDefinition.id, {
         lead,
@@ -1414,6 +1428,9 @@ export default function CommercialDashboardPage() {
         await releaseActionTreatment(treatmentLease);
       }
     } catch (error) {
+      if (detailsClosed) {
+        openLeadDetails(lead);
+      }
       void releaseActionTreatment(treatmentLease);
       setToast(
         getMailApiErrorMessage(error, "L’action n’a pas pu être exécutée."),

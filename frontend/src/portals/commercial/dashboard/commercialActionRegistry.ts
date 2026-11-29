@@ -398,6 +398,18 @@ export function supportsCommercialLeadAction(
   lead: CommercialLead,
 ): boolean {
   const action = COMMERCIAL_LEAD_ACTIONS[actionId];
+  if (
+    actionId === CommercialLeadAction.PlanAppointment &&
+    (lead.leadStatus === "nouveau" || lead.leadStatus === "perdu")
+  ) {
+    return false;
+  }
+  if (
+    actionId === CommercialLeadAction.EditAppointment &&
+    lead.leadStatus === "nouveau"
+  ) {
+    return false;
+  }
   if (action.requiresPhone && !lead.phone) return false;
   if (action.requiresEmail && !lead.email) return false;
   if (action.requiresQuote && !lead.quote) return false;
@@ -456,62 +468,52 @@ if (import.meta.env.DEV) {
 
 export function getAvailableCommercialLeadActions(
   lead: CommercialLead,
-  action: CommercialAction | null,
 ): CommercialLeadActionDefinition[] {
-  const actions: CommercialLeadAction[] = [];
-  const isClosedLost = lead.leadStatus === "perdu";
-  const quoteStatus = (lead.quote?.status ?? "")
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("fr");
-  const paymentStatus = lead.quote?.paymentStatus ?? "unpaid";
+  let actions: CommercialLeadAction[];
 
-  // Une acceptation ne clôt pas la relation : appel, e-mail, rappel et RDV restent
-  // utiles pour organiser acompte, solde, démarrage ou livraison.
-  if (lead.phone && !isClosedLost) actions.push(CommercialLeadAction.Call);
-  if (lead.email && !isClosedLost) actions.push(CommercialLeadAction.SendMessage);
-  if (!isClosedLost && lead.leadStatus !== "nouveau") {
-    actions.push(CommercialLeadAction.PlanReminder);
-    if (action?.primaryKind !== "prepare-appointment") {
-      actions.push(CommercialLeadAction.PlanAppointment);
-    }
-  }
-
-  if (lead.quote) {
-    if (quoteStatus === "brouillon") {
-      actions.push(CommercialLeadAction.EditQuote);
-    }
-    actions.push(CommercialLeadAction.DownloadQuote);
-    if (
-      (quoteStatus === "signe" || paymentStatus === "partial") &&
-      paymentStatus !== "paid"
-    ) {
-      actions.push(CommercialLeadAction.RecordPayment);
-    }
-  } else if (
-    ["en_qualification", "a_recontacter", "devis_a_envoyer"].includes(
-      lead.leadStatus,
-    )
-  ) {
-    actions.push(CommercialLeadAction.CreateQuote);
-  }
-
-  actions.push(CommercialLeadAction.ViewHistory);
-
-  if (lead.leadStatus === "a_repondu") {
-    actions.push(CommercialLeadAction.ProcessResponse);
-  }
-
-  if (["en_qualification", "a_recontacter", "a_repondu"].includes(lead.leadStatus)) {
-    actions.push(CommercialLeadAction.MarkLost);
-  }
-
-  if (lead.leadStatus === "devis_envoyé") {
-    actions.push(CommercialLeadAction.MoveToRelance);
-  }
-
-  if (lead.leadStatus === "a_relancer") {
-    actions.push(CommercialLeadAction.MarkLost);
+  // Cette liste blanche reste volontairement courte. Les changements d'étape
+  // qui dépendent d'un résultat d'appel ou d'une réponse au devis doivent
+  // passer par l'action principale de la colonne, qui collecte le bon contexte.
+  switch (lead.leadStatus) {
+    case "nouveau":
+      actions = [
+        CommercialLeadAction.Call,
+        CommercialLeadAction.SendMessage,
+      ];
+      break;
+    case "en_qualification":
+      actions = [CommercialLeadAction.SendMessage];
+      break;
+    case "a_recontacter":
+      actions = [
+        CommercialLeadAction.SendMessage,
+        lead.reminderAt
+          ? CommercialLeadAction.RescheduleReminder
+          : CommercialLeadAction.PlanReminder,
+      ];
+      break;
+    case "devis_a_envoyer":
+      actions = [
+        CommercialLeadAction.SendMessage,
+        ...(lead.quote ? [CommercialLeadAction.DownloadQuote] : []),
+      ];
+      break;
+    case "devis_envoyé":
+      actions = [
+        CommercialLeadAction.SendMessage,
+        CommercialLeadAction.MoveToRelance,
+      ];
+      break;
+    case "a_repondu":
+      actions = [CommercialLeadAction.SendMessage];
+      break;
+    case "a_relancer":
+      actions = lead.quote ? [CommercialLeadAction.MarkLost] : [];
+      break;
+    case "acquis":
+    case "perdu":
+      actions = [];
+      break;
   }
 
   return Array.from(new Set(actions))

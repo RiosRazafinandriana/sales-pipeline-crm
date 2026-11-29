@@ -9,6 +9,7 @@ import {
   getLeadFollowUpSummary,
 } from "@/features/follow-ups/model/follow-up.utils";
 import {
+  getLatestAppointmentFromInteractions,
   getLatestReminder,
   getLeadCallOutcome,
   normalizeCallOutcome,
@@ -33,28 +34,20 @@ function customString(lead: CommercialLead, ...keys: string[]): string {
 }
 
 function appointmentBadge(lead: CommercialLead): LeadBadge | null {
-  const appointmentInteraction = lead.interactions.find((interaction) =>
-    ["rdv", "rdv_closing", "rdv_découverte", "rdv_decouverte"].includes(
-      interaction.type,
-    ),
+  const appointmentInteraction = getLatestAppointmentFromInteractions(
+    lead.interactions,
   );
-  if (
-    appointmentInteraction &&
-    ["annulé", "effectué", "absent"].includes(
-      appointmentInteraction.communicationStatus ?? "",
-    )
-  ) {
-    return null;
-  }
   const appointmentType = (
     appointmentInteraction?.type ||
-    customString(
-      lead,
-      "appointment_type",
-      "type_rdv",
-      "prochaine_action",
-      "next_action",
-    )
+    (lead.appointmentAt
+      ? customString(
+          lead,
+          "appointment_type",
+          "type_rdv",
+          "prochaine_action",
+          "next_action",
+        )
+      : "")
   ).toLocaleLowerCase("fr");
   const dateLabel = appointmentInteraction?.plannedAt
     ? new Intl.DateTimeFormat("fr-FR", {
