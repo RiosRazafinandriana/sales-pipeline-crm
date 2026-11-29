@@ -26,7 +26,10 @@
 .sequenceHeader button,.policyFooter button,.emptySequence{border:none;border-radius:14px;background:#14241c;color:#dff3e8;padding:12px 16px;display:inline-flex;align-items:center;gap:8px}
 .steps{display:flex;flex-direction:column;gap:12px;padding:0 24px 24px}
 .step{gap:12px;padding:14px;border:1px solid rgba(51,83,72,.55);border-radius:18px;background:#0b120e}
+.step label{min-width:0}
+.step label>input{width:100%}
 .stepIndex{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:rgba(122,225,191,.12);color:#7ae1bf;font-size:15px;font-weight:700}
+.stepIndex,.stepArrow,.deleteStep{transform:translateY(13px)}
 .stepArrow,.deleteStep{color:#7f9188;flex:0 0 auto}
 .dayField{max-width:180px}
 .dayField div{display:flex;align-items:center;gap:8px}
